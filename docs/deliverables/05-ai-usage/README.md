@@ -1,0 +1,7 @@
+# 05 Ai Usage
+
+Owner: Benedita and Fábio, with critical review by the other team members.
+
+Main prompts, outputs, context, human contributions before and after AI interaction, accepted or rejected suggestions, and critical analysis.
+
+Status: not started.
