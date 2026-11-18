@@ -57,4 +57,8 @@ Record AI contributions and the corresponding human review in deliverable 5. Nev
 
 ## Current status
 
-This is a local Git repository with no remote configured. The application and infrastructure are not implemented yet. Sprint dates and task commitments have not been agreed.
+PostgreSQL and MinIO infrastructure is implemented and has passed local health and persistence checks. The application is not implemented yet. Sprint dates and task commitments have not been agreed.
+
+## Run your own test environment
+
+Every team member can run an independent local copy, without depending on Fábio's PC. Follow [the local development quickstart](infra/LOCAL-DEVELOPMENT.md). It creates separate local credentials and starts PostgreSQL and MinIO through Docker Compose. No ngrok account is required.
