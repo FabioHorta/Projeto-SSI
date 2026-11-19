@@ -76,8 +76,8 @@ function login(){
 
 
 let files= [
-    {id:1, name:"blabla.pdf"},
-    {id:2, name:"blublu.pdf"}
+    {id:1, name:"blabla.pdf", testFile : new File(["je suis le contenue de blablablablabla."], "blabla.pdf", {type :"application/pdf"})},
+    {id:2, name:"blublu.pdf", testFile : new File(["jejkduezuhnzdcubkcjdu blublu."], "blublu.pdf", {type: "text/plain"} )}
 ]
 
 
@@ -138,12 +138,45 @@ function delete_file(){
     return main_container;
 }
 
+function download(file){
+    if (! file){
+        alert("problem");
+        return;
+    }
+    const url = URL.createObjectURL(file.testFile);
+    const a = document.createElement("a");
+    a.href= url;
+    a.download = file.name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+}
+
+function share(name_file){
+    return 0
+}
+
 function display_files(){
     const main_container = document.createElement("div");
     files.forEach((file) => {
         const label = document.createElement("h4");
         label.textContent = file.name;
+        const download_button = document.createElement("button");
+        download_button.textContent=" Download";
+        const share_button = document.createElement("button");
+        share_button.textContent = "Share";
+
+        download_button.addEventListener("click", ()=>{
+            download(file)
+        });
+        share_button.addEventListener("click", () =>{
+            share(file);
+        }); 
+
         main_container.appendChild(label);
+        main_container.appendChild(download_button);
+        main_container.appendChild(share_button);
     });
     return main_container;
 }
