@@ -6,4 +6,6 @@ Sprint planning and tracking. Copy TEMPLATE.md for each sprint. Dates and commit
 
 Status: not started.
 
-The first proposal is [Sprint 01 — Local infrastructure readiness](SPRINT-01.md). Its dates and commitments still need team agreement.
+The current team proposal is [Sprint 01 — Team architecture and encrypted file flow](TEAM-SPRINT-01.md). Dates, capacity, scope and commitments need team agreement at planning.
+
+The earlier [infrastructure-only proposal](SPRINT-01.md) is preparation history, not the current team-wide plan.
