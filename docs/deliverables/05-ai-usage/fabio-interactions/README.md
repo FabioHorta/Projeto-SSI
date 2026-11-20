@@ -6,6 +6,11 @@ The records preserve original Portuguese messages. English notes explain context
 
 - [Implementation record template](TEMPLATE.md)
 
-No interaction sessions are recorded yet. Copy the template into a dated file when new implementation work begins. Record only relevant implementation exchanges; do not add this administrative reset as an interaction entry.
+Recorded sessions:
+
+- [2026-11-20 — approved local secret scanning](2026-11-20-secret-scanning.md)
+- [2026-11-20 — pull request AI declaration](2026-11-20-pr-declaration.md)
+
+Copy the template into a dated file for new implementation work. Record only relevant implementation exchanges; earlier preparation remains excluded.
 
 Before submission, Fábio and the designated human reviewers should check completeness against the original conversation, add their critical analysis, and record accepted/rejected suggestions. Keep passwords, authtokens, and other credentials out of these records.

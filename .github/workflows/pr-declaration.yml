@@ -1,0 +1,76 @@
+name: PR declaration
+
+on:
+  pull_request_target:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+
+permissions: {}
+
+jobs:
+  declaration:
+    name: AI usage declaration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      # Trusted base-branch code only. Never check out or execute PR content.
+      - name: Validate contribution declaration
+        shell: python
+        run: |
+          import json
+          import os
+          import re
+          import sys
+          import unicodedata
+
+          with open(os.environ['GITHUB_EVENT_PATH'], encoding='utf-8') as stream:
+              body = json.load(stream)['pull_request'].get('body') or ''
+          errors = []
+
+          def field(label):
+              matches = re.findall(r'^- ' + re.escape(label) + r':[ \t]*([^\r\n]*)$', body, re.MULTILINE)
+              if len(matches) != 1:
+                  errors.append('Provide exactly one field: ' + label)
+                  return ''
+              return matches[0].strip()
+
+          def normal(value):
+              return ''.join(c for c in unicodedata.normalize('NFD', value.casefold())
+                             if not unicodedata.combining(c))
+
+          def substantive(value):
+              return normal(value) not in {'', 'none', 'n/a', 'na', 'pending', 'todo', 'tbd', 'to be defined'}
+
+          authors = field('PR author(s)')
+          direct = field('Direct AI use for this contribution').casefold()
+          people = field('Person(s) who interacted directly with AI (if any)')
+          received = field('AI outputs received from Fábio or Benedita').casefold()
+          description = field('Description of received outputs (if any)')
+          record = field('Link to the relevant prompts/responses record in deliverable 5 (if applicable)')
+          review = field('Human review and corrections')
+
+          if not substantive(authors):
+              errors.append('Identify the contribution authors.')
+          if direct not in {'yes', 'no'} or received not in {'yes', 'no'}:
+              errors.append('Replace both Yes / No choices with exactly Yes or No.')
+          if direct == 'yes':
+              names = [normal(name.strip()) for name in people.split(',')]
+              if not names or any(name not in {'fabio', 'benedita'} for name in names):
+                  errors.append('Direct AI users must be Fabio and/or Benedita, separated by commas.')
+          elif direct == 'no' and normal(people) not in {'none', 'n/a'}:
+              errors.append('Use None or N/A for direct AI users when direct use is No.')
+          if received == 'yes' and not substantive(description):
+              errors.append('Describe the AI outputs received and who supplied them.')
+          if direct == 'yes' or received == 'yes':
+              if not re.search(r'docs/deliverables/05-ai-usage/[^\s)]+\.md(?:[#?][^\s)]*)?', record):
+                  errors.append('Link the relevant Markdown interaction record under docs/deliverables/05-ai-usage/.')
+          if not substantive(review) or review.startswith('describe what you checked'):
+              errors.append('Describe your actual human review and corrections, or justify why none were needed.')
+          confirmation = ('I confirm that this declaration accurately describes my contribution and that '
+                          'any direct AI interaction for it was performed only by Fábio or Benedita.')
+          if not re.search(r'^- \[[xX]\] ' + re.escape(confirmation) + r'\s*$', body, re.MULTILINE):
+              errors.append('Check the declaration confirmation box.')
+          if errors:
+              for error in errors:
+                  print('Declaration error: ' + error)
+              sys.exit(1)
+          print('Declaration fields complete. Accuracy and linked evidence still require human review.')

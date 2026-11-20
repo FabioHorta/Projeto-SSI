@@ -17,6 +17,10 @@ A cloud file storage system with advanced sharing. Documentation is the main pri
 
 AI users: Benedita and Fábio. Attackers: Alessandra and Dani. Reviewers: Matilde and Chloe. Roles remain fixed throughout the project.
 
+Only Fábio and Benedita may interact directly with AI tools for project tasks, including coding assistants. Other members may receive, implement, analyse, and critically review the outputs provided by these two members, without directly using AI for those tasks. Every pull request must include the AI usage declaration in the [PR template](.github/pull_request_template.md), identifying direct use, received outputs, the relevant interaction record, and human review. This is a team responsibility rule; the template does not automatically detect or block AI use.
+
+An [automated declaration check](security/PR-DECLARATION.md) is prepared to validate completion. GitHub publication and required-check branch protection are still pending; merge blocking is not yet active.
+
 ## Planned technologies
 
 Python/FastAPI, HTML/CSS/JavaScript (without React), PostgreSQL, MinIO, Docker Compose, and ngrok for remote access when needed. The demo will run on Fábio's PC.
@@ -60,5 +64,7 @@ Record AI contributions and the corresponding human review in deliverable 5. Nev
 PostgreSQL and MinIO infrastructure is implemented and has passed local health and persistence checks. The application is not implemented yet. Sprint dates and task commitments have not been agreed.
 
 ## Run your own test environment
+
+Before committing, install the [local secret-scanning hook](security/SECRET-SCANNING.md) in your clone. The hook configuration alone does not activate it automatically.
 
 Every team member can run an independent local copy, without depending on Fábio's PC. Follow [the local development quickstart](infra/LOCAL-DEVELOPMENT.md). It creates separate local credentials and starts PostgreSQL and MinIO through Docker Compose. No ngrok account is required.
