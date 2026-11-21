@@ -83,6 +83,7 @@ let files= [
 
 function upload_file(){
     const main_container = document.createElement("div");
+    main_container.className = "main_container";
     const title = document.createElement("h2");
     title.textContent = "Upload a file";
 
@@ -117,26 +118,6 @@ function upload_file(){
     return main_container;
 }
 
-function delete_file(){
-    const main_container = document.createElement("div");
-    const title = document.createElement("h2");
-    title.textContent = "Delete a file";
-
-    const input_file = document.createElement("input");
-    input_file.type = "text";
-    input_file.placeholder = "Name of the document to delete";
-    const delete_button = document.createElement("button");
-    delete_button.textContent = "delete_file";
-    delete_button.addEventListener("click", () =>{
-        files = files.filter((file) => file.name != input_file.value);
-        display_screen(main_page());
-    })
-
-    main_container.appendChild(title);
-    main_container.appendChild(input_file);
-    main_container.appendChild(delete_button);
-    return main_container;
-}
 
 function download(file){
     if (! file){
@@ -153,12 +134,63 @@ function download(file){
     URL.revokeObjectURL(url);
 }
 
-function share(name_file){
-    return 0
+function share(file){
+    const main_container = document.createElement("div");
+    main_container.className = "main_container";
+    const return_button= document.createElement("button");
+    return_button.textContent = "<-";
+    return_button.addEventListener("click", ()=>{
+        display_screen(main_page());
+    });
+
+    const title = document.createElement("h1");
+    title.textContent = "Shamir Secret" + file.name;
+
+    const people_container = document.createElement("div");
+    const tilte_input_person = document.createElement("h2");
+    tilte_input_person.textContent = "Recipients (separated by a comma) :"
+    const input_people = document.createElement("input");
+    input_people.type = "text";
+    input_people.placeholder="ex: Toto, Tutu, Mina";
+
+    const threshold_container =document.createElement("div");
+    const title_threshold = document.createElement("h2");
+    title_threshold.textContent = "NUmber of minimum shares to unolck secret";
+    const input_threshold = document.createElement("input");
+
+    const button_share = document.createElement("button");
+    button_share.textContent = "share";
+    button_share.addEventListener("click", ()=>{
+        const n = input_people.value.split(",");
+        nb_n = n.length;
+
+        if(input_threshold.value> input_people.length){
+            alert("The threshold can't be superior than the number of people you share the secret with.");
+            return;
+        };
+        if(!input_threshold || input_threshold.value<2){
+            alert("You need at least 2 person for the threshold.");
+            return;
+        };
+
+    });
+
+
+    people_container.appendChild(tilte_input_person);
+    people_container.appendChild(input_people);
+    threshold_container.appendChild(title_threshold);
+    threshold_container.appendChild(input_threshold);
+    main_container.appendChild(return_button);
+    main_container.appendChild(people_container);
+    main_container.appendChild(threshold_container);
+    main_container.appendChild(button_share);
+    return main_container;    
+
 }
 
 function display_files(){
     const main_container = document.createElement("div");
+    main_container.className = "main_container";
     files.forEach((file) => {
         const label = document.createElement("h4");
         label.textContent = file.name;
@@ -166,17 +198,24 @@ function display_files(){
         download_button.textContent=" Download";
         const share_button = document.createElement("button");
         share_button.textContent = "Share";
+        const delete_button = document.createElement("button");
+        delete_button.textContent = "delete";
 
         download_button.addEventListener("click", ()=>{
             download(file)
         });
         share_button.addEventListener("click", () =>{
-            share(file);
+            display_screen(share(file));
         }); 
+        delete_button.addEventListener("click", ()=>{   
+            files = files.filter((file_) => file_.name != file.name);
+            display_screen(main_page());
+        })
 
         main_container.appendChild(label);
         main_container.appendChild(download_button);
         main_container.appendChild(share_button);
+        main_container.appendChild(delete_button);
     });
     return main_container;
 }
@@ -195,16 +234,15 @@ function log_out(){
 
 function main_page(){
     const main_container = document.createElement("div");
-
+    main_container.className = "main_container";
     const title = document.createElement("h1");
     title.textContent = `Titre ???`;
 
+    main_container.appendChild(log_out());
     main_container.appendChild(title);
     main_container.appendChild(display_files());
     main_container.appendChild(upload_file());
-    main_container.appendChild(delete_file());
-    main_container.appendChild(log_out());
-
+ 
     return main_container;
 }
 

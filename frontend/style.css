@@ -1,0 +1,18 @@
+:root{
+    --color-primary: #091413;
+    --color-secondary: #285A48;
+    --color-middle : #408A71;
+    --color-ligth : #B0E4CC;
+}
+
+*{
+    margin:0;
+    padding: 0;
+    box-sizing: border-box;
+}
+/*
+.main_container{
+    width: 100%;
+    min-height: 100vh;
+    background-color: green;
+}*/
