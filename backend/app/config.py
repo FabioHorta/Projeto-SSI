@@ -1,20 +1,37 @@
 
-# function to read the .env variables
+from pathlib import Path
+from urllib.parse import quote_plus
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+ROOT_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 
 class Settings(BaseSettings):
     postgres_db: str
     postgres_user: str
     postgres_password: str
-    postgres_port: int = 55432 # if there isn't a port it uses 55432
-    minio_root_user: str
-    minio_root_password: str
+    postgres_port: int = 55432
+    minio_root_user: str = ""
+    minio_root_password: str = ""
     minio_api_port: int = 9000
     minio_console_port: int = 9001
 
-    # default value 
     postgres_host: str = "localhost"
 
-    model_config = SettingsConfigDict(env_file="../.env") # path of the .env file
+    model_config = SettingsConfigDict(
+        env_file=ROOT_ENV_FILE,
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    @property
+    def database_url(self) -> str:
+        user = quote_plus(self.postgres_user)
+        password = quote_plus(self.postgres_password)
+        return (
+            f"postgresql+psycopg://{user}:{password}"
+            f"@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
+        )
 
 settings = Settings()
