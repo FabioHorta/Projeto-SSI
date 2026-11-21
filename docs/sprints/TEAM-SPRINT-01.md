@@ -1,8 +1,12 @@
 # Sprint 01 — Team architecture and encrypted file flow
 
+Current accepted technical baseline: [sprint details and rationale](REMAINING-DECISIONS.md). Deliverables by member: [objectives for the next sprint review](OBJECTIVES-BY-NEXT-SPRINT.md). Meeting approvals supersede earlier pending choices below; dates, capacity and unreviewed deployment parameters remain to be confirmed.
+
 Status: proposal for team review, prepared on 2026-11-20. Dates, capacity and commitments must be accepted by the team. This plan does not authorise new implementation before the relevant design and parameter review.
 
 Coordinator: Benedita. Participants: Benedita, Fábio, Alessandra, Matilde, Chloe and Dani. Target for accepted tasks: the next sprint meeting, on a date agreed during planning.
+
+Meeting update, 2026-11-21: Fábio approved owner-configurable collective sharing with 2 <= k <= n <= 10, the owner included, no alternative complete-key bypass, and collective deletion requiring owner + k-1 other participants. Individual/direct recipients can open independently. See [meeting decisions](SPRINT-01-MEETING-NOTES.md) for limits and remaining implementation approvals.
 
 ## Objective
 
@@ -56,7 +60,7 @@ Suggested duration: 60 minutes; adjust to availability.
 | D01 | Where encryption happens and what is trusted | Benedita / Alessandra / Chloe / Dani | Approve/amend browser encryption; address XSS and malicious server-delivered JavaScript. |
 | D02 | Algorithms and formats | Alessandra / Matilde / Chloe | Secure key generation; AES-GCM nonce/tag rules; RSA-OAEP parameters; versioned formats; binding of file IDs/metadata; authentic association of public keys to users. No implicit defaults. |
 | D03 | Private-key lifecycle | Benedita / Alessandra / Chloe / Matilde | Key creation, PBKDF2 parameters, salt/nonce storage, unlock/logout, device/browser-data loss, password changes and recovery policy. Separate login from key-unlock credentials. |
-| D04 | Sharing and cryptographic deletion | Alessandra / Benedita / Dani | Ask professor about “inferior ou igual”; propose t-of-n only with explicit interpretation. Decide whether owner-only and threshold access are separate modes: a complete owner-wrapped key must not bypass a claimed threshold. Define deletion limits for wraps, shares, backups and client copies. |
+| D04 | Sharing and cryptographic deletion | Alessandra / Benedita / Dani | Professor clarification supplied on 2026-11-21 confirms a minimum threshold (“superior ou igual”) and suggests Shamir. Choose a system-defined or user-configurable threshold, both permitted by the reply. Decide whether owner-only and threshold access are separate modes: a complete owner-wrapped key must not bypass a claimed threshold. Define deletion limits for wraps, shares, backups and client copies. |
 | D05 | Authentication and authorisation | Matilde / Benedita / Dani | Select real minimal demo authentication; file ownership and denied responses; route to SSO and pseudonymous traceability. A supplied user ID is not authentication. |
 | D06 | API and service permissions | Matilde / Chloe / Fábio / Alessandra | Request/response fixtures, ciphertext layout, upload limits, metadata handling, schema/migration ownership, bucket operations, restricted roles and partial-failure cleanup. |
 | D07 | Audit model | Dani / Matilde / Benedita | Actor/event identifiers, permitted log readers, sensitive fields and verifiability design. Hash chaining alone does not prevent privileged rewriting/truncation without a protected external reference. |
@@ -76,7 +80,7 @@ These are proposed targets, not commitments already made by the named people.
 | FAB-02 | Fábio | Private bucket, restricted database/storage identities and repeatable provisioning | D06; parameter approval | Required operations succeed and out-of-scope operations fail. No admin credentials in browser/backend configuration. Matilde and Dani review. |
 | FAB-03 | Fábio | Verified declaration checks and own implementation interaction records | D08; GitHub access | Incomplete PR fails, truthful complete PR passes; branch enforcement separately evidenced if access/plan permits. Draft status alone is not evidence. |
 | ALE-01 | Alessandra | Browser-compatible crypto specification/module and test vectors: encrypt/decrypt and wrap/unwrap | D01–D03 | Exact-byte round trip; wrong key/tampered ciphertext/tag rejected; nonce strategy explicit. Chloe integrates; Dani reviews. |
-| ALE-02 | Alessandra | Sharing/deletion design; isolated threshold proof of concept if clarification permits | D04 | Confirmed 4-of-5 example recovers with any four shares; three do not yield usable recovery. No full-key bypass. Do not claim completed application sharing/deletion. |
+| ALE-02 | Alessandra | Sharing/deletion design and isolated threshold proof of concept, subject to accepted sprint capacity | D04 | A selected test case, for example 4-of-5, recovers with any four shares; three do not yield usable recovery. No full-key bypass. Do not claim completed application sharing/deletion. |
 | MAT-01 | Matilde | Initial functional/security requirements and threat model | Assignment; D01–D07 | Requirement IDs, assets, threats, trust boundaries, assumptions and test criteria. Alessandra/Dani support; Benedita integrates. |
 | MAT-02 | Matilde | Minimal authenticated API, schema/migrations, ownership enforcement and ciphertext/metadata persistence | D05–D07; FAB-02 | Owner flow works; unauthenticated/second-user requests denied; partial failures handled; parameterised SQL. Dani reviews. |
 | CHL-01 | Chloe | Review existing frontend; implement upload/download, key unlock, errors and API/crypto integration | D02/D03/D05/D06; ALE-01; MAT-02 | Small synthetic file encrypted/decrypted locally; no plaintext keys uploaded; user-controlled text/errors rendered safely. Matilde/Dani review. |
@@ -123,7 +127,7 @@ Materials below are local reference files, not included in Git. Final deliverabl
 | Secure files, sharing, deletion, SSO/anonymity with traceability and immutable auditing | Assignment proposal 4, p. 9. Track all requirements even when deferred from the first demo. |
 | Symmetric cryptography, hashes and MACs | `Aulas_Teoricas/lecture-1.pdf`; externally justify AES-GCM/Web Crypto parameter choices. |
 | Public/private keys and OAEP | `Aulas_Teoricas/lecture-2.pdf`, especially p. 3. |
-| Shamir threshold | `Aulas_Teoricas/lecture-4.pdf`, section 3, pp. 3–4: minimum k+1 shares among n; clarify assignment wording. |
+| Shamir threshold | `Aulas_Teoricas/lecture-4.pdf`, section 3, pp. 3–4: minimum k+1 shares among n. Professor reply supplied on 2026-11-21 confirms the reversed wording and minimum-threshold interpretation; actual email date/reference still to record. |
 | Resource separation / access control | `Aulas_Teoricas/lecture-5.pdf`. |
 | XSS, injection, sessions and object access | `Aulas_Teoricas/lecture-6.pdf`; XSS pp. 3–5. |
 | Threat modelling and requirements | `Aulas_Teoricas/lecture-9.pdf`. |
@@ -156,5 +160,5 @@ At the next sprint meeting demonstrate the owner round trip, access denial and t
 - Decisions D01–D08 accepted/amended:
 - Reviewer for each task:
 - Integration checkpoint:
-- Professor clarification owner and deadline:
+- Professor email archive/date/reference owner and deadline (threshold interpretation resolved):
 - Blockers, owner and next action:
