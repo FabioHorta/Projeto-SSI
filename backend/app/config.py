@@ -2,6 +2,7 @@
 from pathlib import Path
 from urllib.parse import quote_plus
 
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -18,12 +19,21 @@ class Settings(BaseSettings):
     minio_console_port: int = 9001
 
     postgres_host: str = "localhost"
+    jwt_secret_key: SecretStr
+    access_token_expires_seconds: int = Field(default=1800, gt=0)
 
     model_config = SettingsConfigDict(
         env_file=ROOT_ENV_FILE,
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+    @field_validator("jwt_secret_key")
+    @classmethod
+    def jwt_secret_must_be_strong(cls, secret: SecretStr) -> SecretStr:
+        if len(secret.get_secret_value().encode("utf-8")) < 32:
+            raise ValueError("JWT_SECRET_KEY must contain at least 32 bytes")
+        return secret
 
     @property
     def database_url(self) -> str:
