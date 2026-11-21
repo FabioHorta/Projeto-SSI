@@ -15,11 +15,27 @@ Documentation remains the primary deliverable; the application demonstrates the 
 - PostgreSQL/MinIO and local persistence checks: available; see `infra/VALIDATION.md`. Restricted application identities remain pending.
 - Independent local setup: available; another member must still verify it on their PC.
 - Benedita's architecture: JPEGs in `docs/architecture/`. Browser AES-GCM, RSA-OAEP key protection and encrypted local private-key storage are proposals to formalise and review.
-- Chloe's frontend branch and draft PR were shown in the conversation. Review the actual branch before assigning remaining work; this local branch contains only its README.
+- Chloe's remote `frontend` branch was reviewed on 2026-11-21 at commit `993afa544c44ccb99542c540bd4e4552e684484f`, confirmed against GitHub. It contains an initial plain-JavaScript interface with simulated login and an in-memory file list, not an authenticated or encrypted application. The main branch still contains only the frontend README.
 - Backend/crypto: only READMEs are present locally; ask the owners about existing work before duplicating it.
 - Git: local secret scanning tested; remote declaration rejection demonstrated. Successful PR validation and required-check enforcement still need confirmation.
 
 The earlier infrastructure-only proposal is retained in [SPRINT-01.md](SPRINT-01.md) as preparation history. This document is the team planning proposal.
+
+## Frontend review inputs for planning
+
+The locations below refer to `frontend/app.js` at the reviewed commit, not to files on `main`. Code inspection and JavaScript execution with a simulated DOM confirmed the login, deletion, cross-user list and reload behaviours. No browser rendering, real API, cryptography or end-to-end security tests were performed. No frontend code was changed during review.
+
+| Finding | Evidence | Sprint action |
+| --- | --- | --- |
+| SSO is currently simulated | Lines 42–50 accept any nonempty identifier and open the main view without server authentication. | Label the mock explicitly until replaced; agree the real authentication/session flow with Matilde under D05. |
+| Anonymous mode is a temporary identifier | Lines 53–57 generate a UUID, without persistent keys or challenge-response authentication. | Align with the pseudonymous identity design; distinguish a UI mock from authenticated pseudonymous access. |
+| Upload does not persist or encrypt content | Lines 78–108 keep fixtures and selected filenames in a global array; file bytes are not read, encrypted or sent to an API. A new page context restores only the two hardcoded fixtures. | Integrate ciphertext upload and authorised listing with Alessandra/Matilde; implement download and local decryption. Define loading/error states. |
+| Deletion removes every matching filename | Line 131 filters by name, including duplicates, and never calls the backend. | Select one stable file ID, confirm the operation, and handle the authorised API result. Do not describe local array removal as cryptographic deletion. |
+| File list survives logout and is shared between demo users | Lines 151–158 reset session fields but do not clear the global file array. A second demo user sees the same list. | Clear session-scoped file/UI state on logout and fetch the new user's authorised list. Backend authorisation remains necessary. |
+| User-controlled filenames are rendered as text | Line 145 uses `textContent`. The `innerHTML = ''` on line 10 only clears the view; it does not insert user input. | Preserve safe rendering and test malicious-looking filenames in an actual browser; do not report the empty-string assignment as an XSS finding. |
+| Prototype status and interface are incomplete | No download/sharing/key-management flow; stylesheet empty; placeholder title; README says not started. | Update status and identify mocked/missing features. Finish clear essential flows before visual polish; schedule sharing according to the agreed scope. |
+
+Chloe, Matilde and Alessandra should agree on the API/crypto contract before replacing the mocks. Dani reviews the negative cases. These findings are planning inputs for an early prototype, not evidence that an existing secure backend was bypassed.
 
 ## Planning meeting agenda
 
@@ -64,6 +80,7 @@ These are proposed targets, not commitments already made by the named people.
 | MAT-01 | Matilde | Initial functional/security requirements and threat model | Assignment; D01–D07 | Requirement IDs, assets, threats, trust boundaries, assumptions and test criteria. Alessandra/Dani support; Benedita integrates. |
 | MAT-02 | Matilde | Minimal authenticated API, schema/migrations, ownership enforcement and ciphertext/metadata persistence | D05–D07; FAB-02 | Owner flow works; unauthenticated/second-user requests denied; partial failures handled; parameterised SQL. Dani reviews. |
 | CHL-01 | Chloe | Review existing frontend; implement upload/download, key unlock, errors and API/crypto integration | D02/D03/D05/D06; ALE-01; MAT-02 | Small synthetic file encrypted/decrypted locally; no plaintext keys uploaded; user-controlled text/errors rendered safely. Matilde/Dani review. |
+| CHL-02 | Chloe | Correct mock file selection/deletion and session-scoped UI state; update frontend status and mock labels | Frontend review; D05/D06 for real integration | Duplicate names handled by unique ID; logout clears prior-user data; switching users loads only authorised files. No claim that mocks provide SSO, pseudonymous authentication or cryptographic deletion. Matilde/Dani review. |
 | DAN-01 | Dani | Threat-based security test matrix and executable/manual cases | MAT-01; D01–D07 | Cover authorisation, tampering, XSS/injection entry points, keys and service permissions; expected/actual results recorded. Matilde reviews. |
 | DAN-02 | Dani | Audit event contract, first event capture and integrity-verification proof of concept | D07; MAT-02 | Allowed/denied operations logged without secrets; selected mutation detection demonstrated; rewriting/truncation limitations explicit. Alessandra/Matilde review. |
 
@@ -92,6 +109,9 @@ For each case record date, tester, commit/component version, expected/actual res
 | V08 | Audit | Allowed/denied events recorded; no keys/passwords; demonstrate only the integrity properties actually implemented. |
 | V09 | Threshold prototype | If accepted, show 4-of-5 recovery and insufficient-share rejection; tests alone are not a mathematical secrecy proof. |
 | V10 | Git declaration | Truthful incomplete/complete declarations fail/pass respectively; verify required merge blocking independently of draft/review restrictions. |
+| V11 | Frontend duplicate filenames | Two files with the same name have distinct IDs; deleting one affects only the selected authorised object, with API failure handled without false success. |
+| V12 | Frontend session separation | Upload/list as user A, log out, then log in as B: no A filenames or stale content appear. Refresh reloads the authorised persisted list once the API exists. |
+| V13 | Browser rendering and mock replacement | Malicious-looking filenames display as literal text; real login is required for the integrated flow; docs/UI identify any remaining mocks. Test in an actual supported browser, not only the simulated DOM. |
 
 ## Assignment and course alignment
 

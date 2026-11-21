@@ -10,6 +10,7 @@ Recorded sessions:
 
 - [2026-11-20 — approved local secret scanning](2026-11-20-secret-scanning.md)
 - [2026-11-20 — pull request AI declaration](2026-11-20-pr-declaration.md)
+- [2026-11-21 — read-only infrastructure diagnostic](2026-11-21-environment-diagnostic.md)
 
 Copy the template into a dated file for new implementation work. Record only relevant implementation exchanges; earlier preparation remains excluded.
 
