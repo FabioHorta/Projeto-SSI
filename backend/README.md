@@ -7,14 +7,133 @@ Python/FastAPI API, authentication, access control, and integration with the oth
 Status: local registration and login prototype implemented; database, audit-contract,
 and team security review remain pending.
 
-## Authentication notes
+## Current authentication API (provisional)
 
-- Pseudonym registration is open. Login uses the OAuth2 username/password form.
-- Set `JWT_SECRET_KEY` in the repository-root `.env` to a random secret of at least 32 bytes. For local setup, generate one with `openssl rand -hex 32`; never commit the resulting value. Access tokens expire after 30 minutes by default.
-- Tokens have no revocation or refresh mechanism; a disabled user is rejected on every protected request, while otherwise an issued token remains valid until expiry.
-- The JWT `role` claim is informational. Permission checks must use the user loaded from the database by the bearer-token dependency.
-- Login failures are limited to five attempts per source-IP/pseudonym pair and 50 per IP in a 15-minute rolling window. Open registration is limited to five attempts per IP per hour. The bounded in-memory limiters reset on restart and are not shared across worker processes; login does not lock accounts globally.
-- Authentication request bodies are capped at 16 KiB. Password normalization uses NFC; compatibility-equivalent forms such as `ﬁ` and `fi` remain distinct.
-- Behind a local ngrok agent, Uvicorn should trust proxy headers only from the actual trusted peer, for example `--proxy-headers --forwarded-allow-ips=127.0.0.1,::1` when the agent connects over loopback. Never trust forwarded headers from `*`. Fábio still needs to confirm the demo's network topology and launch command.
-- Login events are written to `audit_log` without passwords. The current event serialization and hash append code is provisional until the team agrees on Dani's audit contract.
-- Registration returns a generic `409` for unavailable pseudonyms. The response does not confirm account ownership, but the status still reveals availability; hashing now occurs before the lookup to reduce the timing difference.
+This section describes the current local prototype. The audit contract and team security review are still pending; also confirm the demo configuration before exposing it to a network.
+
+### POST /auth/register
+
+Open registration of local pseudonym accounts. The request uses JSON.
+
+| Result | HTTP | Response |
+|---|---:|---|
+| Account created | 201 | User fields: `id`, `pseudonym`, `role`, `created_at` |
+| Invalid data, including a password outside 15–128 characters | 422 | Validation error without echoing submitted values |
+| Pseudonym unavailable, including case-only differences | 409 | `Não foi possível registar esse pseudónimo.` |
+| Registration rate limit exceeded | 429 | Try again later |
+| Storage or audit failure | 503 | Service temporarily unavailable |
+
+### POST /auth/login
+
+Accepts an `application/x-www-form-urlencoded` form, compatible with the **Authorize** button in the API docs. The `username` field contains the pseudonym.
+
+| Result | HTTP | Response |
+|---|---:|---|
+| Valid credentials | 200 | `access_token`, `token_type` (`bearer`), and `expires_in` (1800 seconds) |
+| Unknown or inactive user, account without a local password, or incorrect password | 401 | `Credenciais inválidas.` |
+| Required fields missing | 422 | Error without echoing submitted values |
+| `grant_type` is present and different from `password` | 422 | Validation error |
+| Login rate limit exceeded | 429 | Try again later |
+| Storage or audit failure | 503 | Service temporarily unavailable |
+
+### GET /auth/me
+
+Requires a valid token in the `Authorization: Bearer` header. Returns the same public user fields as registration. An invalid or expired token, or one associated with a missing or inactive user, receives `401` with `Credenciais inválidas.`. Without a token, FastAPI responds with `401` and `Not authenticated`.
+
+### Examples
+
+The `access_token` is truncated in the responses. `demo_1795515041` is a test pseudonym. Error response bodies are shown in Portuguese as returned by the current API.
+
+```bash
+BASE=http://127.0.0.1:8000
+```
+
+**Registration (201)**
+
+```bash
+curl -i -X POST "$BASE/auth/register" -H "Content-Type: application/json" \
+  -d '{"pseudonym":"demo_1795515041","password":"Exemplo-Sintetico-123!"}'
+```
+
+```json
+{"id":"1fb53fff-946f-4a6d-9600-5b64a02aab73","pseudonym":"demo_1795515041","role":"USER","created_at":"2026-11-24T10:10:41.626217Z"}
+```
+
+**Duplicate registration with different capitalization (409)**
+
+```json
+{"detail":"Não foi possível registar esse pseudónimo."}
+```
+
+**Registration with a short password (422, value not echoed)**
+
+```json
+{"detail":[{"loc":["body","password"],"msg":"Dados inválidos."}]}
+```
+
+**Login (200), `application/x-www-form-urlencoded` form**
+
+```bash
+curl -i -X POST "$BASE/auth/login" \
+  --data-urlencode "username=demo_1795515041" \
+  --data-urlencode "password=Exemplo-Sintetico-123!"
+```
+
+```json
+{"access_token":"eyJhbGciOi...","token_type":"bearer","expires_in":1800}
+```
+
+**Login with an incorrect password or unknown user (401, identical response)**
+
+```text
+HTTP/1.1 401 Unauthorized
+www-authenticate: Bearer
+```
+
+```json
+{"detail":"Credenciais inválidas."}
+```
+
+**GET /auth/me with a token (200)**
+
+Set `TOKEN` to the complete `access_token` value returned by login, then run:
+
+```bash
+curl -i "$BASE/auth/me" -H "Authorization: Bearer $TOKEN"
+```
+
+```json
+{"id":"1fb53fff-946f-4a6d-9600-5b64a02aab73","pseudonym":"demo_1795515041","role":"USER","created_at":"2026-11-24T10:10:41.626217Z"}
+```
+
+**GET /auth/me without a token (401)**
+
+```json
+{"detail":"Not authenticated"}
+```
+
+This message is generated by FastAPI and differs from the response for an invalid token.
+
+**GET /auth/me with an invalid or expired token (401)**
+
+```json
+{"detail":"Credenciais inválidas."}
+```
+
+Results obtained on 2026-11-24 with backend revision `73836f9`; automated and load tests were not included.
+
+### Current security behavior
+
+- Passwords are normalized to NFC, validated at 15–128 characters, and stored with Argon2id. Unicode compatibility forms such as `ﬁ` and `fi` remain distinct.
+- Login uses a dummy password hash for unknown users, generic errors, and attempt limits. Registration hashes the password before checking pseudonym availability; the `409` status still reveals that the name is unavailable.
+- Authentication request bodies are limited to 16 KiB. Validation responses do not include submitted values.
+- Registration and login events are written to `audit_log` without passwords. Audit failures prevent authentication or registration from proceeding.
+- Tokens are valid for 1800 seconds. The active user is loaded from the database for every protected request; the JWT `role` is informational only.
+
+### Known limitations
+
+- Set `JWT_SECRET_KEY` in the repository-root `.env` to a random secret of at least 32 bytes. Generate a local value with `openssl rand -hex 32`; never commit it to Git.
+- There is no token revocation or refresh mechanism. An issued token remains valid until it expires, unless the user is disabled.
+- The limit is five failures per IP/pseudonym pair and 50 per IP in a 15-minute rolling window. Registration allows five attempts per IP per hour. The in-memory limiters are size-bounded, reset when the process restarts, and are not shared across workers; there is no global account lockout.
+- Behind a local ngrok agent, Uvicorn should trust only the actual proxy, for example `--proxy-headers --forwarded-allow-ips=127.0.0.1,::1` when the agent connects over loopback. Never trust forwarded headers from `*`. Fábio still needs to confirm the demo network topology and launch command.
+- Event serialization and audit hash chaining are provisional until the team agrees on the contract with Dani.
