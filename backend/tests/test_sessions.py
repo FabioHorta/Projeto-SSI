@@ -13,13 +13,11 @@ from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.orm import sessionmaker
 
 from app.auth import sessions
-from app.auth.rate_limit import registration_rate_limiter
 from app.config import settings
 from app.db import get_db
 from app.main import app
-from app.models import AuthSession, Base, User
+from app.models import AuthSession, AuthType, Base, User
 
-PW = "Exemplo-Sintetico-123!"
 CLIENT_ADDR = ("203.0.113.10", 50000)
 COOKIE = settings.session_cookie_name
 ORIGIN = settings.public_origin
@@ -61,7 +59,6 @@ def clean_state(engine):
     names = ", ".join(f'"{t.name}"' for t in Base.metadata.sorted_tables)
     with engine.begin() as conn:
         conn.execute(text(f"TRUNCATE TABLE {names} RESTART IDENTITY CASCADE"))
-    registration_rate_limiter._attempts.buckets.clear()
 
 
 @pytest.fixture
@@ -82,10 +79,11 @@ def client(session_factory):
 
 # ---------- helpers ----------
 
-def make_user(client):
+def make_user(session_factory):
     name = f"s_{uuid.uuid4().hex[:12]}"
-    r = client.post("/auth/register", json={"pseudonym": name, "password": PW})
-    assert r.status_code == 201
+    with session_factory() as db:
+        db.add(User(auth_type=AuthType.PSEUDONYM, pseudonym=name))
+        db.commit()
     return name
 
 
@@ -128,8 +126,8 @@ def now():
 
 
 @pytest.fixture
-def live(client, session_factory):
-    name = make_user(client)
+def live(session_factory):
+    name = make_user(session_factory)
     raw, csrf, sid = open_session(session_factory, name)
     return {"name": name, "raw": raw, "csrf": csrf, "sid": sid}
 
