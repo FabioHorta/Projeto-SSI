@@ -1,10 +1,9 @@
 
 from pathlib import Path
-from urllib.parse import quote_plus
+from urllib.parse import quote_plus, urlsplit
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
-
 
 ROOT_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 
@@ -21,6 +20,11 @@ class Settings(BaseSettings):
     postgres_host: str = "localhost"
     jwt_secret_key: SecretStr
     access_token_expires_seconds: int = Field(default=1800, gt=0)
+    session_idle_timeout_seconds: int = Field(default=900, gt=0)        # 15 min
+    session_absolute_timeout_seconds: int = Field(default=28800, gt=0)  # 8 h
+    session_touch_interval_seconds: int = Field(default=60, gt=0)
+    session_cookie_name: str = "__Host-session"
+    public_origin: str = "http://localhost:8000"
 
     model_config = SettingsConfigDict(
         env_file=ROOT_ENV_FILE,
@@ -43,5 +47,21 @@ class Settings(BaseSettings):
             f"postgresql+psycopg://{user}:{password}"
             f"@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
         )
+
+    @field_validator("public_origin")
+    @classmethod
+    def public_origin_must_be_a_bare_origin(cls, value: str) -> str:
+        parts = urlsplit(value.strip())
+        if parts.scheme not in {"http", "https"} or not parts.netloc:
+            raise ValueError("PUBLIC_ORIGIN must look like https://host[:port]")
+        if parts.path not in {"", "/"} or parts.query or parts.fragment:
+            raise ValueError("PUBLIC_ORIGIN must not contain a path, query or fragment")
+        return f"{parts.scheme}://{parts.netloc}".lower()
+
+    @model_validator(mode="after")
+    def idle_must_not_exceed_absolute(self):
+        if self.session_idle_timeout_seconds > self.session_absolute_timeout_seconds:
+            raise ValueError("idle timeout must not exceed the absolute timeout")
+        return self
 
 settings = Settings()
