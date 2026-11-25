@@ -73,10 +73,14 @@ credentials or infrastructure details.
 
 ## Request size limits
 
-`AuthRequestSizeLimitMiddleware` in `app/main.py` caps bodies at 16 KiB. Before adding
-`POST /files` (up to 12 MiB), confirm that the middleware only applies to the `/auth`
-paths; otherwise the upload would be rejected. Matilde checks this when the first file
-router arrives.
+`AuthRequestSizeLimitMiddleware` (`app/auth/request_limits.py`) caps bodies at 16 KiB,
+but only for the exact paths in its `auth_paths` set (today `/auth/login` and
+`/auth/register`). It does not apply to `/files` or any other route.
+
+- A new `/auth` endpoint that accepts a body must be added to `auth_paths`.
+- `POST /files` needs its own limit: 12 MiB total plus per-part limits, enforced while
+  receiving the body (the contract does not allow trusting `Content-Length` alone). The
+  existing class is a pattern to follow, not a solution to reuse as is.
 
 ## Getting a session for manual testing
 

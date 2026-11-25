@@ -8,6 +8,57 @@ Status: local registration and login prototype (password/JWT) and server-side co
 sessions with CSRF protection implemented; OIDC/ECDSA login, audit contract, and team
 security review remain pending.
 
+## Running the backend locally
+
+PostgreSQL and MinIO come from the repository's Compose stack; see
+`infra/LOCAL-DEVELOPMENT.md` (currently on `main`) for details and troubleshooting.
+
+1. **Start the storage services** from the repository root:
+
+   ```bash
+   python infra/setup-local.py          # creates .env with random passwords if absent
+   docker compose up -d --build --wait
+   docker compose ps                    # postgres must be "healthy"
+   ```
+
+2. **Add the backend variables** to the root `.env` (the helper only writes the
+   PostgreSQL and MinIO ones):
+
+   ```bash
+   # Generate with: openssl rand -hex 32
+   JWT_SECRET_KEY=<random secret of at least 32 bytes>
+   # Optional; defaults to http://localhost:8000. See "Configuration" below.
+   PUBLIC_ORIGIN=http://localhost:8000
+   ```
+
+3. **Create the virtual environment and install the dependencies** in `backend/`:
+
+   ```bash
+   cd backend
+   python3 -m venv .venv
+   source .venv/bin/activate
+   pip install -r requirements-dev.txt     # includes requirements.txt
+   ```
+
+4. **Apply the migrations**:
+
+   ```bash
+   alembic upgrade head
+   ```
+
+5. **Run the application**:
+
+   ```bash
+   uvicorn app.main:app --port 8000
+   ```
+
+   Check `http://127.0.0.1:8000/health/db`, which should return `{"database":"ok"}`.
+   The interactive API documentation is at `/docs`.
+
+Behind an ngrok agent, see the proxy note in "Known limitations"; the exact launch
+command is still to be confirmed. The tests need an extra `*_test` database; see
+"Running the tests".
+
 ## Current authentication API (provisional)
 
 This section describes the current local prototype. The audit contract and team security review are still pending; also confirm the demo configuration before exposing it to a network.
