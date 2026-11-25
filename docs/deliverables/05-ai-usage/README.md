@@ -7,3 +7,5 @@ Main prompts, outputs, context, human contributions before and after AI interact
 Status: not started.
 
 Fábio's prompts and responses: [interaction records](fabio-interactions/README.md). Human critical review remains pending.
+
+Benedita's prompts and responses: [interaction records](benedita-interactions/README.md). Human critical review remains pending.
