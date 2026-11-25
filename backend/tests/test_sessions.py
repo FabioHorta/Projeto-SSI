@@ -305,3 +305,35 @@ def test_database_failure_gives_503(client, live, monkeypatch):
     assert r.status_code == 503
     assert r.json() == {"detail": "Authentication service temporarily unavailable."}
     assert "simulated" not in r.text
+
+
+def test_purge_removes_only_sessions_stale_beyond_grace(session_factory, live):
+    long_ago = now() - timedelta(days=2)
+    recent = now() - timedelta(hours=1)
+    ids = {}
+    for label in ("expired", "revoked", "idle", "recent_revoked", "recent_expired"):
+        _, _, sid = open_session(session_factory, live["name"])
+        ids[label] = sid
+    patch_row(session_factory, ids["expired"], expires_at=long_ago)
+    patch_row(session_factory, ids["revoked"], revoked_at=long_ago)
+    patch_row(session_factory, ids["idle"], last_seen_at=long_ago)
+    patch_row(session_factory, ids["recent_revoked"], revoked_at=recent)
+    patch_row(session_factory, ids["recent_expired"], expires_at=recent)
+    with session_factory() as db:
+        assert sessions.purge_stale_sessions(db) == 3
+    with session_factory() as db:
+        remaining = set(db.scalars(select(AuthSession.id)))
+    assert remaining == {live["sid"], ids["recent_revoked"], ids["recent_expired"]}
+
+
+def test_logout_database_failure_gives_503(client, session_factory, live, monkeypatch):
+    def boom(*a, **k):
+        raise SQLAlchemyError("simulated failure")
+
+    monkeypatch.setattr("app.auth.sessions.revoke", boom)
+    r = client.post("/auth/logout", headers=unsafe(live["raw"], live["csrf"]))
+    assert r.status_code == 503
+    assert r.json() == {"detail": "Authentication service temporarily unavailable."}
+    assert "simulated" not in r.text
+    assert "set-cookie" not in r.headers
+    assert read_row(session_factory, live["sid"]).revoked_at is None
