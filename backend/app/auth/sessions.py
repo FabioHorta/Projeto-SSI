@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from fastapi import Response
-from sqlalchemy import update
+from sqlalchemy import delete, or_, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -111,6 +111,32 @@ def revoke_all_for_user(db: Session, user_id: uuid.UUID,
         result = db.execute(update(AuthSession).where(
             AuthSession.user_id == user_id, AuthSession.revoked_at.is_(None)
         ).values(revoked_at=now or _utcnow()))
+        db.commit()
+        return result.rowcount or 0
+    except SQLAlchemyError:
+        _rollback_quietly(db)
+        raise
+
+
+def purge_stale_sessions(
+    db: Session, *, grace_seconds: int = 86400, now: datetime | None = None
+) -> int:
+    """Delete unusable sessions after a grace period for troubleshooting."""
+    if grace_seconds < 0:
+        raise ValueError("grace_seconds must not be negative")
+    now = now or _utcnow()
+    grace = timedelta(seconds=grace_seconds)
+    idle = timedelta(seconds=settings.session_idle_timeout_seconds)
+    try:
+        result = db.execute(
+            delete(AuthSession).where(
+                or_(
+                    AuthSession.expires_at < now - grace,
+                    AuthSession.revoked_at < now - grace,
+                    AuthSession.last_seen_at < now - grace - idle,
+                )
+            )
+        )
         db.commit()
         return result.rowcount or 0
     except SQLAlchemyError:
