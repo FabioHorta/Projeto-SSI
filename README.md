@@ -1,5 +1,9 @@
 # Perdeu-se na Cloud
 
+Infrastructure operation: [consolidated manual](infra/OPERATIONS.md) for TLS-preserving Compose selection, diagnostics, planned start/stop and maintenance boundaries.
+
+Infrastructure update (2026-11-26): the active MinIO uses [native TLS](infra/MINIO-TLS.md). Its recreation requires the TLS Compose override; base-only setup commands describe the separate HTTP development profile.
+
 Computer Systems Security project — University of Beira Interior, 2026/27.
 
 A cloud file storage system with advanced sharing. Documentation is the main priority; the application will demonstrate the proposed security architecture.

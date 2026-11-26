@@ -1,5 +1,7 @@
 # Infrastructure validation
 
+Latest transport evidence (2026-11-26): see [MinIO native TLS results](MINIO-TLS.md). The original HTTP deployment checks below are historical and do not replace the current TLS verification.
+
 Date: 2026-11-18.
 
 - Docker Desktop started through `docker desktop start`.

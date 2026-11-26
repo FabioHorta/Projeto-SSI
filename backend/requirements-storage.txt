@@ -1,0 +1,2 @@
+# Merge this dependency into Matilde's requirements during integration.
+boto3==1.44.11

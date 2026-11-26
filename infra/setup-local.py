@@ -5,6 +5,7 @@ import secrets
 
 
 def create_environment(target):
+    """Generate independent local passwords only if the environment file does not already exist."""
     content = (
         "# Local development only. Do not commit this file.\n"
         "POSTGRES_DB=cloud_files\n"

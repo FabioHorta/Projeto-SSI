@@ -73,7 +73,7 @@ Rationale for the 12 MiB request ceiling: the 10 MiB limit concerns the original
 
 ### First demonstration interface direction approved
 
-Fábio approved the proposed direction: institutional OIDC with server-managed Secure/HttpOnly session cookies, CSRF protection for state-changing requests, and the frontend/API under one public origin. Proposed interface names accepted for specification: GET `/auth/oidc/login`, GET `/auth/oidc/callback`, GET `/auth/me`, POST `/auth/logout`, POST `/files`, GET `/files`, GET `/files/{id}`, and GET `/files/{id}/content`.
+Fábio approved the proposed direction: institutional OIDC with server-managed Secure/HttpOnly session cookies, CSRF protection for state-changing requests, and the frontend/API under one public origin. Proposed interface names accepted for specification: GET `/auth/oidc/login`, GET `/auth/oidc/callback`, GET `/auth/me`, POST `/auth/logout`, POST `/files`, GET `/files`, GET `/files/{id}`, and GET `/files/{id}/content`. Update on 2026-11-25: Fabio confirmed `GET /auth/callback`, superseding only the earlier callback path. The complete redirect URI still requires the approved application HTTPS origin; provider registration/backend implementation remain separate tasks.
 
 Upload material is limited to ciphertext, encrypted metadata, signed manifest and protected key material; no plaintext file keys or original content. Error responses must follow one safe shared structure. Matilde owns auth/session interfaces; Fábio owns file interfaces using Benedita's policies; Chloe integrates calls and Alessandra's client cryptography. Existing code must be adapted through coordinated review; these endpoints/session mechanisms are not all implemented.
 

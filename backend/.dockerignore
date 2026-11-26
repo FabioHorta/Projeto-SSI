@@ -1,0 +1,24 @@
+# Deny by default: only reviewed source and pinned dependencies enter the build.
+**
+!Dockerfile
+!requirements.txt
+!requirements-storage.txt
+!app/
+!app/**/
+!app/**/*.py
+!scripts/
+!scripts/container_guard.py
+# Exclude accidental secrets/caches even inside the allowed application package.
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/secrets
+**/secrets/**
+**/__pycache__
+**/__pycache__/**
+**/*.pyc
+**/.venv
+**/.venv/**
