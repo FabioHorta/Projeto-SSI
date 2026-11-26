@@ -39,6 +39,33 @@ Each PC has its own Docker volumes. Multiple checkouts on the same PC share the 
 
 ## Verify storage
 
+For a quick read-only diagnosis first, run:
+
+```sh
+python infra/check-environment.py
+```
+
+The command checks required local variables, Git ignore/tracking rules, Docker availability, Compose syntax, service health and local TCP reachability. It does not start services, recreate containers, authenticate to storage, or write test data. It does not display credentials or raw tool output.
+
+`--timeout 2` sets the maximum seconds per TCP connection; the default is 2. Each Docker/Git subprocess has a separate fixed 15-second limit, so this is not a total execution deadline. `--help` shows usage. Results are `PASS`, `FAIL`, and `WARN`; exit code 0 means no failed checks, while 1 means at least one failed check. Invalid command-line arguments use argparse's exit code 2. Warnings explain skipped checks or limits and do not independently cause failure.
+
+The diagnostic explicitly selects the root `compose.yaml` and `.env`, ignoring shell overrides for the required variables and `COMPOSE_*`. It targets the default local stack, not custom Compose profiles/projects. Its dotenv reader supports the generated KEY=value format and simple quotes; duplicate keys, interpolation and escape syntax are rejected rather than guessed. TCP success alone does not prove the correct service is listening or that credentials work. Git checks cover `.env` and the configured local `data/`, `uploads/`, `backups/`, and `secrets/` paths; they do not certify the entire repository/history as secret-free.
+
+### Troubleshooting
+
+| Diagnostic result | Action to investigate |
+| --- | --- |
+| Docker engine unavailable | Open Docker Desktop, select Linux containers, and check `docker info` in your own terminal. Confirm the intended context and access rights. The diagnostic does not start Docker. |
+| Missing variables or unsupported .env syntax | Use `python infra/setup-local.py` if .env is absent. For an existing file, compare locally with `.env.example`; preserve real credentials and avoid posting values. The helper does not overwrite existing configuration. |
+| Compose configuration fails | Run `docker compose config --quiet` locally. Inspect errors privately; do not publish secrets. |
+| Service absent/stopped/unhealthy | Inspect `docker compose ps --all`. Start with the documented command when you intend to do so. Inspect logs locally if unhealthy; do not share unredacted sensitive output. |
+| Local port closed | Check service state, configured port and Docker bindings. A closed port does not necessarily mean a port conflict. |
+| Port conflict during startup | Inspect host listeners, choose an unused port in `.env`, then recreate services using the documented start command. Do not stop unrelated projects to free ports automatically. |
+| .env/runtime paths tracked | Do not commit credentials. Review the Git index and history; adding .gitignore does not untrack existing files. Rotate any real credentials that were disclosed. |
+| Ignore rule missing | Review `.gitignore` before staging local configuration or runtime data. |
+
+The separate persistence check below deliberately creates synthetic evidence and recreates project containers:
+
 ```sh
 python infra/check-persistence.py
 ```

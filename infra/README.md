@@ -51,4 +51,6 @@ References: [PostgreSQL official image](https://hub.docker.com/_/postgres), [Min
 
 ## Persistence smoke check
 
+For a non-mutating check, run `python infra/check-environment.py` first. See [local development troubleshooting](LOCAL-DEVELOPMENT.md#verify-storage) for its parameters and limits.
+
 With Python 3 available, run `python infra/check-persistence.py` from the repository root. This creates synthetic database/object evidence and recreates only this project's containers without removing volumes. It requires Docker access and briefly interrupts these services. It retains the synthetic evidence for inspection.
