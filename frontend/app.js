@@ -150,6 +150,7 @@ function display_files(){
     title.className = "sub_title";
     const files_list = document.createElement("div");
     files_list.className = "files_list";
+    container.appendChild(title);
 
     files.forEach((file) => {
         const row = document.createElement("div");
@@ -182,7 +183,6 @@ function display_files(){
             files = files.filter((file_) => file_.id !== file.id);
             display_screen(main_page());
         });
-        container.appendChild(title);
         actions.appendChild(download_button);
         actions.appendChild(share_button);
         actions.appendChild(delete_button);
@@ -239,7 +239,7 @@ function share(file){
 
     const title = document.createElement("h1");
     title.className = "title";
-    title.textContent = "Shamir Secret" + file.name;
+    title.textContent = "Shamir Secret: " + file.name;
 
     const people_container = document.createElement("div");
     const tilte_input_person = document.createElement("h2");
@@ -250,7 +250,7 @@ function share(file){
 
     const threshold_container =document.createElement("div");
     const title_threshold = document.createElement("h2");
-    title_threshold.textContent = "NUmber of minimum shares to unolck secret";
+    title_threshold.textContent = "Minimum number of shares to unlock the secret";
     const input_threshold = document.createElement("input");
 
     const button_share = document.createElement("button");
@@ -258,13 +258,12 @@ function share(file){
     button_share.className = "button";
     button_share.addEventListener("click", ()=>{
         const n = input_people.value.split(",");
-        nb_n = n.length;
 
-        if(input_threshold.value> input_people.length){
+        if(Number(input_threshold.value) > n.length){
             alert("The threshold can't be superior than the number of people you share the secret with.");
             return;
         };
-        if(!input_threshold || input_threshold.value<2){
+        if(!input_threshold.value || Number(input_threshold.value) < 2){
             alert("You need at least 2 person for the threshold.");
             return;
         };
