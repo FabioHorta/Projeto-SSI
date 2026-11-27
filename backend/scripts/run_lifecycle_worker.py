@@ -1,7 +1,7 @@
 """Run one separate file-lifecycle worker: KE provisioning or cryptographic deletion.
 
-    python scripts/run_lifecycle_worker.py provisioner
-    python scripts/run_lifecycle_worker.py deleter
+    python -m scripts.run_lifecycle_worker provisioner
+    python -m scripts.run_lifecycle_worker deleter
 
 Each role runs as its own process with its own database URL, KMS AppRole profile and (deleter
 only) storage credential. None of these are the web runtime's credentials. Configuration comes

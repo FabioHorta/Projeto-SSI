@@ -13,7 +13,7 @@ RUN python -m pip install --no-cache-dir -r requirements.txt -r requirements-sto
     && useradd --uid 10001 --gid 10001 --no-create-home backend
 
 COPY app/ ./app/
-COPY scripts/container_guard.py ./scripts/container_guard.py
+COPY scripts/container_guard.py scripts/run_lifecycle_worker.py ./scripts/
 RUN python scripts/container_guard.py --source-only \
     && chmod -R a-w /app
 

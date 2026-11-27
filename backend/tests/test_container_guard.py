@@ -77,7 +77,7 @@ class ContainerGuardTests(unittest.TestCase):
         for key, value in [('POSTGRES_USER', 'cloud_admin'), ('POSTGRES_HOST', 'localhost'),
                            ('POSTGRES_PORT', '55432'), ('MINIO_ACCESS_KEY', 'root'),
                            ('MINIO_ENDPOINT', 'http://minio:9000'), ('KMS_ENDPOINT', 'http://openbao:8200'),
-                           ('PUBLIC_ORIGIN', 'https://external.example'), ('JWT_SECRET_KEY', 'short'),
+                           ('PUBLIC_ORIGIN', 'https://external.example'), ('PUBLIC_ORIGIN', 'https://localhost:8000'), ('JWT_SECRET_KEY', 'short'),
                            ('POSTGRES_PASSWORD', 'CHANGE_ME_PASSWORD')]:
             with self.subTest(key=key), self.assertRaises(guard.PrerequisiteError):
                 guard.validate_runtime(values | {key: value})

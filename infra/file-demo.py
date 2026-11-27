@@ -1,0 +1,323 @@
+"""Isolated, persistent owner-only file demo on https://localhost:18443 (loopback only).
+
+    python infra/file-demo.py prepare   # generate protected synthetic credentials and TLS once
+    python infra/file-demo.py up        # start, initialise/unseal OpenBao, migrate, apply roles, start app
+    python infra/file-demo.py status
+    python infra/file-demo.py session   # development-only login: prints a synthetic user's session cookie
+    python infra/file-demo.py down      # stop, keeping data
+    python infra/file-demo.py destroy --yes   # remove containers, volumes and this demo's secrets
+
+Run with a Python that has the backend dependencies (e.g. .tools/ci-tests). Nothing here touches the
+project OpenBao/MinIO/PostgreSQL, their shares or the shared authentication demo. This demo's own
+OpenBao uses a single unseal share stored next to its other synthetic secrets: acceptable for an
+isolated local demo, not a custody model (see docs/operations/OPENBAO-CUSTODY-RECORD.md).
+"""
+
+import argparse
+import importlib.util
+import json
+import os
+import secrets
+import shutil
+import ssl
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+DIRECTORY = ROOT / "secrets/file-demo"
+COMPOSE = ["docker", "compose", "--env-file", str(DIRECTORY / "compose.env"), "-f", str(ROOT / "compose.file-demo.yaml")]
+ORIGIN = "https://localhost:18443"
+DATABASE = "cloud_file_demo"
+MC_IMAGE = "perdeu-se-na-cloud/mc:RELEASE.2025-08-13T08-35-41Z"
+
+
+def load(name, filename):
+    spec = importlib.util.spec_from_file_location(name, ROOT / "infra" / filename)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def run(args, *, check=True, data=None, env=None, cwd=ROOT, timeout=300):
+    result = subprocess.run(args, input=data, capture_output=True, env=env, cwd=cwd, timeout=timeout)
+    if check and result.returncode:
+        # Diagnostics can contain credentials; show only the failing step.
+        raise SystemExit(f"FAILED: {' '.join(str(a) for a in args[:4])} (diagnostics withheld)")
+    return result
+
+
+def env_file(name):
+    return dict(line.split("=", 1) for line in (DIRECTORY / name).read_text().splitlines() if "=" in line)
+
+
+def secret(name):
+    return json.loads((DIRECTORY / "credentials.json").read_text())[name]
+
+
+# ---- prepare --------------------------------------------------------------------------------------
+
+def prepare():
+    if DIRECTORY.exists():
+        raise SystemExit("Demo material already exists; use 'destroy --yes' first to regenerate.")
+    tls_tool = load("minio_tls", "minio-tls.py")
+    e2e = load("e2e_owner_flow", "e2e-owner-flow.py")
+    tls_tool.protect_directory(DIRECTORY)
+    values = {name: secrets.token_hex(24) for name in
+              ("pg_admin", "pg_app", "pg_worker", "minio_root", "minio_app", "minio_deleter", "jwt")}
+
+    def write(name, text):
+        path = DIRECTORY / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tls_tool.write_exclusive(path, text.encode("utf-8"))
+
+    write("credentials.json", json.dumps(values))
+    for sub in ("tls/server", "tls/minio", "workloads", "openbao"):
+        (DIRECTORY / sub).mkdir(parents=True, exist_ok=True)
+    e2e.tls_material(DIRECTORY / "tls")
+    for target in ("server", "minio"):
+        shutil.copy(DIRECTORY / "tls/public.crt", DIRECTORY / f"tls/{target}/public.crt")
+        shutil.copy(DIRECTORY / "tls/private.key", DIRECTORY / f"tls/{target}/private.key")
+
+    write("compose.env", f"FILE_DEMO_SECRETS_DIR={DIRECTORY.as_posix()}\n")
+    write("db.env", f"POSTGRES_USER=file_demo_admin\nPOSTGRES_PASSWORD={values['pg_admin']}\nPOSTGRES_DB={DATABASE}\n")
+    write("minio.env", f"MINIO_ROOT_USER=file-demo-root\nMINIO_ROOT_PASSWORD={values['minio_root']}\n")
+    write("backend.env", "\n".join([
+        f"POSTGRES_DB={DATABASE}", "POSTGRES_USER=cloud_app", f"POSTGRES_PASSWORD={values['pg_app']}",
+        f"JWT_SECRET_KEY={values['jwt']}", "MINIO_ACCESS_KEY=cloud_app_storage",
+        f"MINIO_SECRET_KEY={values['minio_app']}", "FILE_SERVICE_ENABLED=true", "UPLOAD_LEASE_SECONDS=120",
+        "UPLOAD_MAX_PENDING=3", "UPLOAD_MAX_ACTIVE=20", "ALLOW_PASSWORD_PROTOTYPE=false"]) + "\n")
+    worker_db = f"postgresql+psycopg://cloud_file_worker:{values['pg_worker']}@postgres:5432/{DATABASE}"
+    common = (f"WORKER_DATABASE_URL={worker_db}\nKMS_ENDPOINT=https://openbao:8200\n"
+              "KMS_CA_FILE=/run/ca/ca.pem\nKMS_WORKER_PROFILE=/run/secrets/kms.json\n")
+    write("worker-provisioner.env", common)
+    write("worker-deleter.env", common + "STORAGE_ENDPOINT=https://minio:9000\n"
+          f"STORAGE_DELETER_ACCESS_KEY=cloud_file_deleter\nSTORAGE_DELETER_SECRET_KEY={values['minio_deleter']}\n"
+          "STORAGE_BUCKET=cloud-ciphertext\nSTORAGE_CA_FILE=/run/ca/ca.pem\n")
+    write("openbao/config.hcl", 'ui = false\napi_addr = "https://openbao:8200"\ncluster_addr = "https://openbao:8201"\n'
+          'storage "raft" {\n  path = "/openbao/data"\n  node_id = "file-demo-kms-1"\n}\n'
+          'listener "tcp" {\n  address = "0.0.0.0:8200"\n  tls_min_version = "tls12"\n'
+          '  tls_cert_file = "/tls/public.crt"\n  tls_key_file = "/tls/private.key"\n}\n')
+    write("nginx.conf", NGINX)
+    print("PASS: protected synthetic demo material prepared in secrets/file-demo (values not printed).")
+
+
+NGINX = r"""worker_processes 1;
+pid /tmp/nginx.pid;
+error_log /dev/stderr warn;
+events { worker_connections 256; }
+http {
+  client_body_temp_path /tmp/body; proxy_temp_path /tmp/proxy; fastcgi_temp_path /tmp/fcgi;
+  uwsgi_temp_path /tmp/uwsgi; scgi_temp_path /tmp/scgi;
+  access_log off;
+  server_tokens off;
+  include /etc/nginx/mime.types;
+  server {
+    listen 8443 ssl;
+    server_name localhost;
+    ssl_certificate /run/tls/public.crt;
+    ssl_certificate_key /run/tls/private.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    client_max_body_size 13m;
+    add_header Content-Security-Policy "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;
+    add_header Strict-Transport-Security "max-age=300" always;
+    # Only the browser application files are served; tests and manifests are not.
+    location = / { root /usr/share/nginx/frontend; try_files /index.html =404; }
+    location ~ ^/(index\.html|app\.js|style\.css)$ { root /usr/share/nginx/frontend; }
+    location /crypto/src/ { root /usr/share/nginx/frontend; }
+    location ~ ^/(auth|files|uploads)(/|$) {
+      proxy_pass http://files-backend:8000;
+      proxy_set_header Host $host;
+      proxy_http_version 1.1;
+      proxy_read_timeout 60s;
+    }
+    location / { return 404; }
+  }
+}
+"""
+
+
+# ---- up -------------------------------------------------------------------------------------------
+
+def bao(method, path, payload=None, token=None, expected=(200, 204)):
+    context = ssl.create_default_context(cafile=str(DIRECTORY / "tls/ca.pem"))
+    headers = {"Content-Type": "application/json"} | ({"X-Vault-Token": token} if token else {})
+    request = urllib.request.Request(f"https://localhost:18200/v1/{path}", method=method, headers=headers,
+                                     data=None if payload is None else json.dumps(payload).encode())
+    try:
+        with urllib.request.urlopen(request, context=context, timeout=10) as response:
+            status, body = response.status, response.read()
+    except urllib.error.HTTPError as error:
+        status, body = error.code, error.read()
+    if status not in expected:
+        raise SystemExit(f"FAILED: OpenBao {method} {path.split('/')[0]} -> {status}")
+    return status, (json.loads(body) if body else {})
+
+
+def wait(label, probe, seconds=90):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        try:
+            if probe():
+                return
+        except (OSError, SystemExit, ValueError):
+            pass
+        time.sleep(2)
+    raise SystemExit(f"FAILED: {label} did not become ready")
+
+
+def openbao():
+    wait("OpenBao", lambda: bao("GET", "sys/health", expected=(200, 429, 472, 473, 501, 503))[0] in (200, 501, 503))
+    init_path = DIRECTORY / "openbao/init.json"
+    if bao("GET", "sys/init")[1]["initialized"] is False:
+        _, init = bao("PUT", "sys/init", {"secret_shares": 1, "secret_threshold": 1})
+        # Persist the whole response before interpreting it: losing it would make this instance unusable.
+        load("minio_tls", "minio-tls.py").write_exclusive(init_path, json.dumps(init).encode())
+        fresh = True
+    else:
+        fresh = False
+    init = json.loads(init_path.read_text())
+    if bao("GET", "sys/seal-status")[1]["sealed"]:
+        bao("PUT", "sys/unseal", {"key": init["keys_base64"][0]})
+    token = init["root_token"]
+    if not fresh:
+        return
+    workloads = load("kms_workloads_infra", "kms-workloads.py")
+    bao("POST", "sys/mounts/transit", {"type": "transit"}, token)
+    bao("POST", "sys/auth/" + workloads.MOUNT, {"type": "approle"}, token)
+    for role in ("runtime", "provisioner", "deleter"):
+        bao("PUT", f"sys/policies/acl/cloud-kms-{role}", {"policy": workloads.policy(role)}, token)
+        path = f"auth/{workloads.MOUNT}/role/{role}"
+        bao("POST", path, workloads.role_config(role), token)
+        role_id = bao("GET", path + "/role-id", token=token)[1]["data"]["role_id"]
+        credential = bao("POST", path + "/secret-id", {}, token)[1]["data"]
+        (DIRECTORY / f"workloads/{role}.json").write_text(json.dumps({
+            "role_id": role_id, "secret_id": credential["secret_id"],
+            "secret_id_accessor": credential["secret_id_accessor"], "policy": f"cloud-kms-{role}",
+            "max_ttl": workloads.role_config(role)["token_ttl"]}))
+
+
+WORKER_GRANTS = [
+    "GRANT SELECT ON TABLE public.users TO cloud_file_worker",
+    "GRANT SELECT, UPDATE ON TABLE public.encrypted_upload_operations TO cloud_file_worker",
+    "GRANT SELECT, UPDATE ON TABLE public.encrypted_files TO cloud_file_worker",
+    "GRANT SELECT, UPDATE ON TABLE public.file_deletions TO cloud_file_worker",
+    "GRANT SELECT, INSERT ON TABLE public.audit_log TO cloud_file_worker",
+    "GRANT USAGE ON SEQUENCE public.audit_log_id_seq TO cloud_file_worker",
+]
+
+
+def psql(sql):
+    run(COMPOSE + ["exec", "-T", "files-db", "psql", "-v", "ON_ERROR_STOP=1", "-U", "file_demo_admin", "-d", DATABASE],
+        data=sql.encode())
+
+
+def database():
+    environment = os.environ | {
+        "POSTGRES_USER": "file_demo_admin", "POSTGRES_PASSWORD": secret("pg_admin"), "POSTGRES_DB": DATABASE,
+        "POSTGRES_HOST": "127.0.0.1", "POSTGRES_PORT": "15432", "JWT_SECRET_KEY": secret("jwt"), "PUBLIC_ORIGIN": ORIGIN}
+    run([sys.executable, "-m", "alembic", "upgrade", "head"], env=environment, cwd=ROOT / "backend")
+    restricted = load("restricted_access", "restricted-access.py")
+    tables = set(run(COMPOSE + ["exec", "-T", "files-db", "psql", "-U", "file_demo_admin", "-d", DATABASE, "-tAc",
+                                "select tablename from pg_tables where schemaname='public'"]).stdout.decode().split())
+    grants = [line.rstrip(";") for line in restricted.grant_sql(tables).splitlines() if "\\gexec" not in line]
+    roles = []
+    for role, password in (("cloud_app", secret("pg_app")), ("cloud_file_worker", secret("pg_worker"))):
+        roles.append(f"DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '{role}') THEN "
+                     f"CREATE ROLE {role} LOGIN PASSWORD '{password}'; END IF; END $$")
+        roles += [f"GRANT CONNECT ON DATABASE {DATABASE} TO {role}", f"GRANT USAGE ON SCHEMA public TO {role}"]
+    statements = roles + grants + ["GRANT USAGE ON SEQUENCE public.audit_log_id_seq TO cloud_app"] + WORKER_GRANTS
+    psql(";\n".join(statements) + ";\n")
+
+
+def storage():
+    restricted = load("restricted_access", "restricted-access.py")
+    policies = DIRECTORY / "minio-policies"
+    policies.mkdir(exist_ok=True)
+    (policies / "runtime.json").write_text(json.dumps(restricted.storage_policy()))
+    bucket = restricted.BUCKET
+    (policies / "deleter.json").write_text(json.dumps({"Version": "2012-10-17", "Statement": [
+        {"Effect": "Allow", "Action": ["s3:GetObject", "s3:DeleteObject"], "Resource": [f"arn:aws:s3:::{bucket}/*"]}]}))
+    network = "perdeu-se-file-demo_internal"
+    environment = os.environ | {"MC_HOST_local": f"https://file-demo-root:{secret('minio_root')}@minio:9000"}
+    steps = [["mb", "--ignore-existing", "local/" + bucket], ["anonymous", "set", "none", "local/" + bucket],
+             ["admin", "user", "add", "local", "cloud_app_storage", secret("minio_app")],
+             ["admin", "user", "add", "local", "cloud_file_deleter", secret("minio_deleter")],
+             ["admin", "policy", "create", "local", "file-demo-runtime", "/policies/runtime.json"],
+             ["admin", "policy", "create", "local", "file-demo-deleter", "/policies/deleter.json"]]
+    for step in steps:
+        # --insecure for this one-off administration only; the application verifies the demo CA.
+        run(["docker", "run", "--rm", "--network", network, "-e", "MC_HOST_local", "-v",
+             f"{policies}:/policies:ro", MC_IMAGE, step[0], "--insecure", *step[1:]], env=environment)
+    for policy, user in (("file-demo-runtime", "cloud_app_storage"), ("file-demo-deleter", "cloud_file_deleter")):
+        run(["docker", "run", "--rm", "--network", network, "-e", "MC_HOST_local", MC_IMAGE, "admin", "--insecure",
+             "policy", "attach", "local", policy, "--user", user], env=environment, check=False)
+
+
+def up():
+    if not (DIRECTORY / "compose.env").exists():
+        raise SystemExit("Run 'prepare' first.")
+    run(COMPOSE + ["up", "-d", "--wait", "files-db"], timeout=600)
+    run(COMPOSE + ["up", "-d", "files-minio", "files-openbao"], timeout=600)
+    openbao()
+    database()
+    storage()
+    run(COMPOSE + ["up", "-d", "--build", "--wait", "files-backend"], timeout=900)
+    run(COMPOSE + ["up", "-d", "files-provisioner", "files-deleter", "files-ingress"], timeout=600)
+    status()
+
+
+def status():
+    print(run(COMPOSE + ["ps", "--format", "{{.Service}}\t{{.State}}\t{{.Status}}"], check=False).stdout.decode())
+    context = ssl.create_default_context(cafile=str(DIRECTORY / "tls/ca.pem"))
+    for path in ("/", "/auth/session"):
+        try:
+            code = urllib.request.urlopen(ORIGIN + path, context=context, timeout=5).status
+        except urllib.error.HTTPError as error:
+            code = error.code
+        except OSError:
+            code = "unreachable"
+        print(f"{ORIGIN}{path} -> {code}")
+
+
+def session():
+    environment = os.environ | {
+        "POSTGRES_USER": "cloud_app", "POSTGRES_PASSWORD": secret("pg_app"), "POSTGRES_DB": DATABASE,
+        "POSTGRES_HOST": "127.0.0.1", "POSTGRES_PORT": "15432", "JWT_SECRET_KEY": secret("jwt"),
+        "PUBLIC_ORIGIN": ORIGIN, "ALLOW_DEV_SESSION_TOOL": "1"}
+    result = run([sys.executable, "-m", "scripts.dev_session"], env=environment, cwd=ROOT / "backend")
+    print("Development-only synthetic session. Set the cookie '__Host-session' for https://localhost:18443 "
+          "in the browser and send the CSRF value as the X-CSRF-Token header. Do not share these values.")
+    print(result.stdout.decode())
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("action", choices=["prepare", "up", "status", "session", "down", "destroy"])
+    parser.add_argument("--yes", action="store_true", help="confirm destroy")
+    args = parser.parse_args()
+    if args.action == "prepare":
+        prepare()
+    elif args.action == "up":
+        up()
+    elif args.action == "status":
+        status()
+    elif args.action == "session":
+        session()
+    elif args.action == "down":
+        run(COMPOSE + ["stop"])
+    elif args.action == "destroy":
+        if not args.yes:
+            raise SystemExit("destroy removes this demo's data and secrets; rerun with --yes.")
+        run(COMPOSE + ["down", "-v"], check=False)
+        shutil.rmtree(DIRECTORY, ignore_errors=True)
+        print("Removed the isolated file demo containers, volumes and secrets.")
+
+
+if __name__ == "__main__":
+    main()

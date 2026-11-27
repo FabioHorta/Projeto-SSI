@@ -19,9 +19,10 @@ SECRET_FIELDS = {'POSTGRES_DB', 'POSTGRES_USER', 'POSTGRES_PASSWORD', 'JWT_SECRE
 OPTIONAL_FIELDS = {'OIDC_ENABLED', 'OIDC_ISSUER', 'OIDC_CLIENT_ID', 'OIDC_CLIENT_SECRET',
                    'FILE_SERVICE_ENABLED', 'UPLOAD_LEASE_SECONDS', 'UPLOAD_MAX_PENDING',
                    'UPLOAD_MAX_ACTIVE', 'ALLOW_PASSWORD_PROTOTYPE'}
+# Local backend profile and the isolated HTTPS file demo (compose.file-demo.yaml); nothing public.
+ALLOWED_ORIGINS = frozenset({'http://localhost:8000', 'https://localhost:18443'})
 FIXED_FIELDS = {
     'POSTGRES_HOST': 'postgres', 'POSTGRES_PORT': '5432',
-    'PUBLIC_ORIGIN': 'http://localhost:8000',
     'MINIO_ENDPOINT': 'https://minio:9000', 'MINIO_BUCKET': 'cloud-ciphertext',
     'KMS_ENDPOINT': 'https://openbao:8200',
 }
@@ -83,7 +84,8 @@ def no_duplicate_keys(pairs):
 
 def validate_runtime(values):
     """Require restricted identities, fixed internal endpoints and valid public CA/runtime profile inputs."""
-    if any(values.get(key) != expected for key, expected in FIXED_FIELDS.items()):
+    if (any(values.get(key) != expected for key, expected in FIXED_FIELDS.items())
+            or values.get('PUBLIC_ORIGIN') not in ALLOWED_ORIGINS):
         raise PrerequisiteError('Unexpected container endpoint or origin.')
     if values.get('ALLOW_PASSWORD_PROTOTYPE', 'false').casefold() != 'false':
         raise PrerequisiteError('Password prototype is forbidden in this runtime container.')
@@ -116,7 +118,8 @@ def validate_runtime(values):
 def validate_settings(settings, values):
     # Assert the existing Settings consumes our agreed fields; never create another.
     """Require the existing Settings instance to consume exactly the reviewed runtime values."""
-    fields = SECRET_FIELDS | set(FIXED_FIELDS) | {'MINIO_CA_BUNDLE', 'KMS_CA_FILE', 'KMS_RUNTIME_PROFILE'}
+    fields = SECRET_FIELDS | set(FIXED_FIELDS) | {'PUBLIC_ORIGIN', 'MINIO_CA_BUNDLE', 'KMS_CA_FILE',
+                                                  'KMS_RUNTIME_PROFILE'}
     fields |= OPTIONAL_FIELDS & set(values)
     for key in fields:
         actual = getattr(settings, key.lower(), None)

@@ -8,6 +8,7 @@
 !app/**/*.py
 !scripts/
 !scripts/container_guard.py
+!scripts/run_lifecycle_worker.py
 # Exclude accidental secrets/caches even inside the allowed application package.
 **/.env
 **/.env.*

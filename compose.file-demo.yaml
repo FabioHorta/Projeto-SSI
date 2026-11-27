@@ -1,0 +1,143 @@
+# Isolated owner-only file demo: https://localhost:18443 (loopback only).
+# Separate project, volumes, bucket and OpenBao from the project infrastructure and the shared
+# authentication demo. Manage it only through: python infra/file-demo.py prepare|up|status|session|down|destroy
+name: perdeu-se-file-demo
+
+x-hardened: &hardened
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  pids_limit: 128
+  tmpfs: ['/tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777']
+
+services:
+  files-db:
+    image: postgres:17-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
+    env_file: ${FILE_DEMO_SECRETS_DIR:?Run infra/file-demo.py prepare}/db.env
+    volumes: [file_demo_database:/var/lib/postgresql/data]
+    ports: ['127.0.0.1:15432:5432']   # local migrations/administration only
+    networks:
+      internal: {aliases: [postgres]}
+      admin: {}
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U file_demo_admin -d cloud_file_demo]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  files-minio:
+    image: perdeu-se-na-cloud/minio:RELEASE.2025-09-07T16-13-09Z
+    command: [server, /data, --certs-dir, /certs]
+    env_file: ${FILE_DEMO_SECRETS_DIR}/minio.env
+    volumes:
+      - file_demo_objects:/data
+      - ${FILE_DEMO_SECRETS_DIR}/tls/minio:/certs:ro
+    networks:
+      internal: {aliases: [minio]}
+
+  files-openbao-init:
+    image: quay.io/openbao/openbao@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9
+    user: '0:0'
+    entrypoint: [sh, -ec]
+    command: ['chmod 700 /openbao/data; chown 100:1000 /openbao/data']
+    network_mode: none
+    restart: 'no'
+    cap_drop: [ALL]
+    cap_add: [CHOWN, FOWNER]
+    volumes: [file_demo_kms:/openbao/data]
+
+  files-openbao:
+    image: quay.io/openbao/openbao@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9
+    command: [server, -config=/config/config.hcl]
+    depends_on:
+      files-openbao-init: {condition: service_completed_successfully}
+    volumes:
+      - file_demo_kms:/openbao/data
+      - ${FILE_DEMO_SECRETS_DIR}/openbao/config.hcl:/config/config.hcl:ro
+      - ${FILE_DEMO_SECRETS_DIR}/tls/server:/tls:ro
+    ports: ['127.0.0.1:18200:8200']   # local initialisation/unseal only
+    networks:
+      internal: {aliases: [openbao]}
+      admin: {}
+
+  files-backend:
+    <<: *hardened
+    image: perdeu-se-na-cloud/backend:file-demo
+    build: {context: ./backend, dockerfile: Dockerfile}
+    user: '10001:10001'
+    mem_limit: 512m
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: '5432'
+      PUBLIC_ORIGIN: https://localhost:18443
+      MINIO_ENDPOINT: https://minio:9000
+      MINIO_BUCKET: cloud-ciphertext
+      MINIO_CA_BUNDLE: /run/ca/ca.pem
+      KMS_ENDPOINT: https://openbao:8200
+      KMS_CA_FILE: /run/ca/ca.pem
+      KMS_RUNTIME_PROFILE: /run/secrets/kms-runtime.json
+    volumes:
+      - ${FILE_DEMO_SECRETS_DIR}/backend.env:/run/secrets/backend.env:ro
+      - ${FILE_DEMO_SECRETS_DIR}/tls/ca.pem:/run/ca/ca.pem:ro
+      - ${FILE_DEMO_SECRETS_DIR}/workloads/runtime.json:/run/secrets/kms-runtime.json:ro
+    networks: [internal, web]
+    depends_on:
+      files-db: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; assert urllib.request.urlopen('http://127.0.0.1:8000/', timeout=2).status == 200"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  files-provisioner:
+    <<: *hardened
+    image: perdeu-se-na-cloud/backend:file-demo
+    entrypoint: [python, -m, scripts.run_lifecycle_worker, provisioner]
+    user: '10001:10001'
+    mem_limit: 256m
+    env_file: ${FILE_DEMO_SECRETS_DIR}/worker-provisioner.env
+    volumes:
+      - ${FILE_DEMO_SECRETS_DIR}/tls/ca.pem:/run/ca/ca.pem:ro
+      - ${FILE_DEMO_SECRETS_DIR}/workloads/provisioner.json:/run/secrets/kms.json:ro
+    networks: [internal]
+    depends_on:
+      files-db: {condition: service_healthy}
+
+  files-deleter:
+    <<: *hardened
+    image: perdeu-se-na-cloud/backend:file-demo
+    entrypoint: [python, -m, scripts.run_lifecycle_worker, deleter]
+    user: '10001:10001'
+    mem_limit: 256m
+    env_file: ${FILE_DEMO_SECRETS_DIR}/worker-deleter.env
+    volumes:
+      - ${FILE_DEMO_SECRETS_DIR}/tls/ca.pem:/run/ca/ca.pem:ro
+      - ${FILE_DEMO_SECRETS_DIR}/workloads/deleter.json:/run/secrets/kms.json:ro
+    networks: [internal]
+    depends_on:
+      files-db: {condition: service_healthy}
+
+  files-ingress:
+    <<: *hardened
+    image: nginx@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
+    entrypoint: [nginx, -g, 'daemon off;']
+    user: '101:101'
+    mem_limit: 128m
+    ports: ['127.0.0.1:18443:8443']
+    volumes:
+      - ${FILE_DEMO_SECRETS_DIR}/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ${FILE_DEMO_SECRETS_DIR}/tls/server:/run/tls:ro
+      - ./frontend:/usr/share/nginx/frontend:ro
+    networks: [web]
+    depends_on:
+      files-backend: {condition: service_healthy}
+
+networks:
+  internal: {internal: true}
+  web: {}
+  admin: {}
+
+volumes:
+  file_demo_database: {}
+  file_demo_objects: {}
+  file_demo_kms: {}
