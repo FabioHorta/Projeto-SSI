@@ -145,8 +145,11 @@ class LoginRateLimiter:
 class RegistrationRateLimiter:
     """Limit open registration to 5 attempts per source IP per hour, with bounded keys."""
 
-    def __init__(self, max_keys: int = 10_000) -> None:
-        self._attempts = _WindowBuckets(5, 3600, max_keys)
+    def __init__(self, max_keys: int = 10_000, *, max_attempts: int = 5,
+                 window_seconds: int = 3600) -> None:
+        if any(type(value) is not int or value <= 0 for value in (max_keys, max_attempts, window_seconds)):
+            raise ValueError('Positive bounded window parameters are required.')
+        self._attempts = _WindowBuckets(max_attempts, window_seconds, max_keys)
         self._lock = Lock()
 
     def check(self, ip_address: str) -> RateLimitDecision:

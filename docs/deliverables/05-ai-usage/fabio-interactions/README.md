@@ -6,6 +6,10 @@ See the [consolidated analysis](../REPORT.md) and [record template](TEMPLATE.md)
 
 ## Dated records
 
+- [2026-11-27 — Alessandra crypto import and integration corrections](2026-11-27-crypto-integration.md)
+
+- [2026-11-27 — Backend completion, source integration and isolated validation](2026-11-27-backend-completion.md)
+
 - [2026-11-27 — Corrections following deep validation](2026-11-27-six-fixes.md)
 
 - [2026-11-27 — Deep validation of integrated source](2026-11-27-deep-validation.md)

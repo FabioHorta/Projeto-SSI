@@ -17,7 +17,7 @@ const constants = {
 };
 const encodingDouble = `
 export function toBase64Url(bytes) { return Buffer.from(bytes).toString('base64url'); }
-export function fromBase64URL(text) {
+export function fromBase64Url(text) {
   const bytes = new Uint8Array(Buffer.from(text, 'base64url'));
   if (toBase64Url(bytes) !== text) throw new Error('noncanonical');
   return bytes;

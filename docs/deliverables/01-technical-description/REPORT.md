@@ -102,7 +102,7 @@ sequenceDiagram
     A-->>B: 201 only after completion; otherwise 202 pending or safe error
 ```
 
-The database, KMS and object store are not a single transaction. Reservations, persistent operation state, fencing and reconciliation must prevent duplicate activation, stale workers and false success after partial failures. The available recovery coordinator has synthetic repository tests; the real persistent binding remains outstanding.
+The database, KMS and object store are not a single transaction. Reservations, persistent operation state, fencing and reconciliation must prevent duplicate activation, stale workers and false success after partial failures. The backend completion adds the persistent repository, registered-key cryptographic verification and shared transactional audit binding. Disposable PostgreSQL concurrency/rollback tests passed; actual restricted storage/KMS and the separate KE provisioning handoff remain live integration gates. See [completion evidence](../../reviews/BACKEND-COMPLETION-VALIDATION-2026-11-27.md).
 
 The normative format is [OWNER-ONLY-CONTRACT.md](../../architecture/OWNER-ONLY-CONTRACT.md). The request has exactly five parts: `content`, `encrypted_metadata`, `manifest`, `signature`, `wrapped_key`. The client plaintext ceiling is 10 MiB; the server total-body ceiling is 12 MiB, enforced during receipt. The 2 MiB allowance covers conservative multipart/envelope headroom; it is not AES-GCM overhead or a course-prescribed constant.
 
@@ -151,9 +151,9 @@ Runtime database/storage/KMS identities have no infrastructure-administrator fal
 
 ## 8. Implementation snapshot and limitations
 
-**Source-integration update, 2026-11-27:** backend `c7aabe7`, Contract `67562b6` and frontend `993afa5` have been combined in the reviewed integration tree without changing the earlier main adapters. Crypto `40b8655` remains excluded for the known blockers. See [current integration](../../sprints/CURRENT-INTEGRATION.md). The dated branch review below is historical; its statements about separate source trees do not describe the later merged layout. Integration does not implement the remaining file-service wiring, final OIDC or browser cryptography.
+**Source-integration update, 2026-11-27:** backend `c7aabe7`, Contract `67562b6` and frontend `993afa5` were combined, followed by the six-fix increment at `7f05408`. The later Fabio-authorised completion implements OIDC, key registration and persistent file-service wiring with isolated verification. Alessandra's newer crypto library at `33e9c46` is selectively imported with documented contract corrections and Node/Python interoperability evidence; actual browser UI/provider/service orchestration remains pending. See [current integration](../../sprints/CURRENT-INTEGRATION.md). The dated branch review below is historical; its statements about separate source trees do not describe the later merged layout.
 
-The [2026-11-27 branch review](../../history/reviews/BRANCH-REVIEW-2026-11-27.md) records the available commit references. Main contains infrastructure, storage/KMS and file/recovery interfaces with tests, plus owner-only schemas/policies. Matilde's backend branch contains application/database/session foundations; Chloe's frontend remains a mock prototype. Alessandra's branch has helper defects and empty core crypto modules. Benedita's contract work is available; Dani's separately identifiable audit increment was not found in that review.
+The [earlier 2026-11-27 branch review](../../history/reviews/BRANCH-REVIEW-2026-11-27.md) records historical commit references and the crypto defects/empty modules at that time. The [later crypto integration](../../reviews/CRYPTO-INTEGRATION-2026-11-27.md) supersedes those implementation findings for the selected new sources. Chloe's UI remains a mock prototype until the library/API adapters are connected. Dani's separately identifiable audit increment was not found in the earlier review.
 
 No integrated login → browser encryption → persistent upload → download → browser decryption has been demonstrated. Proposed capabilities must not be labelled implemented because diagrams, skeletons or isolated tests exist. Further unpublished work requires fresh evidence from its owner.
 
@@ -162,3 +162,8 @@ No integrated login → browser encryption → persistent upload → download �
 Use the assignment and professor's clarification for required outcomes; the [accepted sprint baseline](../../architecture/DECISIONS.md) and confirmed later amendments for project choices; the owner-only contract for its specific wire format; and commit/test evidence for implementation claims. Earlier notes retain historical proposals and may be superseded.
 
 Before submission: Benedita reviews the diagrams and full scope; specialist owners check their component descriptions; Matilde confirms API/auth/data consistency; Chloe checks browser flows; Dani reviews failure assumptions. Fill in the approved public origins, actual runtime versions/commits and final human review record without publishing credentials. The final report must preserve the distinction between design and demonstration.
+
+
+## Shared HTTPS authentication update ? 2026-11-27
+
+The isolated authentication-only demonstration now passes automated browser login/logout and human confirmation. Infrastructure validation passed 80 tests. This does not expose file operations. See `infra/SHARED-HTTPS-DEMO.md`, `docs/reviews/SHARED-HTTPS-DEMO-VALIDATION-2026-11-27.md` and the corresponding Fabio AI interaction record for scope and limitations.

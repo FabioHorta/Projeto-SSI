@@ -166,3 +166,8 @@ Fabio owns infrastructure operation and its handover. Matilde's auth/models/migr
 ## Validation of this consolidation
 
 Commands/flags were checked against the existing Compose files and helper source. Combined Compose syntax/TLS selection was checked with placeholder environment values only. Mutating commands were not executed, credentials were not read and no live status was inferred from historical evidence. Routine diagnostics may be executed in a separate requested review.
+
+
+## Current shared authentication demo ? 2026-11-27
+
+The separate shared HTTPS profile is now configured and running. Earlier hello-world/unconfigured descriptions above concern the earlier setup. Use [SHARED-HTTPS-DEMO.md](SHARED-HTTPS-DEMO.md) for current lifecycle, identity prefix, restrictions and validation scope.

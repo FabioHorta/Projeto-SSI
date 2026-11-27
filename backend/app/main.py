@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Depends
+from fastapi import FastAPI, Depends, Request
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -6,19 +6,64 @@ from .auth.errors import sanitized_validation_error
 from .auth.request_limits import AuthRequestSizeLimitMiddleware
 from .auth.router import router as auth_router
 from .db import get_db
-from .auth.session_router import router as auth_session_router
+from .auth.session_router import router as auth_session_router, read_session
+from .auth.oidc_router import router as oidc_router
+from .auth.key_router import router as key_router
+from .auth.session_dependencies import get_session_context, get_csrf_protected_session
+from .config import settings
+from .db import SessionLocal
+from .files.interfaces import FileServiceError
+from .files.router import create_file_router, _problem
+from .files.runtime import FileServiceProvider
+from .files.schemas import ErrorCode
+from starlette.exceptions import HTTPException
 
-app = FastAPI()
-app.add_exception_handler(RequestValidationError, sanitized_validation_error)
-app.include_router(auth_router)
-app.add_middleware(AuthRequestSizeLimitMiddleware, max_body_bytes=16 * 1024)
-app.include_router(auth_session_router)
 
-@app.get("/")
-async def root():
-    return {"message": "Hello World"}
+def get_file_service(request: Request):
+    return request.app.state.file_service_provider.get()
 
-@app.get("/health/db")
-def health_db(db: Session = Depends(get_db)):
-    db.execute(text("SELECT 1"))
-    return {"database": "ok"}
+
+def create_app():
+    application = FastAPI()
+    application.add_exception_handler(RequestValidationError, sanitized_validation_error)
+    application.add_exception_handler(FileServiceError, lambda request, error: _problem(error.code))
+
+    async def http_error(request, error):
+        if request.url.path == "/files" or request.url.path.startswith(("/files/", "/uploads/")):
+            codes = {401: ErrorCode.AUTH_REQUIRED, 403: ErrorCode.REQUEST_FORBIDDEN, 404: ErrorCode.NOT_FOUND}
+            return _problem(codes.get(error.status_code, ErrorCode.SERVICE_UNAVAILABLE))
+        from fastapi.exception_handlers import http_exception_handler
+
+        return await http_exception_handler(request, error)
+
+    application.add_exception_handler(HTTPException, http_error)
+    if settings.allow_password_prototype:
+        application.include_router(auth_router)
+    else:
+        application.add_api_route("/auth/me", read_session, methods=["GET"], tags=["auth-session"])
+    application.add_middleware(AuthRequestSizeLimitMiddleware, max_body_bytes=16 * 1024)
+    application.include_router(auth_session_router)
+    application.include_router(oidc_router)
+    application.include_router(key_router)
+    application.state.file_service_provider = FileServiceProvider(settings, SessionLocal)
+    application.include_router(
+        create_file_router(
+            service_dependency=get_file_service,
+            session_dependency=get_session_context,
+            csrf_dependency=get_csrf_protected_session,
+        )
+    )
+
+    @application.get("/")
+    async def root():
+        return {"message": "Hello World"}
+
+    @application.get("/health/db")
+    def health_db(db: Session = Depends(get_db)):
+        db.execute(text("SELECT 1"))
+        return {"database": "ok"}
+
+    return application
+
+
+app = create_app()

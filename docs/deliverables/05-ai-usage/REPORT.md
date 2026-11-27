@@ -93,6 +93,8 @@ Quoted prompts below come from the available user conversation or dated records.
 
 ## 5. Critical analysis of AI contribution
 
+**Later implementation record, 2026-11-27:** Fabio explicitly delegated the remaining backend implementation. Codex added OIDC, trusted key versions, encrypted persistence and file-service assembly; it also corrected defects exposed by negative tests and focused AI reviews. The [detailed prompt/response record](fabio-interactions/2026-11-27-backend-completion.md) and [validation](../../reviews/BACKEND-COMPLETION-VALIDATION-2026-11-27.md) distinguish real disposable PostgreSQL/image results from provider/service doubles. This contribution belongs to Fabio's declared AI usage; it must not be described as Matilde independently writing or reviewing the generated source. Human specialist review remains pending.
+
 AI made it faster to structure interfaces, generate negative-case tests and connect infrastructure decisions with failure scenarios. The concrete fixes above illustrate the value of testing and review beyond accepting a plausible first answer. These benefits are observed in the available artifacts, not a claim of measured time savings.
 
 There are material limitations:
@@ -125,3 +127,8 @@ Use explicit **accepted / corrected / rejected**, reasons, reviewer and date. Pr
 The [Fábio interaction index](fabio-interactions/README.md) links the available implementation records. The [Benedita record](benedita-interactions/2026-11-25-owner-only-schemas-permissions.md) was preserved from the available Contract reference; it is not a merge of her branch or proof that all her AI work is documented. Ask Benedita to validate completeness and add any missing relevant interactions herself.
 
 Before submission: compare quotations and summaries with the original conversations; add representative exact response excerpts where useful without dumping unrelated conversation; complete human critical reviews; redact sensitive output; check all links and final PDF readability; and ensure the AI declarations in Deliverables 1–4 and the presentation accurately describe the actual assistance. Exact historical model versions, reviewer names/dates and unrecorded results must remain unknown until supplied.
+
+
+## Shared HTTPS authentication update ? 2026-11-27
+
+The isolated authentication-only demonstration now passes automated browser login/logout and human confirmation. Infrastructure validation passed 80 tests. This does not expose file operations. See `infra/SHARED-HTTPS-DEMO.md`, `docs/reviews/SHARED-HTTPS-DEMO-VALIDATION-2026-11-27.md` and the corresponding Fabio AI interaction record for scope and limitations.

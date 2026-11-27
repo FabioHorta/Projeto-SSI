@@ -34,9 +34,9 @@ async function check(root) {
   const encoding = await import(pathToFileURL(path.join(directory, 'encoding.js')).href);
   const bytes = new Uint8Array([0, 255]);
   requireCheck(encoding.toBase64Url(bytes) === 'AP8', 'Base64url encoding regression.');
-  requireCheck(JSON.stringify(Array.from(encoding.fromBase64URL('AP8'))) === '[0,255]', 'Base64url round trip regression.');
+  requireCheck(JSON.stringify(Array.from(encoding.fromBase64Url('AP8'))) === '[0,255]', 'Base64url round trip regression.');
   for (const invalid of ['AB', 'AA=', 'A', '+/']) {
-    requireRejection(() => encoding.fromBase64URL(invalid), 'Noncanonical Base64url was accepted.');
+    requireRejection(() => encoding.fromBase64Url(invalid), 'Noncanonical Base64url was accepted.');
   }
   requireCheck(encoding.concatBytes().length === 0, 'Empty byte concatenation regression.');
   requireCheck(JSON.stringify(Array.from(encoding.concatBytes(new Uint8Array([1]), new Uint8Array([2, 3]))))

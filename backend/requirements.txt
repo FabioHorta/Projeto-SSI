@@ -31,3 +31,10 @@ websockets==17.4
 argon2-cffi-bindings==26.2.0
 cffi==2.1.1
 pycparser==3.12
+Authlib==1.9.10
+joserfc==1.8.0
+rfc8785==0.1.4
+cryptography==50.0.2
+httpx==0.28.1
+httpcore==1.0.9
+certifi==2026.11.20
