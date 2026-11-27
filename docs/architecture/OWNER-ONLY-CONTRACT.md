@@ -2,7 +2,7 @@
 
 **Sprint 01 · Format version 1 · Owner: Benedita · Draft for team review**
 
-This contract covers encrypted upload, listing, metadata, download and upload status for the authenticated owner. It specifies the first institutional OIDC demo. Wire details that still need review are marked as proposals. [Accepted technical baseline](../sprints/REMAINING-DECISIONS.md) · [Approved request limits](../sprints/SPRINT-01-MEETING-NOTES.md#owner-only-upload-field-limits-approved)
+This contract covers encrypted upload, listing, metadata, download and upload status for the authenticated owner. It specifies the first institutional OIDC demo. Wire details that still need review are marked as proposals. [Accepted technical baseline](DECISIONS.md) · [Approved request limits](../history/meetings/SPRINT-01-MEETING-NOTES.md#owner-only-upload-field-limits-approved)
 
 ## Session and permissions
 

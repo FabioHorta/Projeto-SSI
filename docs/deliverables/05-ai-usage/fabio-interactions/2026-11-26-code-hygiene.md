@@ -26,4 +26,4 @@ All 103 backend tests and 20 subtests passed; all 66 infrastructure tests passed
 
 No services restarted, credentials changed, migrations run, real infrastructure exercised, commit or push performed. Fabio authorized local cleanup; independent human review is not claimed.
 
-Artifact: [review findings](../../../sprints/CODE-HYGIENE-REVIEW.md).
+Artifact: [review findings](../../../history/reviews/CODE-HYGIENE-REVIEW.md).

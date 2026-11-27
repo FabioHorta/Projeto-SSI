@@ -8,7 +8,7 @@ Fabio requested analysis of all current branches, implemented/missing work and w
 
 ## AI contribution and evidence
 
-Queried/fetched remote references without merge/checkout: main 015264b, backend e3a9076, crypto 40b8655, frontend 993afa5, Contract 67562b6. Compared source against accepted objectives and produced the English [branch/sprint review](../../../sprints/BRANCH-REVIEW-2026-11-27.md). No teammate implementation was modified and no external message was sent.
+Queried/fetched remote references without merge/checkout: main 015264b, backend e3a9076, crypto 40b8655, frontend 993afa5, Contract 67562b6. Compared source against accepted objectives and produced the English [branch/sprint review](../../../history/reviews/BRANCH-REVIEW-2026-11-27.md). No teammate implementation was modified and no external message was sent.
 
 Confirmed new crypto helpers/skeleton and published Fabio infrastructure on main. Found encoding.js syntax failure, undeclared Base64url accumulator, wrong nonce size and incorrect byte-array reduction; also canonicalisation edge cases. Original Node syntax check failed before import. Additional probes were run only in an ignored copy with the malformed regex repaired, clearly distinguished from the untouched original; these are not browser encryption tests. Empty module/test files were recorded as incomplete work.
 

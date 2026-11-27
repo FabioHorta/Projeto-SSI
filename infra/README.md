@@ -18,4 +18,4 @@ The active MinIO uses TLS. Preserve compose.storage-tls.yaml whenever recreating
 | Independent initial setup/history | [LOCAL-DEVELOPMENT.md](LOCAL-DEVELOPMENT.md), [VALIDATION.md](VALIDATION.md) |
 | Backend container/upload interfaces | [CONTAINER.md](../backend/CONTAINER.md), [UPLOAD-RECOVERY.md](../backend/UPLOAD-RECOVERY.md) |
 
-Each member generates local credentials/certificates when reproducing setup; do not share Fabio's environment or secret files. Documentation is the assignment priority. Remaining team implementation/review belongs in the [sprint objectives](../docs/sprints/OBJECTIVES-BY-NEXT-SPRINT.md).
+Each member generates local credentials/certificates when reproducing setup; do not share Fabio's environment or secret files. Documentation is the assignment priority. Remaining team implementation/review belongs in the [sprint objectives](../docs/history/planning/OBJECTIVES-BY-NEXT-SPRINT.md).

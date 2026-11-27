@@ -2,7 +2,7 @@
 
 Routine operation: [OPERATIONS.md](OPERATIONS.md). Initial setup/bootstrap-dependent exercises below are historical; bootstrap root has been retired. Preserve the complete TLS Compose selection and use separately reviewed recovery for administrative maintenance.
 
-Owner: Fabio. Configuration: approved [deployment proposal](../docs/sprints/OPENBAO-DEPLOYMENT-PROPOSAL.md). Initial increment uses synthetic keys only. No backend KMS adapter or real-file workflow is implied.
+Owner: Fabio. Configuration: approved [deployment proposal](../docs/history/planning/OPENBAO-DEPLOYMENT-PROPOSAL.md). Initial increment uses synthetic keys only. No backend KMS adapter or real-file workflow is implied.
 
 ## Setup
 

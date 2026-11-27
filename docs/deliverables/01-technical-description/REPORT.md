@@ -151,12 +151,14 @@ Runtime database/storage/KMS identities have no infrastructure-administrator fal
 
 ## 8. Implementation snapshot and limitations
 
-The [2026-11-27 branch review](../../sprints/BRANCH-REVIEW-2026-11-27.md) records the available commit references. Main contains infrastructure, storage/KMS and file/recovery interfaces with tests, plus owner-only schemas/policies. Matilde's backend branch contains application/database/session foundations; Chloe's frontend remains a mock prototype. Alessandra's branch has helper defects and empty core crypto modules. Benedita's contract work is available; Dani's separately identifiable audit increment was not found in that review.
+**Source-integration update, 2026-11-27:** backend `c7aabe7`, Contract `67562b6` and frontend `993afa5` have been combined in the reviewed integration tree without changing the earlier main adapters. Crypto `40b8655` remains excluded for the known blockers. See [current integration](../../sprints/CURRENT-INTEGRATION.md). The dated branch review below is historical; its statements about separate source trees do not describe the later merged layout. Integration does not implement the remaining file-service wiring, final OIDC or browser cryptography.
+
+The [2026-11-27 branch review](../../history/reviews/BRANCH-REVIEW-2026-11-27.md) records the available commit references. Main contains infrastructure, storage/KMS and file/recovery interfaces with tests, plus owner-only schemas/policies. Matilde's backend branch contains application/database/session foundations; Chloe's frontend remains a mock prototype. Alessandra's branch has helper defects and empty core crypto modules. Benedita's contract work is available; Dani's separately identifiable audit increment was not found in that review.
 
 No integrated login → browser encryption → persistent upload → download → browser decryption has been demonstrated. Proposed capabilities must not be labelled implemented because diagrams, skeletons or isolated tests exist. Further unpublished work requires fresh evidence from its owner.
 
 ## 9. Source hierarchy and review actions
 
-Use the assignment and professor's clarification for required outcomes; the [accepted sprint baseline](../../sprints/REMAINING-DECISIONS.md) and confirmed later amendments for project choices; the owner-only contract for its specific wire format; and commit/test evidence for implementation claims. Earlier notes retain historical proposals and may be superseded.
+Use the assignment and professor's clarification for required outcomes; the [accepted sprint baseline](../../architecture/DECISIONS.md) and confirmed later amendments for project choices; the owner-only contract for its specific wire format; and commit/test evidence for implementation claims. Earlier notes retain historical proposals and may be superseded.
 
 Before submission: Benedita reviews the diagrams and full scope; specialist owners check their component descriptions; Matilde confirms API/auth/data consistency; Chloe checks browser flows; Dani reviews failure assumptions. Fill in the approved public origins, actual runtime versions/commits and final human review record without publishing credentials. The final report must preserve the distinction between design and demonstration.

@@ -1,5 +1,7 @@
 # Perdeu-se na Cloud
 
+Start with the [documentation index](docs/README.md): current reports, decisions, integration status and operational instructions. Earlier proposals and architecture artifacts are in [reasoning history](docs/history/README.md).
+
 Infrastructure operation: [consolidated manual](infra/OPERATIONS.md) for TLS-preserving Compose selection, diagnostics, planned start/stop and maintenance boundaries.
 
 Infrastructure update (2026-11-26): the active MinIO uses [native TLS](infra/MINIO-TLS.md). Its recreation requires the TLS Compose override; base-only setup commands describe the separate HTTP development profile.
@@ -23,7 +25,7 @@ AI users: Benedita and Fábio. Attackers: Alessandra and Dani. Reviewers: Matild
 
 Only Fábio and Benedita may interact directly with AI tools for project tasks, including coding assistants. Other members may receive, implement, analyse, and critically review the outputs provided by these two members, without directly using AI for those tasks. Every pull request must include the AI usage declaration in the [PR template](.github/pull_request_template.md), identifying direct use, received outputs, the relevant interaction record, and human review. This is a team responsibility rule; the template does not automatically detect or block AI use.
 
-An [automated declaration check](security/PR-DECLARATION.md) is prepared to validate completion. GitHub publication and required-check branch protection are still pending; merge blocking is not yet active.
+The [automated declaration check](security/PR-DECLARATION.md) validates the PR declaration format. Required-check enforcement must be verified in the actual GitHub ruleset; the workflow file alone does not prove merge protection.
 
 ## Planned technologies
 
@@ -65,7 +67,7 @@ Record AI contributions and the corresponding human review in deliverable 5. Nev
 
 ## Current status
 
-PostgreSQL and MinIO infrastructure is implemented and has passed local health and persistence checks. The application is not implemented yet. Sprint dates and task commitments have not been agreed.
+Infrastructure/adapters, backend/session foundations, owner-only contracts and Chloe's mock UI are available in the integrated source. A complete authenticated encrypted-file workflow is not running yet. See [current integration](docs/sprints/CURRENT-INTEGRATION.md) for tests, limitations, excluded crypto work and remaining responsibilities.
 
 ## Run your own test environment
 

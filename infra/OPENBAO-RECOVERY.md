@@ -48,7 +48,7 @@ The revocation of that token is irreversible; a new root can be generated only t
 
 While all three files remain on Fabio's PC, custody is local and host compromise defeats that separation. Do not label this as completed multi-person control. Never auto-unseal using two permanently available local files in the actual team deployment.
 
-Record the non-secret handover in docs/sprints/OPENBAO-CUSTODY-RECORD.md. Permanent recovery-credential rotation should create/test a replacement first, invalidate the old SecretID by accessor in a temporary administrative session, then verify the old login fails. That rotation is not performed by this increment.
+Record the non-secret handover in docs/operations/OPENBAO-CUSTODY-RECORD.md. Permanent recovery-credential rotation should create/test a replacement first, invalidate the old SecretID by accessor in a temporary administrative session, then verify the old login fails. That rotation is not performed by this increment.
 
 ## Actual results (2026-11-25)
 

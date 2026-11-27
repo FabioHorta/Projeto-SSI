@@ -6,6 +6,8 @@ See the [consolidated analysis](../REPORT.md) and [record template](TEMPLATE.md)
 
 ## Dated records
 
+- [2026-11-27 ? Branch integration and documentation organisation](2026-11-27-integration-organisation.md)
+
 - [2026-11-20 ? Fábio — pull request AI declaration](2026-11-20-pr-declaration.md)
 - [2026-11-20 ? Fábio — implementation prompts and responses](2026-11-20-secret-scanning.md)
 - [2026-11-21 ? Fábio — read only infrastructure diagnostic](2026-11-21-environment-diagnostic.md)

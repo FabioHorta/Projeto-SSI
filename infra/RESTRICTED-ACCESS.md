@@ -2,7 +2,7 @@
 
 Update 2026-11-26: the active MinIO uses [TLS](MINIO-TLS.md). The HTTP-only provision/grants/verify CLI below now refuses that deployment before mutations; its earlier live results remain historical. Use the TLS runtime file and storage check for the current adapter, and coordinate later TLS-aware administrative tooling separately.
 
-Approved parameters: [review document](../docs/sprints/RESTRICTED-APPLICATION-ACCESS.md).
+Approved parameters: [review document](../docs/history/planning/RESTRICTED-APPLICATION-ACCESS.md).
 
 ## Recorded local result (2026-11-25)
 

@@ -4,7 +4,7 @@ Date: 2026-11-26.
 
 ## User approval
 
-Fabio replied "certo" to preparing the proposed Docker/Compose files and tests without starting the backend or altering Matilde's modules. Design: [BACKEND-CONTAINER-DESIGN.md](../../../sprints/BACKEND-CONTAINER-DESIGN.md).
+Fabio replied "certo" to preparing the proposed Docker/Compose files and tests without starting the backend or altering Matilde's modules. Design: [BACKEND-CONTAINER-DESIGN.md](../../../history/planning/BACKEND-CONTAINER-DESIGN.md).
 
 ## AI contribution
 

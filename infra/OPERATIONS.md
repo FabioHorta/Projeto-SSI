@@ -153,13 +153,13 @@ Inspect logs locally when necessary; redact credentials, session values, shares 
 | Isolated renewal candidates | [CERTIFICATE-RENEWAL.md](CERTIFICATE-RENEWAL.md) |
 | SecretID rotation preparation | [SECRETID-ROTATION.md](SECRETID-ROTATION.md) |
 | OpenBao deployment/history | [OPENBAO.md](OPENBAO.md) |
-| Administrative recovery and custody | [OPENBAO-RECOVERY.md](OPENBAO-RECOVERY.md), [custody record](../docs/sprints/OPENBAO-CUSTODY-RECORD.md) |
+| Administrative recovery and custody | [OPENBAO-RECOVERY.md](OPENBAO-RECOVERY.md), [custody record](../docs/operations/OPENBAO-CUSTODY-RECORD.md) |
 | Authentik deployment/OIDC handover | [AUTHENTIK.md](AUTHENTIK.md) |
 | Isolated ngrok helper | [NGROK-DEMO.md](NGROK-DEMO.md) |
 | Restricted identities/history | [RESTRICTED-ACCESS.md](RESTRICTED-ACCESS.md); HTTP-only live CLI currently refuses TLS |
 | Backend container prerequisites | [backend/CONTAINER.md](../backend/CONTAINER.md) |
 | Upload recovery interfaces | [backend/UPLOAD-RECOVERY.md](../backend/UPLOAD-RECOVERY.md) |
-| Team-dependent integration work | [Fabio integration plan](../docs/sprints/FABIO-INTEGRATION-PLAN.md), [team objectives](../docs/sprints/OBJECTIVES-BY-NEXT-SPRINT.md) |
+| Team-dependent integration work | [Fabio integration plan](../docs/history/planning/FABIO-INTEGRATION-PLAN.md), [team objectives](../docs/history/planning/OBJECTIVES-BY-NEXT-SPRINT.md) |
 
 Fabio owns infrastructure operation and its handover. Matilde's auth/models/migrations/config integration, Alessandra's crypto, Dani's audit, Chloe's UI/API and Benedita's contract reviews remain sprint work; this manual does not implement or authorize their changes.
 
