@@ -4,7 +4,7 @@
 **Coordinator:** Dani; supporting owners: Alessandra and Matilde; infrastructure evidence: Fábio  
 **Version:** Working draft, 2026-11-27. Human review and integrated execution pending.
 
-**AI usage declaration:** Fábio used Codex to consolidate planned validation and recorded test evidence. Test procedures and expected outcomes below are plans; they are not invented execution results. See [Deliverable 5](../05-ai-usage/REPORT.md).
+**AI usage declaration:** Fábio used Codex to consolidate planned validation and recorded test evidence. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document ([record](../05-ai-usage/fabio-interactions/2026-11-27-claude-code-session.md)). Test procedures and expected outcomes below are plans; they are not invented execution results. See [Deliverable 5](../05-ai-usage/REPORT.md).
 
 ## 1. Objective and interpretation of results
 
@@ -49,6 +49,9 @@ The T01–T18 identifiers follow the consolidated decisions. T19–T24 organise 
 | T21 — FR-01/02, SR-02/04/16 | Trusted key-registration/version store. Submit attacker's key with victim ID, mismatch RSA/ECDSA association, revoked/unknown versions and unauthorised key replacement. | Ownership/proof/version checks fail closed; no uploaded key is accepted as an identity proof. Historical verification follows documented key history. | Matilde + Alessandra |
 | T22 — SR-07/14 | CI committed to a test branch; controlled invalid syntax, unused/undefined names, synthetic scanner traps and dependency/advisory checks. Verify main rules separately. | Relevant job fails; logs redact findings; proposed code has no application secrets. Required checks block merge only after ruleset enforcement is verified. | Fábio + reviewers |
 | T23 — FR-10, SR-13 | Disposable reachable TLS services and trusted CA material. Test valid chain/name, wrong CA/name, expired candidate and exposed listeners; untrusted forwarding headers. | Intended peer accepted, invalid peers rejected, restricted ports remain unavailable, proxy-derived identity/rate-limit data cannot be forged by arbitrary clients. | Fábio + Matilde |
+| T25 — FR-08, SR-17 | Durable audit interface and contingency store (DEC6, not implemented). Make the audit service unavailable before and during a critical operation; resubmit an existing event ID with identical and with altered content; restore the service. | Events persist in the contingency, new auditable operations are suspended, recovery validates the contingency before resuming; identical replay returns the original receipt; altered replay is rejected and raised as an incident. | Dani + Matilde |
+| T26 — FR-07, SR-18 | Deletion state machine on isolated disposable KMS/storage (DEC4, not implemented). Let a collective quorum expire; change the revision after approvals; simulate unconfirmed KE destruction; fail S3 cleanup mid-way. | Expired quorum closes without destroying or blocking; stale approvals are invalidated; unconfirmed destruction keeps the file blocked; partial cleanup is `LIMPEZA_PENDENTE` and `ELIMINADO` appears only after completion. | Fábio + Dani |
+| T27 — FR-01, SR-19 | Institutional OIDC session for a user without registered keys (DEC5, not implemented). Attempt list/upload/download before registering keys, then register and retry. | File operations are denied while the session is limited; after audited key association they are allowed. | Matilde + Chloe |
 | T24 — FR-03/04, SR-02/11 | Shared synthetic vector and actual browser/Python crypto implementations. Test canonical bytes, raw/DER signature conversion, digests, padding, duplicate JSON fields, invalid Unicode/sparse arrays and OAEP parameters. | Implementations agree on exact bytes and reject negative cases; do not infer full JCS conformance from ASCII examples or gate fixtures. | Alessandra + Benedita + Chloe |
 
 **Integrated execution status:** T01–T24 are **NOT EXECUTED as complete scenarios** in this consolidated report. Existing partial evidence is listed below. Owners must replace that statement with per-scenario dated results only after actual execution; some integration dependencies are known missing, but no unattempted execution is labelled BLOCKED merely to imply it was tried.
@@ -57,14 +60,14 @@ The T01–T18 identifiers follow the consolidated decisions. T19–T24 organise 
 
 | Requirement | Planned scenarios |
 | --- | --- |
-| FR-01 | T11, T21 |
+| FR-01 | T11, T21, T27 |
 | FR-02 | T12, T21 |
 | FR-03 | T01, T20, T24 |
 | FR-04 | T01, T04, T24 |
 | FR-05 | T05, T08 |
 | FR-06 | T06, T07, T08 |
-| FR-07 | T09, T10 |
-| FR-08 | T13, T15, T16 |
+| FR-07 | T09, T10, T26 |
+| FR-08 | T13, T15, T16, T25 |
 | FR-09 | T04, T14, T19 |
 | FR-10 | T10, T17, T23 |
 | SR-01 / SR-02 | T01; T01, T02, T21, T24 respectively |
@@ -75,6 +78,7 @@ The T01–T18 identifiers follow the consolidated decisions. T19–T24 organise 
 | SR-11 / SR-12 | T19, T20, T24; T13, T14, T16, T19 respectively |
 | SR-13 / SR-14 | T23; T17, T22 respectively |
 | SR-15 / SR-16 | T06, T07, T09; T02, T08, T15, T21 respectively |
+| SR-17 / SR-18 / SR-19 | T25; T26; T27 respectively (added 2026-11-27 from DEC4–DEC6) |
 
 This table demonstrates planned coverage, not passed coverage. Dani should review whether each procedure adequately challenges the corresponding requirement and attack scenarios in Deliverable 2.
 

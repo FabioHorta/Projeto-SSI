@@ -80,3 +80,39 @@ class UploadOperation(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+DELETION_STATES = ("KE_DESTRUCTION_PENDING", "CLEANUP_PENDING", "DELETED")
+
+
+class FileDeletion(Base):
+    """Deletion state machine (DEC4): the file is already TOMBSTONED (inaccessible) when this row exists.
+
+    KE_DESTRUCTION_PENDING -> CLEANUP_PENDING ("LIMPEZA_PENDENTE") -> DELETED ("ELIMINADO").
+    """
+
+    __tablename__ = "file_deletions"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["owner_id", "file_id", "revision"],
+            ["encrypted_files.owner_id", "encrypted_files.id", "encrypted_files.revision"],
+            ondelete="RESTRICT",
+        ),
+        CheckConstraint("revision = 1", name="revision_one"),
+        CheckConstraint("key_version >= 1", name="key_version_positive"),
+        CheckConstraint(
+            "state IN ('KE_DESTRUCTION_PENDING','CLEANUP_PENDING','DELETED')", name="state_valid"
+        ),
+        CheckConstraint("(state = 'DELETED') = (completed_at IS NOT NULL)", name="completion_consistent"),
+        CheckConstraint("(lease_token IS NULL) = (lease_expires_at IS NULL)", name="lease_consistent"),
+    )
+    file_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    owner_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    key_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    state: Mapped[str] = mapped_column(String(32), nullable=False, default="KE_DESTRUCTION_PENDING", index=True)
+    lease_token: Mapped[UUID | None] = mapped_column(Uuid)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

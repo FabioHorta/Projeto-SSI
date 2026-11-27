@@ -78,7 +78,7 @@ class _JsonHttps:
 
     def _json_request(self, method, path, payload=None, token=None, expected=(200,)):
         """Send a bounded authenticated HTTPS request; reject redirects and redact dependency failures."""
-        if method not in {'GET', 'POST'} or not re.fullmatch(r'[A-Za-z0-9/_-]+', path):
+        if method not in {'GET', 'POST', 'DELETE'} or not re.fullmatch(r'[A-Za-z0-9/_-]+', path):
             raise ValueError('Invalid internal KMS operation.')
         headers = {'Content-Type': 'application/json'}
         if token is not None:

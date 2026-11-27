@@ -19,7 +19,9 @@ from .schemas import ErrorCode
 from .service import OwnerFileService
 
 
-def _profile(path):
+def load_workload_profile(path, policy):
+    """Read one protected AppRole profile and require exactly the expected workload policy."""
+
     def unique(pairs):
         result = {}
         for key, value in pairs:
@@ -36,11 +38,11 @@ def _profile(path):
     if (
         not isinstance(profile, dict)
         or set(profile) != {"role_id", "secret_id", "secret_id_accessor", "policy", "max_ttl"}
-        or profile["policy"] != "cloud-kms-runtime"
+        or profile["policy"] != policy
         or type(profile["max_ttl"]) is not int
         or not 0 < profile["max_ttl"] <= 3600
     ):
-        raise ValueError("A runtime-only workload profile is required")
+        raise ValueError("A workload profile for the expected policy is required")
     return profile
 
 
@@ -68,7 +70,7 @@ class FileServiceProvider:
             max_pending=s.upload_max_pending,
             max_active=s.upload_max_active,
         )
-        profile = _profile(s.kms_runtime_profile)
+        profile = load_workload_profile(s.kms_runtime_profile, "cloud-kms-runtime")
         session = AppRoleSession(
             endpoint=s.kms_endpoint,
             ca_file=s.kms_ca_file,

@@ -15,6 +15,8 @@ TABLES = {'users', 'files', 'file_access', 'shamir_fragments', 'auth_sessions'}
 SECURE_TABLE_PRIVILEGES = {
     'encrypted_files': 'SELECT, INSERT, UPDATE',
     'encrypted_upload_operations': 'SELECT, INSERT, UPDATE',
+    # The web runtime only records a deletion request; advancing states is for the separate worker role.
+    'file_deletions': 'SELECT, INSERT',
     'key_versions': 'SELECT, INSERT',
     'oidc_states': 'SELECT, INSERT, UPDATE, DELETE',
     'registration_challenges': 'SELECT, INSERT, UPDATE, DELETE',

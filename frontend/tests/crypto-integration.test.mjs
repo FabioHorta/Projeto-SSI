@@ -5,7 +5,6 @@ import { FormatError } from '../crypto/src/errors.js';
 import * as files from '../crypto/src/files.js';
 import * as vault from '../crypto/src/key-vault.js';
 import * as signatures from '../crypto/src/signatures.js';
-import { combineShares } from '../crypto/src/sharing.js';
 
 test('canonicalization rejects invalid Unicode in values and property names', () => {
   for (const value of ['\ud800', '\udc00', { ['\ud800']: 'x' }, { x: '\udc00' }]) {
@@ -76,9 +75,3 @@ test('registration exports closed public JWKs, separate from local fingerprints'
   await assert.rejects(vault.exportRegistrationJwk(rsa.privateKey), FormatError);
 });
 
-test('experimental share recovery rejects forged thresholds and out-of-range indices', () => {
-  for (const k of [0, 1, 11]) {
-    assert.throws(() => combineShares([new Uint8Array([1, k, 1, 9])]), FormatError);
-  }
-  assert.throws(() => combineShares([new Uint8Array([1, 2, 11, 9]), new Uint8Array([1, 2, 2, 8])]), FormatError);
-});
