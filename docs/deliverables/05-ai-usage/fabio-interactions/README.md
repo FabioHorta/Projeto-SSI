@@ -6,6 +6,8 @@ See the [consolidated analysis](../REPORT.md) and [record template](TEMPLATE.md)
 
 ## Dated records
 
+- [2026-11-27 — PR declaration newline compatibility](2026-11-27-pr-newlines.md)
+
 - [2026-11-27 ? Branch integration and documentation organisation](2026-11-27-integration-organisation.md)
 
 - [2026-11-20 ? Fábio — pull request AI declaration](2026-11-20-pr-declaration.md)
