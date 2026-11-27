@@ -47,7 +47,7 @@ export function toBase64Url(bytes) {
     // String.fromCharCode would exceed the engine's argument limit on
     // large files.
     for (let i = 0; i < bytes.length; i += 0x8000) {
-        bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+        binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
     }
     return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
@@ -67,11 +67,11 @@ export function toBase64Url(bytes) {
  * @returns {Uint8Array}
  * @throws {FormatError} if the string is not canonical base64url
  */
-export function fromBase64URL(str) {
+export function fromBase64Url(str) {
     // length % 4 === 1 can never occur in valid base64 (one leftover char
     // cannot encode a whole byte).
 
-    if (typeof str !== 'string' || !/^[A-Za-z0-0_-]*$./test(str) || str.length % 4 == 1) {
+    if (typeof str !== 'string' || !/^[A-Za-z0-9_-]*$/.test(str) || str.length % 4 == 1) {
         throw new FormatError('invalid base64url')
     }
 
@@ -113,7 +113,7 @@ export function toHex(bytes) {
  * @returns {Uint8Array}
  */
 export function concatBytes(...arrays) {
-    const out = new Uint8Array(arrays.reduce((n, a) => n + a.length), 0)
+    const out = new Uint8Array(arrays.reduce((n, a) => n + a.length, 0))
     let off = 0
     for (const a of arrays) {
         out.set(a, off);
