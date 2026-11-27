@@ -128,9 +128,9 @@ A pseudonymous account uses a persistent opaque identifier and separate RSA and 
 
 Deleting an object is not the deletion guarantee. The proposal destroys the corresponding per-file KE, preventing recovery of retained RSA wrappers from normal application backups. Individual deletion requires the owner; collective deletion requires the owner plus `k−1` other authorised participants, with signed authorisation, durable intent and result records. It does not require reconstructing the DEK merely to authorise deletion.
 
-Deletion is conditional: it cannot revoke previously copied plaintext, DEKs, unwrapped RSA ciphertext or recoverable historical KE snapshots. Physical cleanup, tombstones, recovery-worker fencing and a tested KMS recovery policy are necessary. No completed deletion implementation is claimed.
+Deletion is conditional: it cannot revoke previously copied plaintext, DEKs, unwrapped RSA ciphertext or recoverable historical KE snapshots. Physical cleanup, tombstones, recovery-worker fencing and a tested KMS recovery policy are necessary. **Implementation status:** owner-only deletion is implemented as a separate worker with a `file_deletions` state machine and was exercised against real disposable OpenBao/MinIO; collective deletion, the signed deletion request and its HTTP route are not implemented.
 
-The deletion workflow has explicit fail-safe states. If a collective quorum is not valid before its deadline, the request closes **without destroying or blocking** the file. If the revision or policy changed after approvals were collected, those approvals are invalidated and new confirmations are required. Otherwise, one transaction blocks access and records the intent, fixes the tombstone and KE generation, and prevents a late upload from recreating the key. If KE destruction cannot be confirmed, the file stays blocked and is reconciled. If S3 cleanup is incomplete, the file is marked **`LIMPEZA_PENDENTE`** (cleanup pending) and retried; `ELIMINADO` (deleted) is confirmed only after completion is recorded. *(Added from the corrected DEC4 diagram, 2026-11-27; design only, not implemented; pending review by the DEC owner.)*
+The deletion workflow has explicit fail-safe states. If a collective quorum is not valid before its deadline, the request closes **without destroying or blocking** the file. If the revision or policy changed after approvals were collected, those approvals are invalidated and new confirmations are required. Otherwise, one transaction blocks access and records the intent, fixes the tombstone and KE generation, and prevents a late upload from recreating the key. If KE destruction cannot be confirmed, the file stays blocked and is reconciled. If S3 cleanup is incomplete, the file is marked **`LIMPEZA_PENDENTE`** (cleanup pending) and retried; `ELIMINADO` (deleted) is confirmed only after completion is recorded. *(Added from the corrected DEC4 diagram, 2026-11-27, pending review by the DEC owner. The owner-only states — access blocked with the intent, fixed KE generation, unconfirmed destruction kept blocked, `CLEANUP_PENDING`/`LIMPEZA_PENDENTE`, `DELETED` — are implemented; quorum expiry and stale-approval invalidation need collective sharing and are not.)*
 
 ### 5.7 Audit and checkpoints
 
@@ -149,7 +149,7 @@ Critical operations first record an `INTENCAO` (intent) event and then a linked 
 | Collective request | Purpose, participant set, threshold, expiry, nonce, signatures and consumed/rejected state |
 | Audit/checkpoint | Event/chain IDs, sequence, commitment, signer/key version, durable status and external anchoring evidence |
 
-The first API includes authentication/session routes, `POST /files`, `GET /files`, `GET /files/{id}`, `GET /files/{id}/content` and `GET /uploads/{operation_id}`. Errors have a stable code, safe English message and request ID. Routes for collective sharing/deletion are not frozen by this owner-only report.
+The first API includes authentication/session routes, `POST /files`, `GET /files`, `GET /files/{id}`, `GET /files/{id}/content` and `GET /uploads/{operation_id}`. `GET /files` is paginated (`limit` 1–100, opaque `cursor`, `next_cursor`). Errors have a stable code, safe English message and request ID. Routes for collective sharing/deletion are not frozen by this owner-only report.
 
 ## 7. Deployment and operations
 
@@ -163,15 +163,12 @@ Runtime database/storage/KMS identities have no infrastructure-administrator fal
 
 The [earlier 2026-11-27 branch review](../../history/reviews/BRANCH-REVIEW-2026-11-27.md) records historical commit references and the crypto defects/empty modules at that time. The [later crypto integration](../../reviews/CRYPTO-INTEGRATION-2026-11-27.md) supersedes those implementation findings for the selected new sources. Chloe's UI remains a mock prototype until the library/API adapters are connected. Dani's separately identifiable audit increment was not found in the earlier review.
 
-No integrated login → browser encryption → persistent upload → download → browser decryption has been demonstrated. Proposed capabilities must not be labelled implemented because diagrams, skeletons or isolated tests exist. Further unpublished work requires fresh evidence from its owner.
+**Status update, 2026-11-27 (later).** Separate KE provisioning and owner-only deletion workers, a deletion policy and identities, and an insert-only checkpoint uploader were added. An API-level end-to-end test against real disposable PostgreSQL, MinIO (TLS) and OpenBao (TLS) passes 21/21 checks: key registration, upload pending until the KE exists, activation on retry, byte-identical recovery, cross-user and CSRF denial, storage/database content checks and complete deletion. An isolated persistent file deployment on `https://localhost:18443` runs the same components with least-privilege identities and passed the same flow through its HTTPS ingress. The isolated shared HTTPS authentication demonstration passes automated browser login/logout and human confirmation; it does not expose file operations (`infra/SHARED-HTTPS-DEMO.md`).
+
+Still not demonstrated: the **browser** flow (Chloe's updated UI remains a mock without API calls), an OIDC login into the file deployment (no staging client yet), sharing, pseudonymous authentication and external audit checkpoints. Proposed capabilities must not be labelled implemented because diagrams, skeletons or isolated tests exist.
 
 ## 9. Source hierarchy and review actions
 
 Use the assignment and professor's clarification for required outcomes; the [accepted sprint baseline](../../architecture/DECISIONS.md) and confirmed later amendments for project choices; the owner-only contract for its specific wire format; and commit/test evidence for implementation claims. Earlier notes retain historical proposals and may be superseded.
 
 Before submission: Benedita reviews the diagrams and full scope; specialist owners check their component descriptions; Matilde confirms API/auth/data consistency; Chloe checks browser flows; Dani reviews failure assumptions. Fill in the approved public origins, actual runtime versions/commits and final human review record without publishing credentials. The final report must preserve the distinction between design and demonstration.
-
-
-## Shared HTTPS authentication update ? 2026-11-27
-
-The isolated authentication-only demonstration now passes automated browser login/logout and human confirmation. Infrastructure validation passed 80 tests. This does not expose file operations. See `infra/SHARED-HTTPS-DEMO.md`, `docs/reviews/SHARED-HTTPS-DEMO-VALIDATION-2026-11-27.md` and the corresponding Fabio AI interaction record for scope and limitations.
