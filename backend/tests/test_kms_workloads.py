@@ -19,8 +19,9 @@ class WorkloadTests(unittest.TestCase):
     def test_token_is_cached_then_refreshed_before_expiry(self):
         now = [0]
         session = self.session(lambda: now[0])
-        reply = lambda token: (200, {'auth': {'client_token': token,
-                                'policies': ['cloud-kms-runtime'], 'lease_duration': 3600}})
+        def reply(token):
+            return (200, {'auth': {'client_token': token,
+                                  'policies': ['cloud-kms-runtime'], 'lease_duration': 3600}})
         session._json_request = Mock(side_effect=[reply('synthetic-first'), reply('synthetic-second')])
         self.assertEqual(session.get_token(), 'synthetic-first')
         now[0] = 3500

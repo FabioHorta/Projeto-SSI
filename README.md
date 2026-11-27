@@ -71,4 +71,6 @@ PostgreSQL and MinIO infrastructure is implemented and has passed local health a
 
 Before committing, install the [local secret-scanning hook](security/SECRET-SCANNING.md) in your clone. The hook configuration alone does not activate it automatically.
 
+The [CI quality and security workflow](security/CI.md) adds source checks, tests, dependency audits and secret scanning. After its first GitHub run, configure its checks as required in the `main` ruleset; a workflow file alone does not enforce merge protection.
+
 Every team member can run an independent local copy, without depending on Fábio's PC. Follow [the local development quickstart](infra/LOCAL-DEVELOPMENT.md). It creates separate local credentials and starts PostgreSQL and MinIO through Docker Compose. No ngrok account is required.

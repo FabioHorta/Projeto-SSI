@@ -1,0 +1,11 @@
+target-version = "py312"
+line-length = 120
+extend-exclude = [".tools", ".venv", "secrets", "node_modules"]
+
+[lint]
+select = ["E4", "E7", "E9", "F"]
+
+[lint.per-file-ignores]
+# Executable adapters intentionally set their package path before app imports.
+"backend/scripts/check_*.py" = ["E402"]
+"infra/check-minio-tls.py" = ["E402"]
