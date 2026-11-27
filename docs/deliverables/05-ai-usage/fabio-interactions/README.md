@@ -6,6 +6,10 @@ See the [consolidated analysis](../REPORT.md) and [record template](TEMPLATE.md)
 
 ## Dated records
 
+- [2026-11-27 — Corrections following deep validation](2026-11-27-six-fixes.md)
+
+- [2026-11-27 — Deep validation of integrated source](2026-11-27-deep-validation.md)
+
 - [2026-11-27 — PR declaration newline compatibility](2026-11-27-pr-newlines.md)
 
 - [2026-11-27 ? Branch integration and documentation organisation](2026-11-27-integration-organisation.md)

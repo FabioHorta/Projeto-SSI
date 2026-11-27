@@ -9,6 +9,7 @@ from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 from starlette.exceptions import HTTPException
+from starlette.formparsers import MultiPartException, MultiPartParser
 
 from .interfaces import FileServiceError, UploadResult
 from .permissions import ResourceNotAccessible, require_file_read, require_upload_status, owned_active_files
@@ -34,6 +35,37 @@ _ERRORS = {
     ErrorCode.SERVICE_UNAVAILABLE: (503, 'A required service is unavailable.'),
     ErrorCode.UPLOAD_FAILED: (503, 'The upload failed.'),
 }
+
+
+class _PartTooLarge(MultiPartException):
+    """Keep size failures distinct from malformed multipart without matching error text."""
+
+
+class _BoundedMultiPartParser(MultiPartParser):
+    """Apply the known per-part byte bounds while using the pinned parser's file cleanup."""
+    async def parse(self):
+        self._completed = False
+        form = await super().parse()
+        if not self._completed:
+            for stream in self._files_to_close_on_error:
+                stream.close()
+            raise MultiPartException('Incomplete multipart data.')
+        return form
+
+    def on_end(self):
+        self._completed = True
+        super().on_end()
+
+    def on_part_begin(self):
+        super().on_part_begin()
+        self._received_part_bytes = 0
+
+    def on_part_data(self, data, start, end):
+        self._received_part_bytes += end - start
+        maximum = _MAX_PARTS.get(self._current_part.field_name, MANIFEST_MAX_BYTES)
+        if self._received_part_bytes > maximum:
+            raise _PartTooLarge('Multipart part exceeds its limit.')
+        super().on_part_data(data, start, end)
 
 
 def _problem(code):
@@ -111,7 +143,10 @@ async def _parts(request):
     bounded = Request(request.scope, receive=receive)
     values = {}
     try:
-        async with bounded.form(max_files=5, max_fields=4, max_part_size=MANIFEST_MAX_BYTES) as form:
+        parser = _BoundedMultiPartParser(bounded.headers, bounded.stream(), max_files=5,
+                                        max_fields=4, max_part_size=MANIFEST_MAX_BYTES)
+        form = await parser.parse()
+        try:
             items = form.multi_items()
             validate_multipart_part_names([name for name, _ in items])
             for name, item in items:
@@ -125,6 +160,8 @@ async def _parts(request):
                     raise FileServiceError(ErrorCode.PAYLOAD_TOO_LARGE)
                 validate_part_payload_size(name, len(value))
                 values[name] = value
+        finally:
+            await form.close()
         for name in ('manifest', 'encrypted_metadata'):
             values[name] = json.loads(values[name].decode('utf-8'), object_pairs_hook=_unique_json)
         for name in ('signature', 'wrapped_key'):
@@ -132,7 +169,9 @@ async def _parts(request):
         return OwnerOnlyUploadParts.model_validate(values)
     except FileServiceError:
         raise
-    except (HTTPException, ValueError, UnicodeError, ValidationError):
+    except _PartTooLarge:
+        raise FileServiceError(ErrorCode.PAYLOAD_TOO_LARGE) from None
+    except (MultiPartException, HTTPException, ValueError, UnicodeError, ValidationError):
         raise FileServiceError(ErrorCode.INVALID_UPLOAD) from None
 
 

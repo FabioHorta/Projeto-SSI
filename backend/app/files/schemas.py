@@ -65,6 +65,17 @@ CanonicalUUID = Annotated[UUID, BeforeValidator(_parse_canonical_uuid)]
 Sha256Hex = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
 
 
+def _require_integer(value: object) -> int:
+    """Reject equality-compatible booleans/floats before validating signed integer literals."""
+    if type(value) is not int:
+        raise ValueError("integer_required")
+    return value
+
+
+FormatVersion = Annotated[Literal[FORMAT_VERSION], BeforeValidator(_require_integer)]
+InitialRevision = Annotated[Literal[INITIAL_REVISION], BeforeValidator(_require_integer)]
+
+
 def _decode_canonical_base64url(
     value: object,
     *,
@@ -120,7 +131,7 @@ class DecryptedMetadata(WireModel):
 
 
 class EncryptedMetadataEnvelope(WireModel):
-    format_version: Literal[FORMAT_VERSION]
+    format_version: FormatVersion
     nonce: str
     ciphertext: str = Field(max_length=ENCRYPTED_METADATA_MAX_BYTES)
 
@@ -138,9 +149,9 @@ class EncryptedMetadataEnvelope(WireModel):
 
 
 class OwnerOnlyManifest(WireModel):
-    format_version: Literal[FORMAT_VERSION]
+    format_version: FormatVersion
     file_id: CanonicalUUID
-    revision: Literal[INITIAL_REVISION]
+    revision: InitialRevision
     sharing_mode: Literal["owner_only"]
     owner_id: CanonicalUUID
     encryption_algorithm: Literal["AES-256-GCM"]
@@ -203,7 +214,7 @@ class OwnerOnlyUploadParts(WireModel):
 
 class FileRef(WireModel):
     file_id: CanonicalUUID
-    revision: Literal[INITIAL_REVISION]
+    revision: InitialRevision
     sharing_mode: Literal["owner_only"]
 
 

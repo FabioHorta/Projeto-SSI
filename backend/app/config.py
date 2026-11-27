@@ -1,9 +1,10 @@
 
 from pathlib import Path
-from urllib.parse import quote_plus, urlsplit
+from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy import URL
 
 ROOT_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 
@@ -40,13 +41,15 @@ class Settings(BaseSettings):
         return secret
 
     @property
+    def sqlalchemy_url(self) -> URL:
+        """Build one lossless connection URL for runtime, migrations and test helpers."""
+        return URL.create('postgresql+psycopg', username=self.postgres_user,
+                          password=self.postgres_password, host=self.postgres_host,
+                          port=self.postgres_port, database=self.postgres_db)
+
+    @property
     def database_url(self) -> str:
-        user = quote_plus(self.postgres_user)
-        password = quote_plus(self.postgres_password)
-        return (
-            f"postgresql+psycopg://{user}:{password}"
-            f"@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
-        )
+        return self.sqlalchemy_url.render_as_string(hide_password=False)
 
     @field_validator("public_origin")
     @classmethod
@@ -62,6 +65,8 @@ class Settings(BaseSettings):
     def idle_must_not_exceed_absolute(self):
         if self.session_idle_timeout_seconds > self.session_absolute_timeout_seconds:
             raise ValueError("idle timeout must not exceed the absolute timeout")
+        if self.session_touch_interval_seconds >= self.session_idle_timeout_seconds:
+            raise ValueError("session touch interval must be below the idle timeout")
         return self
 
 settings = Settings()

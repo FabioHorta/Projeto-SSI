@@ -1,6 +1,7 @@
 """Authentication routes."""
 
 from ipaddress import ip_address
+from functools import wraps
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -28,6 +29,24 @@ from app.models import AuditOutcome, AuthType, User
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
+def _database_errors(handler):
+    """Preserve route signatures while translating database outages into safe responses."""
+    @wraps(handler)
+    def guarded(*args, **kwargs):
+        try:
+            return handler(*args, **kwargs)
+        except SQLAlchemyError:
+            db = kwargs.get('db')
+            if db is not None:
+                try:
+                    db.rollback()
+                except SQLAlchemyError:
+                    pass
+            raise HTTPException(status_code=503,
+                                detail="Serviço de autenticação temporariamente indisponível.") from None
+    return guarded
+
+
 def _pseudonym_unavailable() -> HTTPException:
     # Registration is open. 409 still reveals unavailability; the response does not
     # confirm whether the pseudonym belongs to an existing account.
@@ -42,6 +61,7 @@ def _pseudonym_unavailable() -> HTTPException:
     response_model=UserResponse,
     status_code=status.HTTP_201_CREATED,
 )
+@_database_errors
 def register(
     payload: RegisterRequest,
     request: Request,
@@ -49,7 +69,7 @@ def register(
 ) -> User:
     """Create a pseudonym account; the sync handler keeps Argon2 off the event loop."""
     client_ip = _client_ip_for_request(request)
-    decision = registration_rate_limiter.check(client_ip)
+    decision = registration_rate_limiter.reserve(client_ip)
     if decision.retry_after:
         if decision.audit_first_block:
             _record_auth_event(
@@ -67,7 +87,6 @@ def register(
             headers={"Retry-After": str(decision.retry_after)},
         )
 
-    registration_rate_limiter.record_attempt(client_ip)
     # Hash before checking name availability so that this check does not return
     # immediately for existing pseudonyms. The 409 remains an accepted disclosure.
     password_hash = hash_password(payload.password)
@@ -222,6 +241,7 @@ def _invalid_credentials() -> HTTPException:
 
 
 @router.post("/login", response_model=TokenResponse)
+@_database_errors
 def login(
     request: Request,
     form_data: OAuth2PasswordRequestForm = Depends(),
@@ -232,7 +252,7 @@ def login(
     client_ip = _client_ip_for_request(request)
     limiter_pseudonym = attempted_pseudonym[:128]
 
-    decision = login_rate_limiter.check(client_ip, limiter_pseudonym)
+    decision, reservation = login_rate_limiter.reserve(client_ip, limiter_pseudonym)
     if decision.retry_after:
         if decision.audit_first_block:
             _record_auth_event(
@@ -250,6 +270,18 @@ def login(
             headers={"Retry-After": str(decision.retry_after)},
         )
 
+    succeeded = False
+    try:
+        result = _authenticate(request, form_data, db, attempted_pseudonym)
+        succeeded = True
+        return result
+    finally:
+        login_rate_limiter.finish(client_ip, limiter_pseudonym, reservation, succeeded=succeeded)
+
+
+def _authenticate(request: Request, form_data: OAuth2PasswordRequestForm,
+                  db: Session, attempted_pseudonym: str) -> TokenResponse:
+    """Verify one reserved login and issue a token only after durable success audit."""
     if len(attempted_pseudonym) > 128:
         # Keep malformed and oversized usernames on the same authentication path.
         user = None
@@ -274,7 +306,6 @@ def login(
     password_valid = verify_password(form_data.password, password_hash)
 
     if reason != "wrong_password" or not password_valid:
-        login_rate_limiter.record_failure(client_ip, limiter_pseudonym)
         _record_auth_event(
             db,
             request,
@@ -318,7 +349,6 @@ def login(
         reason="authenticated",
         anonymous_actor_label="account",
     )
-    login_rate_limiter.record_success(client_ip, limiter_pseudonym)
     return TokenResponse(
         access_token=access_token,
         expires_in=settings.access_token_expires_seconds,
