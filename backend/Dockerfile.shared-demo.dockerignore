@@ -1,0 +1,22 @@
+# Demo-specific source allowlist; the full-runtime .dockerignore remains unchanged.
+**
+!Dockerfile.shared-demo
+!requirements.txt
+!requirements-storage.txt
+!app/
+!app/**/
+!app/**/*.py
+!scripts/
+!scripts/shared_demo_guard.py
+!scripts/shared_demo_migrate.py
+!alembic.ini
+!alembic/
+!alembic/**/
+!alembic/**/*.py
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/secrets/**
+**/__pycache__/**
+**/*.pyc

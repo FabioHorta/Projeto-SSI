@@ -48,6 +48,18 @@ class DeclarationTests(unittest.TestCase):
         result = self.run_validator(self.body())
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_complete_windows_line_endings(self):
+        result = self.run_validator(self.body().replace('\n', '\r\n'))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_windows_line_endings_do_not_relax_required_fields(self):
+        body = self.body().replace('\n', '\r\n')
+        for invalid in (body + '\r\n- PR author(s): Duplicate',
+                        body.replace('contribution: No', 'contribution: Yes / No'),
+                        body.replace('- [x] I confirm', '- [ ] I confirm')):
+            with self.subTest(body=invalid):
+                self.assertNotEqual(self.run_validator(invalid).returncode, 0)
+
     def test_blank_and_template_rejected(self):
         for body in (None, '', (ROOT / '.github/pull_request_template.md').read_text(encoding='utf-8')):
             self.assertNotEqual(self.run_validator(body).returncode, 0)

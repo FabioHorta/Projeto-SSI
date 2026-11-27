@@ -9,7 +9,6 @@
  * |                             - files                                |
  * |                             - key-vault                            |
  * |                             - signatures                           |
- * |                             - sharing                              |
  * |                                                                    |
  * ======================================================================
 */
@@ -22,7 +21,6 @@ import { FormatError, AuthenticationError, UnsupportedVersionError, LimitError }
 import * as files from '../crypto/src/files.js'
 import * as vault from '../crypto/src/key-vault.js'
 import * as sig from '../crypto/src/signatures.js'
-import * as sharing from '../crypto/src/sharing.js'
 
 const ID = crypto.randomUUID()
 const bytes = crypto.getRandomValues(new Uint8Array(1000))
@@ -66,7 +64,7 @@ test('content: tampered ciphertext / tag, wrong key, wrong id, wrong revision al
     await assert.rejects(files.decryptContent(dek, nonce, flip(ciphertext, ciphertext.length - 1), ID, 1), AuthenticationError)
     await assert.rejects(files.decryptContent(await files.generateDek(), nonce, ciphertext, ID, 1), AuthenticationError)
     await assert.rejects(files.decryptContent(dek, nonce, ciphertext, crypto.randomUUID(), 1), AuthenticationError)
-    await assert.rejects(files.decryptContent(dek, nonce, ciphertext, ID, 2), AuthenticationError)
+    await assert.rejects(async () => files.decryptContent(dek, nonce, ciphertext, ID, 2), FormatError)
 })
 
 test('content: nonce is fresh every time', async () => {
@@ -89,7 +87,7 @@ test('metadata: round trip and unknown version', async () => {
     const meta = { filename: 'relatório.txt', mime: 'text/plain' }
     const env = await files.encryptMetadata(dek, meta, ID, 1)
     assert.deepEqual(await files.decryptMetadata(dek, env, ID, 1), meta)
-    await assert.rejects(files.decryptMetadata(dek, { ...env, version: 2 }, ID, 1), UnsupportedVersionError)
+    await assert.rejects(files.decryptMetadata(dek, { ...env, format_version: 2 }, ID, 1), UnsupportedVersionError)
 })
 
 test('metadata: size limits and extra fields', async () => {
@@ -163,11 +161,11 @@ async function sampleManifest() {
     const c = await files.encryptContent(dek, bytes, ID, 1)
     const metadataEnvelope = await files.encryptMetadata(dek, { filename: 'a', mime: 'x/y' }, ID, 1)
     const manifest = await sig.buildManifest({
-        fileId: ID, revision: 1, ownerId: 'user-1',
+        fileId: ID, revision: 1, ownerId: crypto.randomUUID(),
         contentNonce: c.nonce, contentCiphertext: c.ciphertext,
         metadataEnvelope, wrappedKey: await vault.wrapDek(dek, rsa.publicKey),
-        rsaKeyId: await vault.keyFingerprint(rsa.publicKey),
-        signingKeyId: await vault.keyFingerprint(ecdsa.publicKey)
+        rsaKeyId: crypto.randomUUID(),
+        signingKeyId: crypto.randomUUID()
     })
     return { manifest, ecdsa }
 }
@@ -191,7 +189,7 @@ test('manifest: altered field, altered signature, other key all rejected', async
     const s = await sig.signManifest(ecdsa.privateKey, manifest)
     const other = await sig.generateSigningKeyPair()
     
-    await assert.rejects(sig.verifyManifest(ecdsa.publicKey, { ...manifest, revision: 2 }, s), AuthenticationError)
+    await assert.rejects(sig.verifyManifest(ecdsa.publicKey, { ...manifest, owner_id: crypto.randomUUID() }, s), AuthenticationError)
     await assert.rejects(sig.verifyManifest(ecdsa.publicKey, manifest, toBase64Url(flip(fromBase64Url(s)))), AuthenticationError)
     await assert.rejects(sig.verifyManifest(other.publicKey, manifest, s), AuthenticationError)
     await assert.rejects(sig.verifyManifest(ecdsa.publicKey, manifest, 'AAAA'), FormatError)
@@ -200,7 +198,8 @@ test('manifest: altered field, altered signature, other key all rejected', async
 test('manifest: unknown / missing fields and bad digests are rejected', async () => {
     const { manifest } = await sampleManifest()
     assert.throws(() => sig.checkManifest({ ...manifest, extra: 1 }), FormatError)
-    const { owner_id, ...missing } = manifest
+    const missing = { ...manifest }
+    delete missing.owner_id
     assert.throws(() => sig.checkManifest(missing), FormatError)
     assert.throws(() => sig.checkManifest({ ...manifest, content_sha256: 'ABC' }), FormatError)
     assert.throws(() => sig.checkManifest({ ...manifest, sharing_mode: 'threshold' }), FormatError)
@@ -211,53 +210,3 @@ test('sha256Hex: known vector ("abc")', async () => {
     'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
 })
 
-// sharing.js tests ----------------------------------------------------------------------------------------
-test('shamir: any 4 of 5 recover, all 5 recover, 3 do not', () => {
-    const secret = crypto.getRandomValues(new Uint8Array(32))
-    const shares = sharing.splitSecret(secret, 4, 5)
-    assert.deepEqual(sharing.combineShares(shares), secret)
-    for (let skip = 0; skip < 5; skip++)
-        assert.deepEqual(sharing.combineShares(shares.filter((_, i) => i !== skip)), secret)
-    assert.throws(() => sharing.combineShares(shares.slice(0, 3)), FormatError)
-})
- 
-test('shamir: shares in any order, duplicates and mixed sets rejected', () => {
-    const secret = crypto.getRandomValues(new Uint8Array(32))
-    const s = sharing.splitSecret(secret, 3, 5)
-    assert.deepEqual(sharing.combineShares([s[4], s[1], s[3]]), secret)
-    assert.throws(() => sharing.combineShares([s[0], s[0], s[1]]), FormatError)
-    const other = sharing.splitSecret(secret, 3, 5)
-    assert.notDeepEqual(sharing.combineShares([s[0], s[1], other[2]]), secret) // mixed sets give garbage...
-    assert.throws(() => sharing.combineShares([s[0], s[1], sharing.splitSecret(secret, 2, 3)[0]]), FormatError) // ...unless k differs
-})
- 
-test('shamir: one share alone shows nothing about the secret (sanity)', () => {
-    // two different secrets can produce the same single share value: just check shares look random
-    const a = sharing.splitSecret(new Uint8Array(32), 2, 3)[0].slice(3)
-    assert.notDeepEqual(a, new Uint8Array(32))
-})
- 
-test('shamir: parameter limits 2 <= k <= n <= 10', () => {
-    const s = new Uint8Array(32)
-    for (const [k, n] of [[1, 3], [4, 3], [2, 11], [2.5, 4]])
-        assert.throws(() => sharing.splitSecret(s, k, n), FormatError, `${k}/${n}`)
-    assert.equal(sharing.splitSecret(s, 10, 10).length, 10)
-})
- 
-test('shamir: split a real DEK, rebuild it and decrypt; wrong share fails at decryption', async () => {
-    const dek = await files.generateDek()
-    const { nonce, ciphertext } = await files.encryptContent(dek, bytes, ID, 1)
-    const shares = await sharing.splitDek(dek, 3, 5)
- 
-    const rebuilt = await sharing.combineDek([shares[0], shares[2], shares[4]])
-    assert.deepEqual(await files.decryptContent(rebuilt, nonce, ciphertext, ID, 1), bytes)
- 
-    const bad = shares[2].slice(); bad[10] ^= 1  // a corrupted share
-    const wrong = await sharing.combineDek([shares[0], bad, shares[4]])
-    await assert.rejects(files.decryptContent(wrong, nonce, ciphertext, ID, 1), AuthenticationError)
-})
- 
-test('shamir: share string round trip', () => {
-    const s = sharing.splitSecret(new Uint8Array(32).fill(7), 2, 3)[1]
-    assert.deepEqual(sharing.shareFromString(sharing.shareToString(s)), s)
-})

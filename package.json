@@ -1,0 +1,16 @@
+{
+  "name": "perdeu-se-na-cloud-quality",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24 <25" },
+  "scripts": {
+    "lint": "eslint . --max-warnings 0",
+    "check:crypto": "node security/check-crypto-contract.mjs",
+    "test:quality": "node --test security/test_crypto_gate.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.15.0",
+    "globals": "17.14.0"
+  }
+}

@@ -24,6 +24,8 @@ jobs:
 
           with open(os.environ['GITHUB_EVENT_PATH'], encoding='utf-8') as stream:
               body = json.load(stream)['pull_request'].get('body') or ''
+          # GitHub can preserve CRLF from the description editor; validate either newline style.
+          body = body.replace('\r\n', '\n')
           errors = []
 
           def field(label):

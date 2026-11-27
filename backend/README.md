@@ -4,9 +4,11 @@ Owner: Matilde.
 
 Python/FastAPI API, authentication, access control, and integration with the other components.
 
-Status: local registration and login prototype (password/JWT) and server-side cookie
-sessions with CSRF protection implemented; OIDC/ECDSA login, audit contract, and team
-security review remain pending.
+Status: OIDC callback, cookie sessions/CSRF, trusted public-key registration and the
+persistent owner-only file service are implemented in source. Start with the
+[current integration guide](docs/BACKEND-COMPLETION.md) and its deployment gates.
+Live Authentik/browser integration and independent human review remain pending.
+Password/JWT endpoints below are a disabled-by-default historical prototype.
 
 ## Running the backend locally
 
@@ -21,8 +23,10 @@ PostgreSQL and MinIO come from the repository's Compose stack; see
    docker compose ps                    # postgres must be "healthy"
    ```
 
-2. **Add the backend variables** to the root `.env` (the helper only writes the
-   PostgreSQL and MinIO ones):
+2. **Prepare a separate backend-only environment** from `backend/.env.example`.
+   Set `BACKEND_ENV_FILE` to that private file before starting Python, or supply
+   explicit process variables. Use `cloud_app` runtime credentials; never select
+   the root Docker/admin `.env` as backend configuration. For example:
 
    ```bash
    # Generate with: openssl rand -hex 32
@@ -40,7 +44,8 @@ PostgreSQL and MinIO come from the repository's Compose stack; see
    pip install -r requirements-dev.txt     # includes requirements.txt
    ```
 
-4. **Apply the migrations**:
+4. **Review and apply migrations** with a separate migration identity, then apply
+   the reviewed runtime grants; do not give the web backend schema ownership:
 
    ```bash
    alembic upgrade head
@@ -61,7 +66,10 @@ command is still to be confirmed. The tests need an extra `*_test` database; see
 
 ## Current authentication API (provisional)
 
-This section describes the current local prototype. The audit contract and team security review are still pending; also confirm the demo configuration before exposing it to a network.
+This section preserves the local prototype API. It is available only with explicit
+`ALLOW_PASSWORD_PROTOTYPE=true` in an isolated development/test process; the guarded
+container forbids that mode. In default mode `/auth/me` uses the cookie session.
+Confirm the demo configuration before exposing it to a network.
 
 ### POST /auth/register
 
@@ -187,7 +195,7 @@ Results obtained on 2026-11-24 with the password/JWT prototype (backend revision
 
 ### Known limitations
 
-- Set `JWT_SECRET_KEY` in the repository-root `.env` to a random secret of at least 32 bytes. Generate a local value with `openssl rand -hex 32`; never commit it to Git.
+- Set `JWT_SECRET_KEY` in the private backend-only environment to an independent random secret of at least 32 bytes; never commit it to Git. Existing settings still require this field when password routes are disabled.
 - There is no revocation or refresh mechanism for the temporary JWT. An issued token
   remains valid until it expires, unless the user is disabled. (Cookie sessions below
   can be revoked.)
@@ -203,18 +211,15 @@ not end in `_test`.
 
 ### One-time setup
 
-From the repository root, with the compose stack running and the root `.env` loaded
-(the service is named `postgres`; check with `docker compose ps`):
+Use a dedicated disposable PostgreSQL instance/database and synthetic process
+settings, following the service configuration in `.github/workflows/code-quality.yml`.
+Set `TEST_DATABASE_URL` explicitly, with a database ending in `_test`, and matching
+`POSTGRES_*` fields. Never source the root/admin `.env` into the test process.
+The grant-verification test requires role creation on that isolated instance;
+production runtime credentials must not have that privilege. Legacy auth tests
+require `ALLOW_PASSWORD_PROTOTYPE=true`; deployment keeps it false.
 
-```bash
-docker compose up -d
-set -a; source .env; set +a
-docker compose exec postgres psql -U "$POSTGRES_USER" -d postgres \
-  -c "CREATE DATABASE ${POSTGRES_DB}_test;"
-```
-
-If the volume is recreated, run the `CREATE DATABASE` command again. Then, in `backend/`
-with the virtual environment active:
+Then, in `backend/` with the virtual environment active:
 
 ```bash
 pip install -r requirements-dev.txt
@@ -241,8 +246,8 @@ Use `python -m pytest` (not a bare `pytest`) so the `app` package is importable.
   data in the test database is lost; use only synthetic data.
 - Because the schema comes from the models and not from the migrations, run
   `alembic upgrade head` followed by `alembic check` separately to confirm that the
-  models and migrations agree. Alembic reads the root `.env`, so that check runs
-  against the development database.
+  models and migrations agree. Alembic uses the explicitly selected backend/process
+  settings. Run these checks only against an isolated disposable database.
 
 ### Test limitations
 
@@ -253,16 +258,16 @@ Use `python -m pytest` (not a bare `pytest`) so the `app` package is importable.
   (`_per_identity`, `_per_ip`, `_attempts`); refactoring those classes will break the
   tests without a real bug.
 - Any database triggers or other objects that a migration adds beyond the models are not present in the test database.
-- Not covered yet: repeated challenges (requires the ECDSA flow), response-time
-  measurement for user enumeration, and the OIDC flow.
+- New isolated tests cover OIDC state/claims/replay and key registration challenges.
+  Pseudonymous login, live IdP/browser flow and response-time measurements for user
+  enumeration remain outside that evidence.
 
 ## Cookie session API (provisional)
 
-Server-side sessions for the integrated application. The password/JWT routes above are
-a temporary prototype and are not the final login design; both mechanisms currently
-coexist. **No HTTP endpoint issues sessions yet:** `create_session()` in
-`app/auth/sessions.py` is called by the OIDC callback (and later the ECDSA challenge
-verification), which are not implemented. Until then sessions are created only by tests.
+Server-side sessions for the integrated application. The implemented OIDC callback
+issues the opaque session after validating identity and committing the shared audit.
+Password/JWT routes above are disabled by default. Pseudonymous signed-challenge
+login remains separate future work; key registration is not that login mechanism.
 
 ### GET /auth/session
 
@@ -275,8 +280,8 @@ must send back on state-changing requests.
 | Missing, unknown, revoked or expired cookie; inactive user | 401 | `{"detail":"Not authenticated."}` |
 | Database failure | 503 | `{"detail":"Authentication service temporarily unavailable."}` |
 
-The `401` text ends with a period, unlike `GET /auth/me`, which is a different (JWT)
-route. `GET /auth/me` remains JWT-based until the password/JWT retirement plan is done.
+In default mode `GET /auth/me` is an alias of this cookie endpoint. The opt-in
+password prototype retains its historical JWT-based `/auth/me` for isolated tests.
 
 ### POST /auth/logout
 
@@ -316,7 +321,8 @@ curl -i -X POST "$BASE/auth/logout" \
 
 ### Configuration
 
-Set in the repository-root `.env` (defaults shown):
+Set in the private backend-only file selected by `BACKEND_ENV_FILE`, or process
+variables (defaults shown):
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -330,8 +336,8 @@ Set in the repository-root `.env` (defaults shown):
 
 - The `__Host-` cookie requires `Secure`. Some browsers do not store Secure cookies over
   plain `http://localhost`; use the HTTPS demo address if the cookie is not kept.
-- Session creation and revocation are not written to `audit_log` yet; this depends on
-  the final audit contract with Dani.
+- OIDC login/session creation appends the shared audit atomically. Logout auditing,
+  the final audit contract and external checkpoints still require Dani's review.
 - `SameSite=Lax` alone does not stop cross-site requests from being sent; the CSRF token
   and `Origin` checks are required. These flags do not prevent XSS from acting through a
   user's session.

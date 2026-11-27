@@ -159,6 +159,7 @@ export function canonicalize(value) {
 
     switch (typeof value) {
         case 'string':
+            if (!value.isWellFormed()) throw new FormatError('invalid Unicode in canonical object')
             return JSON.stringify(value)
         case 'boolean':
             return value ? 'true' : 'false'
@@ -170,13 +171,20 @@ export function canonicalize(value) {
         case 'object': {
             // 1. canonicalize each element in arrays and keep the order. Array order is data
             //    so it must never be sorted.
-            if (Array.isArray(value))
+            if (Array.isArray(value)) {
+                for (let i = 0; i < value.length; i++)
+                    if (!Object.hasOwn(value, i)) throw new FormatError('sparse canonical array')
                 return '[' + value.map(canonicalize).join(',') + ']'
+            }
+            const prototype = Object.getPrototypeOf(value)
+            if (prototype !== Object.prototype && prototype !== null)
+                throw new FormatError('only plain JSON objects are allowed')
 
             // 2. sort the object's keys by utf-16 code units. 
             const keys = Object.keys(value).sort()
 
             return '{' + keys.map((k) => {
+                if (!k.isWellFormed()) throw new FormatError('invalid Unicode property name')
                 // fail loudly when there's an undefined field
                 if (value[k] === undefined)
                     throw new FormatError('undefined value in canonical object')

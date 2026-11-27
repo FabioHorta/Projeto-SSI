@@ -1,0 +1,85 @@
+"""Insert-only checkpoint upload against a synthetic in-process Storage endpoint (no network)."""
+
+import io
+import json
+
+import pytest
+
+from app.audit_checkpoints import CheckpointAlreadyStored, CheckpointUnavailable, SupabaseCheckpointStore
+
+
+class FakeResponse(io.BytesIO):
+    def __init__(self, status, body=b"{}"):
+        super().__init__(body)
+        self.status = status
+
+
+class FakeStorageService:
+    """Behaves like an insert-only bucket: a second POST to the same name is refused."""
+
+    def __init__(self, fail=None):
+        self.objects, self.requests, self.fail = {}, [], fail
+
+    def open(self, request, timeout):
+        self.requests.append(request)
+        if self.fail:
+            raise self.fail
+        name = request.full_url.split("/storage/v1/object/", 1)[1]
+        if request.get_header("X-upsert") != "false":
+            return FakeResponse(403)
+        if name in self.objects:
+            return FakeResponse(400, json.dumps({"statusCode": "409", "error": "Duplicate"}).encode())
+        self.objects[name] = request.data
+        return FakeResponse(200)
+
+
+def store(service, key=lambda: "synthetic-insert-only-key"):
+    return SupabaseCheckpointStore(project_url="https://example.supabase.co", bucket="audit-checkpoints",
+                                   key_provider=key, opener=service)
+
+
+def test_checkpoint_is_stored_once_and_never_replaced():
+    service = FakeStorageService()
+    store(service).put(7, b'{"seq":7}')
+    with pytest.raises(CheckpointAlreadyStored):
+        store(service).put(7, b'{"seq":7,"forged":true}')
+    assert service.objects == {"audit-checkpoints/checkpoints/000000000007.json": b'{"seq":7}'}
+    request = service.requests[0]
+    assert request.get_header("Authorization") == "Bearer synthetic-insert-only-key"
+    assert request.get_header("X-upsert") == "false"
+
+
+@pytest.mark.parametrize("failure", [OSError("network down"), TimeoutError()])
+def test_unconfirmed_upload_is_unavailable_not_success(failure):
+    with pytest.raises(CheckpointUnavailable):
+        store(FakeStorageService(fail=failure)).put(1, b"{}")
+
+
+def test_server_error_and_missing_key_are_unavailable():
+    class Broken(FakeStorageService):
+        def open(self, request, timeout):
+            return FakeResponse(503)
+
+    with pytest.raises(CheckpointUnavailable):
+        store(Broken()).put(1, b"{}")
+
+    def no_key():
+        raise RuntimeError("secret missing")
+
+    service = FakeStorageService()
+    with pytest.raises(CheckpointUnavailable):
+        store(service, no_key).put(1, b"{}")
+    assert service.requests == []
+
+
+def test_rejects_unsafe_configuration_and_inputs():
+    service = FakeStorageService()
+    for url in ("http://example.supabase.co", "https://user:pw@example.supabase.co", "https://x.co/path"):
+        with pytest.raises(ValueError):
+            SupabaseCheckpointStore(project_url=url, bucket="b-1", key_provider=lambda: "k", opener=service)
+    with pytest.raises(ValueError):
+        SupabaseCheckpointStore(project_url="https://x.co", bucket="../other", key_provider=lambda: "k", opener=service)
+    for sequence, document in ((-1, b"{}"), (1, b""), (1, b"x" * (64 * 1024 + 1)), ("1", b"{}")):
+        with pytest.raises(ValueError):
+            store(service).put(sequence, document)
+    assert service.requests == []

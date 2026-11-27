@@ -1,8 +1,4 @@
-"""Read-only diagnostics for this project's local PostgreSQL/MinIO setup.
-
-Only the Python standard library is required. Never print .env values or raw
-Docker/Git output: command errors can contain credentials or sensitive paths.
-"""
+"""Inspect local storage configuration, Git exclusions and service health without exposing credentials."""
 
 import argparse
 import json
@@ -48,6 +44,7 @@ def parse_env(text):
 
 
 def command(args, root, env):
+    """Run a bounded diagnostic command with captured output; return no result on failure."""
     try:
         return subprocess.run(args, cwd=root, env=env, text=True,
                               capture_output=True, timeout=COMMAND_TIMEOUT)
@@ -56,6 +53,7 @@ def command(args, root, env):
 
 
 def parse_services(text):
+    """Normalize Compose JSON output into validated service rows."""
     try:
         data = json.loads(text)
         rows = data if isinstance(data, list) else [data]
@@ -67,12 +65,14 @@ def parse_services(text):
 
 
 def service_healthy(rows, name):
+    """Require every matching service instance to be running and healthy."""
     matching = [row for row in rows if row.get('Service') == name]
     return bool(matching) and all(row.get('State') == 'running' and row.get('Health') == 'healthy'
                                   for row in matching)
 
 
 def port_number(value):
+    """Accept only a valid TCP port number."""
     try:
         number = int(value)
         return number if 1 <= number <= 65535 else None
@@ -81,6 +81,7 @@ def port_number(value):
 
 
 def check_environment(root, timeout):
+    """Collect sanitized environment/Git/Compose/health/TCP diagnostics without changing services."""
     results = []
     def report(status, message):
         results.append((status, message))

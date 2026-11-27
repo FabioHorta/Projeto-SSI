@@ -28,7 +28,7 @@ Use `python3` where needed. Keep the environment available: the Git hook uses it
 
 ## Approved configuration
 
-`.pre-commit-config.yaml` selects the official Gitleaks repository, revision v8.30.1, hook `gitleaks`, and stage `pre-commit`. No project-specific exclusions or baseline are added.
+`.pre-commit-config.yaml` selects the official Gitleaks repository, revision v8.30.1, hook `gitleaks`, and stage `pre-commit`. No baseline is used. `.gitleaks.toml` keeps the default rules and adds one reviewed exception: exact public fixture values (a UUID and a SHA-256 digest) in `docs/architecture/OWNER-ONLY-CONTRACT.md` only. Path and value must both match, so other values in that file, or the same values elsewhere, are still blocked; `security/test_secret_exceptions.py` verifies this. Add new exceptions the same way, never by path alone.
 
 The selected official hook runs `gitleaks git --pre-commit --redact --staged --verbose`. `git` selects Git analysis; `--pre-commit` selects diff-based pre-commit scanning; `--staged` selects staged changes; `--redact` hides detected values; `--verbose` provides finding details. Its upstream definition sets `pass_filenames: false`, because Gitleaks reads Git changes itself. Detection returns a nonzero status and blocks the commit. Hook execution/configuration errors also block the commit; errors are not a successful security result.
 

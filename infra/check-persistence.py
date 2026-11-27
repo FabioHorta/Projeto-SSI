@@ -1,8 +1,4 @@
-"""Local demo smoke check. Run with Python 3 from the repository root.
-
-Creates synthetic evidence, recreates only this project's containers while
-preserving volumes, and verifies the evidence. Does not print credentials.
-"""
+"""Exercise synthetic persistence with volume-preserving recreation; refuse the active TLS deployment."""
 
 import subprocess
 import uuid
@@ -10,6 +6,7 @@ import hashlib
 
 
 def compose(*args, input=None):
+    """Run the legacy Compose operation and capture its output for the synthetic check."""
     result = subprocess.run(
         ["docker", "compose", *args], input=input, text=True,
         capture_output=True, check=True,
@@ -18,6 +15,7 @@ def compose(*args, input=None):
 
 
 def sql(statement):
+    """Execute controlled persistence SQL inside the existing PostgreSQL service."""
     return compose(
         "exec", "-T", "postgres", "sh", "-c",
         'exec psql -v ON_ERROR_STOP=1 -At -U "$POSTGRES_USER" -d "$POSTGRES_DB"',
@@ -27,6 +25,7 @@ def sql(statement):
 
 def s3(method, path, payload=None):
     # Credentials are expanded inside the container, never in host arguments.
+    """Sign a legacy loopback HTTP S3 request using container-held operator credentials."""
     command = (
         'exec curl --silent --show-error --fail '
         '--aws-sigv4 "aws:amz:us-east-1:s3" '
@@ -41,6 +40,9 @@ def s3(method, path, payload=None):
 
 
 def main():
+    """Refuse TLS, create synthetic evidence and verify it after volume-preserving recreation."""
+    from storage_mode import require_http_development
+    require_http_development()
     token = uuid.uuid4().hex
     bucket = "infra-check-" + token
     payload = "Synthetic infrastructure persistence evidence: " + token

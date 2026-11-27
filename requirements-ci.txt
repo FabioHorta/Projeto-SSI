@@ -1,0 +1,6 @@
+-r backend/requirements-file-tests.txt
+-r backend/requirements-storage.txt
+-r infra/requirements-kms.txt
+pytest==9.2.0
+PyYAML==6.0.4
+pip-audit==2.10.1

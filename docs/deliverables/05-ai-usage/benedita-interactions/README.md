@@ -1,12 +1,5 @@
 # Benedita's AI interaction records
 
-This folder records Benedita's implementation prompts and Codex outputs for
-deliverable 5. Records contain only project-relevant work and no credentials.
+The [owner-only schema and permission record](2026-11-25-owner-only-schemas-permissions.md) was copied without content changes from the available `origin/Contract` reference (reviewed head `67562b6`) while preparing the deliverables on 2026-11-27. This is a documentation copy, not a branch merge or independent validation of its reported execution.
 
-Recorded sessions:
-
-- [2026-11-25 — owner-only schemas and permissions](2026-11-25-owner-only-schemas-permissions.md)
-
-Before submission, Benedita and the named human reviewers must add their actual
-critical analysis, accepted/rejected suggestions and supporting evidence.
-
+Benedita must check completeness against her original conversations, supply other relevant records and obtain the pending human reviews. Never add credentials or generate retrospective endorsements.

@@ -77,9 +77,22 @@ export async function unwrapDek(wrapped, rsaPrivateKey, extractable = false) {
 
 // ---- public keys: export / import / fingerprint -------------------------------
  
-/** Public key (SPKI) as unpadded base64url, to register with the backend. */
+/** Public SPKI for local export; backend registration uses exportRegistrationJwk instead. */
 export async function exportPublicKey(publicKey) {
     return toBase64Url(new Uint8Array(await crypto.subtle.exportKey('spki', publicKey)))
+}
+
+/** Export only the public JWK fields accepted by the backend's closed registration schema. */
+export async function exportRegistrationJwk(publicKey) {
+    if (publicKey?.type !== 'public') throw new FormatError('a public key is required')
+    const algorithm = publicKey.algorithm
+    const jwk = await crypto.subtle.exportKey('jwk', publicKey)
+    if (algorithm.name === RSA_OAEP && algorithm.modulusLength === RSA_OAEP_MODULUS_LENGTH_BITS
+        && algorithm.hash.name === SHA_256 && jwk.e === 'AQAB')
+        return { kty: jwk.kty, n: jwk.n, e: jwk.e }
+    if (algorithm.name === ECDSA && algorithm.namedCurve === ECDSA_CURVE)
+        return { kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y }
+    throw new FormatError('unsupported registration key')
 }
  
 // algorithm parameters needed to import a key of each type
@@ -108,8 +121,8 @@ export async function importPublicKey(spkiB64, keyType) {
 }
 
 /**
- * Key ID / fingerprint: SHA-256 of the SPKI bytes as 64 lowercase hex chars.
- * Used as rsa_key_id / signing_key_id in the manifest.
+ * Local fingerprint: SHA-256 of SPKI as lowercase hex; not a server-assigned UUID key ID.
+ * Use the UUIDs returned by backend registration as manifest key references.
  */
 export async function keyFingerprint(publicKey) {
     const spki = await crypto.subtle.exportKey('spki', publicKey)

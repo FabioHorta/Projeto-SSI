@@ -1,5 +1,7 @@
 # Independent local development
 
+For the active TLS profile, follow [MinIO TLS](MINIO-TLS.md). Base-only Compose commands in this quickstart are for an independent HTTP development instance; do not run them to recreate an existing TLS deployment. Each member must generate local keys/credentials, never copy Fabio's.
+
 Every team member can run their own PostgreSQL and MinIO instance on their own computer. It does not connect to Fábio's server, share his credentials, or synchronise his data. The shared final demo can still run on Fábio's PC.
 
 ## Requirements

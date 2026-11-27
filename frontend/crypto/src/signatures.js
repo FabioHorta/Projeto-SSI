@@ -98,17 +98,14 @@ function checkHex(s, name) {
 }
  
 function checkId(s, name) {
-    if (typeof s !== 'string' || s.length === 0 || s.length > 128) throw new FormatError(`invalid ${name}`)
+    if (typeof s !== 'string' || !UUID_RE.test(s)) throw new FormatError(`invalid ${name}`)
     return s
 }
  
-// ? the following function may still be changed
 /**
  * Validates a manifest (owner-only, v1) and returns a clean copy.
  * Used before signing and before verifying, so a malformed manifest is never signed.
- * ! For now im only assuming that the encryption_algorithm is "AES-256-GCM" (ENCRYPTION_ALGORITHM_ID in
- * ! params.js) because the document does not fix the string. 
- * TODO Agree it with Benedita -- which encryption algorithm shouldb e used?
+ * UUID references, revision and algorithm match the accepted owner-only backend contract.
  * @param {object} m
  * @returns {object}
  * @throws {FormatError}
@@ -125,7 +122,7 @@ export function checkManifest(m) {
         throw new FormatError('unsupported manifest version')
     if (typeof m.file_id !== 'string' || !UUID_RE.test(m.file_id)) 
         throw new FormatError('invalid file_id')
-    if (!Number.isSafeInteger(m.revision) || m.revision < 1) 
+    if (m.revision !== 1)
         throw new FormatError('invalid revision')
     if (m.sharing_mode !== 'owner_only') 
         throw new FormatError('invalid sharing_mode')
@@ -135,6 +132,7 @@ export function checkManifest(m) {
     checkId(m.owner_id, 'owner_id')
     checkNonce(m.content_nonce, 'content_nonce')
     checkNonce(m.metadata_nonce, 'metadata_nonce')
+    if (m.content_nonce === m.metadata_nonce) throw new FormatError('nonces must be distinct')
     checkHex(m.content_sha256, 'content_sha256')
     checkHex(m.metadata_sha256, 'metadata_sha256')
     checkHex(m.wrapped_key_sha256, 'wrapped_key_sha256')
@@ -152,7 +150,7 @@ export function checkManifest(m) {
  * @param {string} p.ownerId        taken from the authenticated session, NOT free input
  * @param {Uint8Array} p.contentNonce
  * @param {Uint8Array} p.contentCiphertext   ciphertext || tag
- * @param {{version:number, nonce:string, ciphertext:string}} p.metadataEnvelope
+ * @param {{format_version:number, nonce:string, ciphertext:string}} p.metadataEnvelope
  * @param {Uint8Array} p.wrappedKey          RSA-OAEP output (384 bytes)
  * @param {string} p.rsaKeyId
  * @param {string} p.signingKeyId

@@ -15,7 +15,7 @@
 export const NONCE_LENGTH_BYTES = 12
 export const FORMAT_VERSION = 1
 export const MAX_MIME_BYTES = 127                  // ASCII
-export const ENCRYPTION_ALGORITHM_ID = "AES-256-GCM" // TODO: yet again, this has to be confirmed..
+export const ENCRYPTION_ALGORITHM_ID = "AES-256-GCM" // Accepted owner-only wire identifier.
 
 
 // AES constants
@@ -59,7 +59,3 @@ export const ECDSA = "ECDSA"
 export const ECDSA_CURVE = "P-256"
 export const ECDSA_SIGNATURE_LENGTH_BYTES = 64 // raw r||s
 
-// Shamir
-export const SHAMIR_MIN_THRESHOLD = 2
-export const SHAMIR_MAX_PARTICIPANTS = 10 // prototype limit
-export const SHAMIR_SHARE_VERSION = 1

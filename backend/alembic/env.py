@@ -4,12 +4,13 @@ from sqlalchemy import create_engine
 from sqlalchemy import pool
 
 from alembic import context
+from app.config import settings
+from app.models import Base
+from app.auth import oidc_models, key_models
+from app.files import persistence_models
 
 # this is the Alembic Config object, which provides access to the values within the .ini file in use.
 config = context.config
-
-from app.config import settings
-from app.models import Base
 
 # Interpret the config file for Python logging.
 # This line sets up loggers basically.
@@ -17,6 +18,9 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 target_metadata = Base.metadata
+_feature_metadata = (oidc_models.OidcState, key_models.RegisteredKey,
+                     key_models.KeyRegistrationChallenge, persistence_models.EncryptedFile,
+                     persistence_models.UploadOperation)
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:

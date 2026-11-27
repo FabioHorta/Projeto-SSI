@@ -1,0 +1,5 @@
+# Match Matilde's branch for isolated file-router tests; do not replace requirements.txt.
+fastapi==0.165.0
+starlette==1.10.0
+python-multipart==0.0.34
+httpx==0.28.1

@@ -1,0 +1,49 @@
+# File lifecycle workers: KE provisioning, cryptographic deletion and checkpoint upload
+
+Date: 2026-11-27. Owner: Fábio. Status: implemented and tested against a disposable PostgreSQL and in-memory KMS/storage doubles. Not deployed, and not exercised against the real OpenBao, MinIO or Supabase.
+
+These components run **outside** the web backend, each with its own credentials. The web runtime keeps only its existing encrypt/decrypt KMS identity.
+
+## KE provisioning (`app/files/provisioner.py`)
+
+A verified upload reservation is a `pending` row in `encrypted_upload_operations`. The worker:
+
+1. Leases the oldest such row whose file is `PENDING`, not tombstoned, has an active owner and has no protected envelope. It uses `FOR UPDATE SKIP LOCKED` and the database clock.
+2. Re-checks the live lease, calls `KeyProvisioner.ensure_key`, then re-checks the lease again.
+3. Releases its own lease.
+
+It never marks a file `ACTIVE`: the browser repeats the same upload, and that retry performs the wrapping, storage and audited activation. A KMS failure keeps the lease until it expires (120 s), which spaces out retries for that file.
+
+## Cryptographic deletion (DEC4) (`SqlUploadRepository` deletion methods, `app/files/deletion.py`)
+
+`request_owner_deletion(owner, file)` runs in one transaction. It writes the `file.delete.intent` audit event, sets the file to `TOMBSTONED` (inaccessible immediately) and inserts a `file_deletions` row that fixes the KE version read from the envelope. If the audit write fails, nothing changes.
+
+The deletion worker advances one confirmed step at a time:
+
+| State | Step | Confirmation before advancing |
+| --- | --- | --- |
+| `KE_DESTRUCTION_PENDING` | `KeyDestroyer.destroy` deletes every version of `file-<uuid>` | `GET` on the key returns 404 |
+| `CLEANUP_PENDING` (`LIMPEZA_PENDENTE`) | Delete the ciphertext object | A read returns "missing" |
+| `DELETED` (`ELIMINADO`) | Final state; stored envelope, manifest, metadata and signature are cleared | — |
+
+Each transition writes its audit event in the same transaction (`file.delete.ke_destroyed`, `file.delete.completed`). If a step cannot be confirmed, the file stays blocked in its current state and is retried once the lease expires. A stale lease cannot advance a step.
+
+**Not covered yet:**
+
+- **Collective deletion** (owner + k−1 approvals, quorum deadline, invalidating stale approvals) needs the sharing tables, which do not exist yet.
+- **The HTTP route and the owner's ECDSA-signed deletion request** belong to Matilde (route) and Alessandra (signed request format). `request_owner_deletion` assumes the caller has already verified that signature.
+
+## Checkpoint upload (DEC6) (`app/audit_checkpoints.py`)
+
+`SupabaseCheckpointStore.put(sequence, bytes)` POSTs to `storage/v1/object/<bucket>/checkpoints/<sequence>.json` with `x-upsert: false`, over HTTPS only and without following redirects. An existing object raises `CheckpointAlreadyStored`; it is never overwritten, and the verifier must compare it. Any unconfirmed outcome raises `CheckpointUnavailable`, and the checkpoint stays `PENDENTE`. Creating and signing checkpoints, and the `PENDENTE`/`ANCORADO` bookkeeping, belong to Dani's audit writer.
+
+## Credentials and deployment (pending)
+
+| Worker | KMS policy | Database | Storage |
+| --- | --- | --- | --- |
+| provisioner | `cloud-kms-provisioner` (exists) | Dedicated role: `SELECT` on users/files/operations and `UPDATE` of operation lease columns | None |
+| deleter | `cloud-kms-deleter` (policy defined in `infra/kms-workloads.py`; **not yet created in OpenBao**) | Dedicated role: `SELECT`/`UPDATE` on `file_deletions`, `UPDATE` of artifact columns on `encrypted_files` | A credential with `DeleteObject` on the ciphertext bucket only |
+
+The web runtime role (`cloud_app`) receives only `SELECT, INSERT` on `file_deletions`.
+
+Start a worker with `python scripts/run_lifecycle_worker.py provisioner|deleter`. It reads only the explicit variables listed in that script. Creating the deleter AppRole, the two database roles and the storage deleter credential are operational steps that still need to be performed and reviewed.

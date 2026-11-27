@@ -23,8 +23,8 @@ const PURPOSES = new Set(['content', 'metadata'])
 
 /**
  * Generates a fresh file DEK (Data Encryption Key): AES-256-GCM.
- * extractable = true because the DEK has to be wrapped (RSA) and, later,
- * split (Shamir) -- both need the raw bytes. Never send it unwrapped.
+ * extractable = true because the DEK has to be wrapped (RSA), which needs
+ * the raw bytes. Never send it unwrapped.
  * @returns {Promise<CryptoKey>}
  */
 export const generateDek = () => crypto.subtle.generateKey({name:AES_GCM, length:AES_KEY_LENGTH_BITS}, true, ['encrypt', 'decrypt'])
@@ -49,7 +49,7 @@ const randomNonce = () => crypto.getRandomValues(new Uint8Array(NONCE_LENGTH_BYT
 export function buildAad(fileId, revision, purpose) {
     if (typeof fileId !== 'string' || !UUID_RE.test(fileId))
         throw new FormatError('invalid file ID')
-    if (!Number.isSafeInteger(revision) || revision < 1)
+    if (revision !== 1)
         throw new FormatError('invalid revision')
     if (!PURPOSES.has(purpose))
         throw new FormatError('invalid purpose')
@@ -126,13 +126,13 @@ function checkMetadata(m) {
     if (m === null || typeof m !== 'object') throw new FormatError('metadata must be an object')
     const { filename, mime } = m
  
-    if (typeof filename !== 'string' || filename.length === 0)
+    if (typeof filename !== 'string' || filename.length === 0 || Array.from(filename).some(c => c.codePointAt(0) < 32))
         throw new FormatError('invalid filename')
     if (utf8Encode(filename).length > MAX_FILENAME_BYTES)
         throw new LimitError('filename too long')
  
     // printable ASCII only
-    if (typeof mime !== 'string' || !/^[\x20-\x7E]*$/.test(mime))
+    if (typeof mime !== 'string' || !/^[\x20-\x7E]+$/.test(mime))
         throw new FormatError('invalid MIME')
     if (mime.length > MAX_MIME_BYTES)
         throw new LimitError('MIME too long')
@@ -145,19 +145,19 @@ function checkMetadata(m) {
 
 /**
  * Encrypts the metadata. Returns the transmitted envelope:
- * { version, nonce (base64url), ciphertext (base64url, tag appended) }.
+ * { format_version, nonce (base64url), ciphertext (base64url, tag appended) }.
  * @param {CryptoKey} dek
  * @param {{filename: string, mime: string}} metadata
  * @param {string} fileId
  * @param {number} revision
- * @returns {Promise<{version: number, nonce: string, ciphertext: string}>}
+ * @returns {Promise<{format_version: number, nonce: string, ciphertext: string}>}
  */
 export async function encryptMetadata(dek, metadata, fileId, revision) {
     const plain = canonicalBytes(checkMetadata(metadata))
     const { nonce, ciphertext } = await seal(dek, plain, buildAad(fileId, revision, 'metadata'))
  
     const envelope = {
-        version: FORMAT_VERSION,
+        format_version: FORMAT_VERSION,
         nonce: toBase64Url(nonce),
         ciphertext: toBase64Url(ciphertext)
     }
@@ -176,7 +176,10 @@ export async function encryptMetadata(dek, metadata, fileId, revision) {
  */
 export async function decryptMetadata(dek, envelope, fileId, revision) {
     if (envelope === null || typeof envelope !== 'object') throw new FormatError('invalid envelope')
-    if (envelope.version !== FORMAT_VERSION) throw new UnsupportedVersionError('unknown metadata version')
+    if (envelope.format_version !== FORMAT_VERSION) throw new UnsupportedVersionError('unknown metadata version')
+    if (Object.keys(envelope).sort().join() !== 'ciphertext,format_version,nonce')
+        throw new FormatError('unknown metadata envelope fields')
+    if (canonicalBytes(envelope).length > MAX_METADATA_BYTES) throw new LimitError('metadata envelope too large')
  
     const plain = await open(
         dek,
