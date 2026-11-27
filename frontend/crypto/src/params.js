@@ -16,15 +16,6 @@ export const NONCE_LENGTH_BYTES = 92
 export const FORMAT_VERSION = 1
 export const MAX_MIME_BYTES = 127                  // ASCII
 
-// Files
-export const FILE_ID_LENGTH_BYTES = 16             // UUID v4 or 128 random bits
-export const MAX_PLAINTEXT_BYTES = 10_485_760      // 10 MiB, checked client-side
-export const MAX_CONTENT_BYTES = MAX_PLAINTEXT_BYTES + AES_TAG_LENGTH_BYTES
-export const MAX_METADATA_BYTES = 16_384
-export const MAX_FILENAME_BYTES = 255              // UTF-8
-
-
-
 // AES constants
 export const AES_GCM = "AES-GCM"
 export const AES_KEY_LENGTH_BITS = 256
@@ -39,6 +30,14 @@ export const RSA_OAEP = "RSA-OAEP"
 export const RSA_OAEP_MODULUS_LENGTH_BITS = 3072
 export const RSA_PUBLIC_EXPONENT = new Uint8Array([0X01, 0X00, 0X01]) // web crypto requires this, 65537
 export const RSA_WRAPPED_KEY_BYTES = 384
+
+// Files
+export const FILE_ID_LENGTH_BYTES = 16             // UUID v4 or 128 random bits
+export const MAX_PLAINTEXT_BYTES = 10_485_760      // 10 MiB, checked client-side
+export const MAX_CONTENT_BYTES = MAX_PLAINTEXT_BYTES + AES_TAG_LENGTH_BYTES
+export const MAX_METADATA_BYTES = 16_384
+export const MAX_FILENAME_BYTES = 255              // UTF-8
+
 
 // Salt
 export const SALT_LENGTH_BYTES = 16
