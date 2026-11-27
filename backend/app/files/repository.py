@@ -335,31 +335,19 @@ class SqlUploadRepository:
         (owner + k-1 approvals) are not supported until sharing exists.
         """
         with self._transaction() as db:
-<<<<<<< HEAD
             # Lock the owner's file row, not the deletion row: the web runtime may INSERT deletions
             # but has no UPDATE on file_deletions, which PostgreSQL requires for FOR UPDATE.
-=======
-            existing = db.get(FileDeletion, file_id, with_for_update=True)
-            if existing is not None:
-                if existing.owner_id != owner_id:
-                    raise ResourceNotAccessible
-                return existing.state
->>>>>>> 957f7d79230c75da84037c09fa11ba39795f4efe
             file = db.scalar(
                 select(EncryptedFile)
                 .where(EncryptedFile.id == file_id, EncryptedFile.owner_id == owner_id)
                 .with_for_update()
             )
-<<<<<<< HEAD
             if file is None:
                 raise ResourceNotAccessible
             existing = db.get(FileDeletion, file_id)
             if existing is not None:
                 return existing.state
             if file.status != "ACTIVE" or file.sharing_mode != "owner_only":
-=======
-            if file is None or file.status != "ACTIVE" or file.sharing_mode != "owner_only":
->>>>>>> 957f7d79230c75da84037c09fa11ba39795f4efe
                 raise ResourceNotAccessible
             version = re.fullmatch(r"vault:v([1-9][0-9]{0,8}):.+", file.protected_envelope or "")
             if version is None:
