@@ -89,7 +89,7 @@ def test_complete_is_atomic_audited_and_repeat_does_not_append(setup_repo):
     assert result.status == "completed"
     assert result.file.status == "ACTIVE"
     assert r.get_file(i.owner_id, i.file_id).canonical_manifest == b"{}"
-    assert len(r.list_files(i.owner_id)) == 1
+    assert len(r.list_files(i.owner_id, limit=10).items) == 1
     with pytest.raises(UploadDependencyUnavailable):
         r.complete(lease, artifacts)
     assert len(events) == 1
@@ -110,11 +110,11 @@ def test_audit_failure_rolls_back_and_failure_is_quarantined(setup_repo):
         r.complete(lease, ActivationArtifacts(b"{}", b"{}", b"s", "vault:v1:YQ=="))
     assert "sensitive" not in str(error.value)
     assert r.lookup(i.owner_id, i.operation_id).status == "pending"
-    assert r.list_files(i.owner_id) == []
+    assert r.list_files(i.owner_id, limit=10).items == []
     r.audit_writer = writer
     assert r.fail(lease).error_code == "UPLOAD_FAILED"
     assert r.acquire(i) is None
-    assert r.list_files(i.owner_id) == []
+    assert r.list_files(i.owner_id, limit=10).items == []
 
 
 def test_tombstone_never_reactivated_or_reused(setup_repo):
@@ -229,4 +229,4 @@ def test_audit_wait_cannot_commit_after_lease_expiry(setup_repo, transition):
         else:
             r.fail(lease)
     assert r.lookup(i.owner_id, i.operation_id).status == "pending"
-    assert r.list_files(i.owner_id) == []
+    assert r.list_files(i.owner_id, limit=10).items == []

@@ -30,8 +30,18 @@ class PolicyTests(unittest.TestCase):
         self.assertIn('transit/keys/+', paths)
         self.assertEqual(paths['transit/keys/+/rotate']['capabilities'], ['deny'])
 
+    def test_deleter_can_only_read_and_delete_file_keys(self):
+        paths = json.loads(workloads.policy('deleter'))['path']
+        self.assertEqual(sorted(paths['transit/keys/+']['capabilities']), ['delete', 'read'])
+        granted = {cap for rule in paths.values() for cap in rule['capabilities']} - {'deny'}
+        self.assertEqual(granted, {'read', 'delete', 'update'})  # update only for token self-revoke
+        self.assertEqual(paths['auth/token/revoke-self']['capabilities'], ['update'])
+        for denied in ('transit/keys/+/config', 'transit/keys/+/rotate', 'transit/encrypt/*',
+                       'transit/decrypt/*', 'transit/export/*', 'transit/backup/*'):
+            self.assertEqual(paths[denied]['capabilities'], ['deny'], denied)
+
     def test_token_maximums_and_no_default_policy(self):
-        for role, ttl in [('runtime', 3600), ('provisioner', 900)]:
+        for role, ttl in [('runtime', 3600), ('provisioner', 900), ('deleter', 900)]:
             config = workloads.role_config(role)
             self.assertEqual(config['token_explicit_max_ttl'], ttl)
             self.assertTrue(config['token_no_default_policy'])

@@ -6,6 +6,8 @@ See the [consolidated analysis](../REPORT.md) and [record template](TEMPLATE.md)
 
 ## Dated records
 
+- [2026-11-27 — Claude Code session: anonymity, secret scanning, gap analysis, performance, refactor inventory and Shamir removal](2026-11-27-claude-code-session.md)
+
 - [2026-11-27 — Alessandra crypto import and integration corrections](2026-11-27-crypto-integration.md)
 
 - [2026-11-27 — Backend completion, source integration and isolated validation](2026-11-27-backend-completion.md)

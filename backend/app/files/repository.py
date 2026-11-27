@@ -5,15 +5,18 @@ from datetime import timedelta, timezone
 import re
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select, tuple_
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.auth.audit import record_audit_event
 from app.kms import _ciphertext
 from app.models import User, AuditOutcome
 from app.storage import object_key
-from .persistence_models import EncryptedFile, UploadOperation
+from .interfaces import FileListItem, FileListPage
+from .permissions import ResourceNotAccessible
+from .persistence_models import EncryptedFile, FileDeletion, UploadOperation
 from .upload_ports import (
+    DeletionLease,
     UploadIdentity,
     UploadRecord,
     UploadLease,
@@ -153,6 +156,37 @@ class SqlUploadRepository:
             op.updated_at = now
             return UploadLease(self._record(db, op), op.lease_token)
 
+    def claim_for_provisioning(self):
+        """Lease the oldest pending upload that still needs its per-file KE, or return None.
+
+        Only verified reservations exist as rows, so the browser cannot enqueue work. A worker
+        failure keeps the lease until it expires, which spaces out retries of the same file.
+        """
+        with self._transaction() as db:
+            now = self._now(db)
+            op = db.scalar(
+                select(UploadOperation)
+                .join(EncryptedFile, EncryptedFile.id == UploadOperation.file_id)
+                .join(User, User.id == UploadOperation.owner_id)
+                .where(
+                    UploadOperation.status == "pending",
+                    UploadOperation.revision == 1,
+                    UploadOperation.protected_envelope.is_(None),
+                    or_(UploadOperation.lease_expires_at.is_(None), UploadOperation.lease_expires_at <= now),
+                    EncryptedFile.status == "PENDING",
+                    EncryptedFile.tombstoned_at.is_(None),
+                    User.is_active.is_(True),
+                )
+                .order_by(UploadOperation.updated_at, UploadOperation.operation_id)
+                .limit(1)
+                .with_for_update(of=UploadOperation, skip_locked=True)
+            )
+            if op is None:
+                return None
+            op.lease_token, op.lease_expires_at = uuid4(), now + timedelta(seconds=self.lease_seconds)
+            op.updated_at = now
+            return UploadLease(self._record(db, op), op.lease_token)
+
     def _live(self, db, lease):
         i = lease.record.identity
         op = self._operation(db, i.owner_id, i.operation_id, True)
@@ -194,21 +228,30 @@ class SqlUploadRepository:
             op.protected_envelope = envelope
             op.updated_at = self._now(db)
 
-    def _audit(self, db, op, success):
+    def _audit_file_event(self, db, owner_id, file_id, action, outcome, metadata):
+        """Write the audit row inside the caller's transaction; an audit failure aborts the change."""
         try:
             self.audit_writer(
                 db,
-                actor_id=op.owner_id,
+                actor_id=owner_id,
                 actor_label=None,
-                action="file.upload.completed" if success else "file.upload.failed",
+                action=action,
                 resource_type="encrypted_file",
-                resource_id=op.file_id,
-                outcome=AuditOutcome.SUCCESS if success else AuditOutcome.ERROR,
-                event_metadata={"operation_id": str(op.operation_id), "revision": op.revision},
+                resource_id=file_id,
+                outcome=outcome,
+                event_metadata=metadata,
                 commit=False,
             )
         except Exception:
             raise UploadDependencyUnavailable() from None
+
+    def _audit(self, db, op, success):
+        self._audit_file_event(
+            db, op.owner_id, op.file_id,
+            "file.upload.completed" if success else "file.upload.failed",
+            AuditOutcome.SUCCESS if success else AuditOutcome.ERROR,
+            {"operation_id": str(op.operation_id), "revision": op.revision},
+        )
 
     def complete(self, lease, artifacts):
         with self._transaction() as db:
@@ -264,15 +307,134 @@ class SqlUploadRepository:
                 db.expunge(file)
             return file
 
-    def list_files(self, owner_id):
+    def list_files(self, owner_id, *, after=None, limit):
+        if type(limit) is not int or limit <= 0:
+            raise ValueError("A positive page limit is required.")
+        f = EncryptedFile
+        query = select(f.id, f.owner_id, f.status, f.revision, f.sharing_mode, f.created_at).where(
+            f.owner_id == owner_id, f.status == "ACTIVE"
+        )
+        if after is not None:
+            query = query.where(tuple_(f.created_at, f.id) > tuple_(*after))
         with self._transaction() as db:
-            files = list(
-                db.scalars(
-                    select(EncryptedFile)
-                    .where(EncryptedFile.owner_id == owner_id, EncryptedFile.status == "ACTIVE")
-                    .order_by(EncryptedFile.created_at, EncryptedFile.id)
-                )
+            rows = db.execute(query.order_by(f.created_at, f.id).limit(limit + 1)).all()
+        items = [FileListItem(**row._mapping) for row in rows[:limit]]
+        more = len(rows) > limit
+        return FileListPage(items, (items[-1].created_at, items[-1].id) if more else None)
+
+
+    # ---- Owner-only cryptographic deletion (DEC4) -------------------------------------------
+
+    _DELETION_NEXT = {"KE_DESTRUCTION_PENDING": "CLEANUP_PENDING", "CLEANUP_PENDING": "DELETED"}
+    _DELETION_AUDIT = {"KE_DESTRUCTION_PENDING": "file.delete.ke_destroyed", "CLEANUP_PENDING": "file.delete.completed"}
+
+    def request_owner_deletion(self, owner_id, file_id):
+        """Block access, record intent and fix the KE generation in one transaction; idempotent per file.
+
+        The caller must already have verified the owner's signed deletion request. Collective files
+        (owner + k-1 approvals) are not supported until sharing exists.
+        """
+        with self._transaction() as db:
+<<<<<<< HEAD
+            # Lock the owner's file row, not the deletion row: the web runtime may INSERT deletions
+            # but has no UPDATE on file_deletions, which PostgreSQL requires for FOR UPDATE.
+=======
+            existing = db.get(FileDeletion, file_id, with_for_update=True)
+            if existing is not None:
+                if existing.owner_id != owner_id:
+                    raise ResourceNotAccessible
+                return existing.state
+>>>>>>> 957f7d79230c75da84037c09fa11ba39795f4efe
+            file = db.scalar(
+                select(EncryptedFile)
+                .where(EncryptedFile.id == file_id, EncryptedFile.owner_id == owner_id)
+                .with_for_update()
             )
-            for file in files:
-                db.expunge(file)
-            return files
+<<<<<<< HEAD
+            if file is None:
+                raise ResourceNotAccessible
+            existing = db.get(FileDeletion, file_id)
+            if existing is not None:
+                return existing.state
+            if file.status != "ACTIVE" or file.sharing_mode != "owner_only":
+=======
+            if file is None or file.status != "ACTIVE" or file.sharing_mode != "owner_only":
+>>>>>>> 957f7d79230c75da84037c09fa11ba39795f4efe
+                raise ResourceNotAccessible
+            version = re.fullmatch(r"vault:v([1-9][0-9]{0,8}):.+", file.protected_envelope or "")
+            if version is None:
+                raise UploadDependencyUnavailable()
+            now = self._now(db)
+            self._audit_file_event(
+                db, owner_id, file_id, "file.delete.intent", AuditOutcome.SUCCESS,
+                {"revision": file.revision, "key_version": int(version.group(1))},
+            )
+            file.status, file.tombstoned_at = "TOMBSTONED", now
+            db.add(FileDeletion(
+                file_id=file_id, owner_id=owner_id, revision=file.revision, key_version=int(version.group(1)),
+                state="KE_DESTRUCTION_PENDING", requested_at=now, updated_at=now,
+            ))
+            db.flush()
+            return "KE_DESTRUCTION_PENDING"
+
+    def deletion_state(self, owner_id, file_id):
+        with self._transaction() as db:
+            row = db.get(FileDeletion, file_id)
+            return row.state if row is not None and row.owner_id == owner_id else None
+
+    def claim_deletion(self):
+        """Lease the oldest unfinished deletion step; a failed step is retried after its lease expires."""
+        with self._transaction() as db:
+            now = self._now(db)
+            row = db.scalar(
+                select(FileDeletion)
+                .where(
+                    FileDeletion.state.in_(tuple(self._DELETION_NEXT)),
+                    or_(FileDeletion.lease_expires_at.is_(None), FileDeletion.lease_expires_at <= now),
+                )
+                .order_by(FileDeletion.updated_at, FileDeletion.file_id)
+                .limit(1)
+                .with_for_update(skip_locked=True)
+            )
+            if row is None:
+                return None
+            row.lease_token, row.lease_expires_at = uuid4(), now + timedelta(seconds=self.lease_seconds)
+            row.updated_at = now
+            return DeletionLease(row.file_id, row.owner_id, row.state, row.key_version, row.lease_token)
+
+    def _live_deletion(self, db, lease):
+        row = db.get(FileDeletion, lease.file_id, with_for_update=True)
+        expiry = row.lease_expires_at if row is not None else None
+        if expiry is not None and expiry.tzinfo is None:
+            expiry = expiry.replace(tzinfo=timezone.utc)
+        if (
+            row is None
+            or row.state != lease.state
+            or row.lease_token != lease.token
+            or expiry is None
+            or expiry <= self._now(db)
+        ):
+            raise UploadDependencyUnavailable()
+        return row
+
+    def assert_deletion_live(self, lease):
+        with self._transaction() as db:
+            self._live_deletion(db, lease)
+
+    def advance_deletion(self, lease):
+        """Record the confirmed step and move to the next state; DELETED also drops the stored artifacts."""
+        with self._transaction() as db:
+            row = self._live_deletion(db, lease)
+            self._audit_file_event(
+                db, row.owner_id, row.file_id, self._DELETION_AUDIT[row.state], AuditOutcome.SUCCESS,
+                {"key_version": row.key_version},
+            )
+            now = self._now(db)
+            row.state = self._DELETION_NEXT[row.state]
+            row.lease_token = row.lease_expires_at = None
+            row.updated_at = now
+            if row.state == "DELETED":
+                row.completed_at = now
+                file = db.get(EncryptedFile, row.file_id, with_for_update=True)
+                file.protected_envelope = file.canonical_manifest = file.canonical_metadata = file.signature = None
+            return row.state

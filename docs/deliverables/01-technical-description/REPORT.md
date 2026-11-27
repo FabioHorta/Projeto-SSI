@@ -5,7 +5,7 @@
 **Coordinator:** Benedita; contributors: Fábio and Chloe, with specialist input from the team  
 **Version:** Working draft, 2026-11-27. Human review and final submission formatting pending.
 
-**AI usage declaration:** Fábio used Codex to consolidate this draft from the assignment, team decisions and repository documentation. This document is not evidence of independent human review. Interactions and remaining review are described in [Deliverable 5](../05-ai-usage/REPORT.md).
+**AI usage declaration:** Fábio used Codex to consolidate this draft from the assignment, team decisions and repository documentation. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document ([record](../05-ai-usage/fabio-interactions/2026-11-27-claude-code-session.md)). This document is not evidence of independent human review. Interactions and remaining review are described in [Deliverable 5](../05-ai-usage/REPORT.md).
 
 ## 1. Purpose and scope
 
@@ -82,6 +82,8 @@ The browser starts an OIDC Authorization Code flow with PKCE. The backend binds 
 
 The frontend and API share an origin. Session cookies use Secure, HttpOnly and SameSite=Lax; state-changing requests require a session-bound CSRF token and allowed Origin. The accepted baseline specifies 15 minutes idle expiry, 8 hours absolute expiry and 5 minutes for OIDC pre-authentication. These values require integration tests, not merely configuration inspection.
 
+If an institutional user has no registered keys yet, the backend creates only a **limited session**: it allows generating keys and signing the key association, which is audited and activated before full file operations become available. *(Added from the corrected DEC5 diagram, 2026-11-27; design only, not implemented; pending review by the DEC owner.)*
+
 ### 5.2 Owner-only encrypted upload
 
 ```mermaid
@@ -116,6 +118,8 @@ Direct sharing protects a DEK for an authorised recipient using that recipient's
 
 Following the professor's clarification supplied by the team, opening requires **at least k distinct valid participants**, correcting the reversed inequality in the original proposal. Participants approve a signed, expiring request bound to the file, revision, policy and recipient context. Shares remain recipient-protected; reconstruction occurs in the authorised browser. Exact collective wire formats and replay/concurrency handling still need specialist review.
 
+During a collective opening, each participant's share is **re-encapsulated for the requesting browser**, and each contribution is bound to the collaboration session and the specific request. The server accepts one contribution per participant, from distinct origins with no duplicates; if `k` distinct participants are not reached, the request expires without access. Contributions are delivered still encrypted, and the requesting browser reconstructs the DEK and decrypts locally. For direct sharing, revoking a recipient requires a new DEK and a new revision. *(Added from the corrected DEC3 diagram, 2026-11-27; design only, not implemented; pending review by the DEC owner.)*
+
 ### 5.5 Pseudonymous authentication
 
 A pseudonymous account uses a persistent opaque identifier and separate RSA and ECDSA keys. Invitation-controlled enrolment binds trusted public-key versions through proof of possession. Later login uses a fresh, purpose-bound, short-lived signed challenge; it proves control of the credential rather than civil identity. Audit events refer to the persistent credential. Invitation expiry of 24 hours and challenge expiry of 2 minutes are baseline prototype values; challenge consumption/failure semantics require reconciliation between source documents before implementation.
@@ -126,9 +130,13 @@ Deleting an object is not the deletion guarantee. The proposal destroys the corr
 
 Deletion is conditional: it cannot revoke previously copied plaintext, DEKs, unwrapped RSA ciphertext or recoverable historical KE snapshots. Physical cleanup, tombstones, recovery-worker fencing and a tested KMS recovery policy are necessary. No completed deletion implementation is claimed.
 
+The deletion workflow has explicit fail-safe states. If a collective quorum is not valid before its deadline, the request closes **without destroying or blocking** the file. If the revision or policy changed after approvals were collected, those approvals are invalidated and new confirmations are required. Otherwise, one transaction blocks access and records the intent, fixes the tombstone and KE generation, and prevents a late upload from recreating the key. If KE destruction cannot be confirmed, the file stays blocked and is reconciled. If S3 cleanup is incomplete, the file is marked **`LIMPEZA_PENDENTE`** (cleanup pending) and retried; `ELIMINADO` (deleted) is confirmed only after completion is recorded. *(Added from the corrected DEC4 diagram, 2026-11-27; design only, not implemented; pending review by the DEC owner.)*
+
 ### 5.7 Audit and checkpoints
 
 The target audit uses canonical chained records, authenticated checkpoints and an independent verifier. Critical changes require durable audit and consistent activation; failure cannot generate a false success. External checkpointing targets Supabase with restricted insert-only access and independent read verification. The selected cadence is 20 confirmed events or 1 minute. The unanchored tail and the ability of an administrator to suppress events remain limitations, not immutability guarantees.
+
+Critical operations first record an `INTENCAO` (intent) event and then a linked `RESULTADO` (result) event; non-critical changes record the state change and result in the same transaction. If the audit service is unavailable, the event is kept in a **durable contingency/outbox**, **new auditable operations are suspended**, and the contingency is recovered and validated before resuming. Re-submitting an existing event ID with identical content returns the original receipt; the same ID with different content is rejected and raised as an incident. Checkpoints are marked `PENDENTE` until externally confirmed and then `ANCORADO` (anchored); delays, divergence or an intent without a result raise an alert for reconciliation. *(Added from the corrected DEC6 diagram, 2026-11-27; design only, not implemented; pending review by the DEC owner.)*
 
 ## 6. Data lifecycle and API boundary
 

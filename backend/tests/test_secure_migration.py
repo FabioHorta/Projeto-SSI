@@ -11,7 +11,7 @@ from alembic.script import ScriptDirectory
 def test_new_secure_schema_is_a_forward_migration():
     config = Config(str(Path("alembic.ini")))
     scripts = ScriptDirectory.from_config(config)
-    assert scripts.get_heads() == ["c42a18d93f10"]
+    assert scripts.get_heads() == ["d5a7e21c4b90"]
 
 
 def test_complete_migration_chain_compiles_without_database():
@@ -25,6 +25,7 @@ def test_complete_migration_chain_compiles_without_database():
         "registration_challenges",
         "encrypted_files",
         "encrypted_upload_operations",
+        "file_deletions",
     ):
         assert "CREATE TABLE " + table in sql
     assert "DEFAULT 'PENDING'" in sql

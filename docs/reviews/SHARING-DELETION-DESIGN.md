@@ -6,7 +6,7 @@ Date: 2026-11-27. Fabio requested both remaining tracks, starting with shared HT
 
 The accepted design requires `2 <= k <= n <= 10`, includes the owner among participants, opens a threshold file with any **at least k distinct participants**, and deletes it only with the owner plus at least `k-1` other participants. Professor clarification and Lecture 4 threshold reasoning support this condition; a k-participant threshold corresponds to polynomial degree `k-1`.
 
-Current version-1 files are owner-only. Their schema, parser and signatures must remain unchanged. The imported Shamir module is an isolated custom proof of concept. Existing KMS runtime cannot provision or delete keys. Real encrypted upload/browser key-vault and separate provisioning still need integration before a full sharing demonstration can be exercised.
+Current version-1 files are owner-only. Their schema, parser and signatures must remain unchanged. The imported custom Shamir proof of concept has since been removed (unused; Git history `4973ecf`). Existing KMS runtime cannot provision or delete keys. Real encrypted upload/browser key-vault and separate provisioning still need integration before a full sharing demonstration can be exercised.
 
 ## Approach and library
 

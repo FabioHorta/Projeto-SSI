@@ -35,6 +35,15 @@ class UploadIdentity:
 
 
 @dataclass(frozen=True)
+class DeletionLease:
+    file_id: UUID
+    owner_id: UUID
+    state: str
+    key_version: int
+    token: UUID
+
+
+@dataclass(frozen=True)
 class UploadRecord:
     identity: UploadIdentity
     status: Literal['pending', 'completed', 'failed'] = 'pending'

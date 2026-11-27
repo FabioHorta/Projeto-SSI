@@ -1,6 +1,7 @@
 """Controller tests with explicit fake service/session dependencies, never deployed."""
 import json
 import asyncio
+from datetime import datetime, timezone
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
@@ -9,7 +10,7 @@ from uuid import UUID, uuid4
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.testclient import TestClient
 from app.files.router import create_file_router, MAX_BODY_BYTES, _parts
-from app.files.interfaces import UploadResult, FileServiceError
+from app.files.interfaces import FileListPage, UploadResult, FileServiceError
 from test_file_policies import valid_upload, OWNER, FILE_ID
 
 
@@ -20,7 +21,7 @@ class FileRouterTests(unittest.TestCase):
                                       revision=1, sharing_mode='owner_only')
         self.service = Mock()
         self.service.upload.return_value = UploadResult(self.record)
-        self.service.list_files.return_value = [self.record]
+        self.service.list_files.return_value = FileListPage([self.record], None)
         self.service.get_file.return_value = self.record
         self.service.get_content.return_value = b'x' * 16
         self.service.get_operation.return_value = SimpleNamespace(id=self.operation, owner_id=self.owner, status='pending')
@@ -107,11 +108,28 @@ class FileRouterTests(unittest.TestCase):
     def test_list_filters_other_owner_and_inactive_resources(self):
         other = SimpleNamespace(**{**vars(self.record), 'owner_id': uuid4()})
         pending = SimpleNamespace(**{**vars(self.record), 'status': 'PENDING'})
-        self.service.list_files.return_value = [self.record, other, pending]
+        self.service.list_files.return_value = FileListPage([self.record, other, pending], None)
         response = self.client.get('/files?owner_id=' + str(uuid4()), headers=self.headers)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.json()['files']), 1)
-        self.service.list_files.assert_called_once_with(self.owner)
+        self.service.list_files.assert_called_once_with(self.owner, after=None, limit=50)
+
+    def test_list_cursor_round_trips_to_the_next_page_position(self):
+        position = (datetime(2026, 11, 27, 12, 0, tzinfo=timezone.utc), uuid4())
+        self.service.list_files.return_value = FileListPage([self.record], position)
+        cursor = self.client.get('/files?limit=1', headers=self.headers).json()['next_cursor']
+        self.service.list_files.return_value = FileListPage([], None)
+        response = self.client.get('/files?limit=1&cursor=' + cursor, headers=self.headers)
+        self.assertEqual(response.json(), {'files': [], 'next_cursor': None})
+        self.service.list_files.assert_called_with(self.owner, after=position, limit=1)
+
+    def test_list_rejects_invalid_limit_and_cursor_without_calling_service(self):
+        for query in ('limit=0', 'limit=101', 'limit=-1', 'limit=abc', 'limit=%EF%BC%95',
+                      'cursor=not-a-cursor', 'cursor=' + 'A' * 200, 'cursor='):
+            response = self.client.get('/files?' + query, headers=self.headers)
+            self.assertEqual(response.status_code, 400, query)
+            self.assertEqual(response.json()['code'], 'INVALID_REQUEST', query)
+        self.service.list_files.assert_not_called()
 
     def test_content_is_safe_binary_attachment(self):
         response = self.client.get('/files/' + str(self.file_id) + '/content', headers=self.headers)

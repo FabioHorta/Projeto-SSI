@@ -1,0 +1,413 @@
+"""Synthetic end-to-end owner-only flow against real, disposable PostgreSQL, MinIO (TLS) and OpenBao (TLS).
+
+    PYTHONPATH=backend <venv-with-backend-deps>/python infra/e2e-owner-flow.py
+
+Everything is created under one random prefix on a private Docker network with loopback-only
+ports and random synthetic credentials, then removed. No project database, volume, OpenBao
+instance or account is touched. The browser side is played by this script with the same
+algorithms (AES-256-GCM, RSA-OAEP-3072/SHA-256, ECDSA P-256, RFC 8785); OIDC login is replaced
+by a directly created pseudonymous session, so the Authentik flow is not covered here.
+"""
+
+import base64
+import hashlib
+import importlib.util
+import json
+import os
+import secrets
+import shutil
+import ssl
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from uuid import uuid4
+
+ROOT = Path(__file__).resolve().parent.parent
+PREFIX = "ssi-e2e-" + secrets.token_hex(4)
+IMAGES = {
+    "postgres": "postgres:17",
+    "minio": "perdeu-se-na-cloud/minio:RELEASE.2025-09-07T16-13-09Z",
+    "mc": "perdeu-se-na-cloud/mc:RELEASE.2025-08-13T08-35-41Z",
+    "openbao": "quay.io/openbao/openbao@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9",
+}
+SECRETS = {name: secrets.token_hex(24) for name in ("pg_admin", "pg_app", "minio_root", "minio_app", "bao_root", "jwt")}
+containers = []
+checks = []
+
+
+def load(name, filename):
+    spec = importlib.util.spec_from_file_location(name, ROOT / "infra" / filename)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def run(args, *, check=True, data=None, env=None, cwd=None, timeout=180):
+    result = subprocess.run(args, input=data, capture_output=True, env=env, cwd=cwd, timeout=timeout)
+    if check and result.returncode:
+        text = (result.stdout + result.stderr).decode("utf-8", "replace")
+        for value in SECRETS.values():
+            text = text.replace(value, "[SYNTHETIC]")
+        raise RuntimeError(f"command failed: {args[:3]} -> {text[-800:]}")
+    return result
+
+
+def ok(label, condition):
+    checks.append((label, bool(condition)))
+    print(("PASS " if condition else "FAIL ") + label, flush=True)
+    if not condition:
+        raise AssertionError(label)
+
+
+def container(label, image, port, *args, env=None, mounts=()):
+    name = f"{PREFIX}-{label}"
+    command = ["docker", "run", "-d", "--name", name, "--network", PREFIX, "--network-alias", label,
+               "-p", f"127.0.0.1::{port}"]
+    for source, target in mounts:
+        command += ["-v", f"{source}:{target}"]
+    for key in (env or {}):
+        command += ["-e", key]
+    run(command + [image, *args], env=os.environ | (env or {}))
+    containers.append(name)
+    info = json.loads(run(["docker", "inspect", name]).stdout)[0]
+    return int(info["NetworkSettings"]["Ports"][f"{port}/tcp"][0]["HostPort"])
+
+
+def wait(label, probe, seconds=60):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        try:
+            if probe():
+                return
+        except Exception:
+            pass
+        time.sleep(1)
+    raise RuntimeError(f"{label} did not become ready")
+
+
+def tls_material(directory):
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from cryptography.x509.oid import NameOID
+    from ipaddress import ip_address
+
+    now = datetime.now(timezone.utc)
+    ca_key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
+    ca_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "SSI synthetic e2e CA")])
+    ca = (x509.CertificateBuilder().subject_name(ca_name).issuer_name(ca_name).public_key(ca_key.public_key())
+          .serial_number(x509.random_serial_number()).not_valid_before(now - timedelta(minutes=5))
+          .not_valid_after(now + timedelta(days=1))
+          .add_extension(x509.BasicConstraints(ca=True, path_length=0), critical=True)
+          .sign(ca_key, hashes.SHA256()))
+    key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
+    cert = (x509.CertificateBuilder().subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "localhost")]))
+            .issuer_name(ca_name).public_key(key.public_key()).serial_number(x509.random_serial_number())
+            .not_valid_before(now - timedelta(minutes=5)).not_valid_after(now + timedelta(days=1))
+            .add_extension(x509.SubjectAlternativeName([
+                x509.DNSName("localhost"), x509.DNSName("minio"), x509.DNSName("openbao"),
+                x509.IPAddress(ip_address("127.0.0.1"))]), critical=False)
+            .sign(ca_key, hashes.SHA256()))
+    (directory / "ca.pem").write_bytes(ca.public_bytes(serialization.Encoding.PEM))
+    (directory / "public.crt").write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+    (directory / "private.key").write_bytes(key.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.TraditionalOpenSSL, serialization.NoEncryption()))
+
+
+def bao(port, ca, method, path, payload=None, expected=(200, 204)):
+    request = urllib.request.Request(f"https://127.0.0.1:{port}/v1/{path}", method=method,
+                                     data=None if payload is None else json.dumps(payload).encode(),
+                                     headers={"X-Vault-Token": SECRETS["bao_root"], "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(request, context=ssl.create_default_context(cafile=str(ca)), timeout=10) as r:
+            status, body = r.status, r.read()
+    except urllib.error.HTTPError as error:
+        status, body = error.code, error.read()
+    if status not in expected:
+        raise RuntimeError(f"OpenBao {method} {path} -> {status}")
+    return status, (json.loads(body) if body else {})
+
+
+def b64(value):
+    return base64.urlsafe_b64encode(value).rstrip(b"=").decode("ascii")
+
+
+def unb64(value):
+    return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
+
+
+def setup(work):
+    tls = work / "tls"
+    tls.mkdir()
+    tls_material(tls)
+    bao_tls = work / "bao-tls"
+    bao_tls.mkdir()
+    for name in ("public.crt", "private.key"):
+        shutil.copy(tls / name, bao_tls / name)
+    run(["docker", "network", "create", "--internal=false", PREFIX])
+
+    pg_port = container("postgres", IMAGES["postgres"], 5432, env={
+        "POSTGRES_USER": "e2e_admin", "POSTGRES_PASSWORD": SECRETS["pg_admin"], "POSTGRES_DB": "e2e_files"})
+    minio_port = container("minio", IMAGES["minio"], 9000, "server", "/data", "--certs-dir", "/certs",
+                           env={"MINIO_ROOT_USER": "e2e-root", "MINIO_ROOT_PASSWORD": SECRETS["minio_root"]},
+                           mounts=[(tls, "/certs")])
+    (bao_tls / "config.hcl").write_text(
+        'listener "tcp" {\n  address = "0.0.0.0:8200"\n  tls_cert_file = "/tls/public.crt"\n'
+        '  tls_key_file = "/tls/private.key"\n}\n')
+    bao_port = container("openbao", IMAGES["openbao"], 8200, "server", "-dev", "-dev-no-store-token",
+                         f"-dev-root-token-id={SECRETS['bao_root']}", "-dev-listen-address=127.0.0.1:8300",
+                         "-config=/tls/config.hcl", mounts=[(bao_tls, "/tls")])
+    ca = tls / "ca.pem"
+    wait("PostgreSQL", lambda: run(["docker", "exec", f"{PREFIX}-postgres", "pg_isready", "-U", "e2e_admin",
+                                    "-d", "e2e_files"], check=False).returncode == 0)
+    time.sleep(2)
+    wait("OpenBao", lambda: bao(bao_port, ca, "GET", "sys/health")[0] == 200)
+    wait("MinIO", lambda: urllib.request.urlopen(f"https://127.0.0.1:{minio_port}/minio/health/live",
+                                                 context=ssl.create_default_context(cafile=str(ca)), timeout=5).status == 200)
+
+    # --- PostgreSQL: migrations as administrator, then the reviewed restricted runtime role.
+    admin_env = os.environ | {
+        "POSTGRES_USER": "e2e_admin", "POSTGRES_PASSWORD": SECRETS["pg_admin"], "POSTGRES_DB": "e2e_files",
+        "POSTGRES_HOST": "127.0.0.1", "POSTGRES_PORT": str(pg_port), "JWT_SECRET_KEY": SECRETS["jwt"],
+        "PUBLIC_ORIGIN": "https://localhost:18443",
+    }
+    run([sys.executable, "-m", "alembic", "upgrade", "head"], env=admin_env, cwd=ROOT / "backend")
+    restricted = load("restricted_access", "restricted-access.py")
+    tables = {row.strip() for row in run(
+        ["docker", "exec", f"{PREFIX}-postgres", "psql", "-U", "e2e_admin", "-d", "e2e_files", "-tAc",
+         "select tablename from pg_tables where schemaname='public'"]).stdout.decode().split()}
+    grants = [line for line in restricted.grant_sql(tables).splitlines() if "\\gexec" not in line]
+    sql = [f"CREATE ROLE cloud_app LOGIN PASSWORD '{SECRETS['pg_app']}'",
+           "GRANT CONNECT ON DATABASE e2e_files TO cloud_app", "GRANT USAGE ON SCHEMA public TO cloud_app",
+           *[g.rstrip(";") for g in grants],
+           "GRANT USAGE ON SEQUENCE audit_log_id_seq TO cloud_app"]
+    run(["docker", "exec", "-i", f"{PREFIX}-postgres", "psql", "-v", "ON_ERROR_STOP=1", "-U", "e2e_admin",
+         "-d", "e2e_files"], data=(";\n".join(sql) + ";\n").encode())
+
+    # --- MinIO: private bucket and the restricted runtime identity with the reviewed policy.
+    policy = work / "policy"
+    policy.mkdir()
+    (policy / "runtime.json").write_text(json.dumps(restricted.storage_policy()))
+    mc_env = {"MC_HOST_local": f"https://e2e-root:{SECRETS['minio_root']}@minio:9000"}
+    for args in (["mb", "--insecure", "local/" + restricted.BUCKET],
+                 ["admin", "user", "add", "--insecure", "local", "cloud_app_storage", SECRETS["minio_app"]],
+                 ["admin", "policy", "create", "--insecure", "local", "cloud-runtime", "/policy/runtime.json"],
+                 ["admin", "policy", "attach", "--insecure", "local", "cloud-runtime", "--user", "cloud_app_storage"]):
+        # --insecure only for this one-off administrative setup; the application verifies the CA.
+        run(["docker", "run", "--rm", "--network", PREFIX, "-e", "MC_HOST_local", "-v", f"{policy}:/policy",
+             IMAGES["mc"], *args], env=os.environ | mc_env)
+
+    # --- OpenBao: Transit + AppRole with the real workload policies from infra/kms-workloads.py.
+    workloads = load("kms_workloads_infra", "kms-workloads.py")
+    bao(bao_port, ca, "POST", "sys/mounts/transit", {"type": "transit"})
+    bao(bao_port, ca, "POST", "sys/auth/" + workloads.MOUNT, {"type": "approle"})
+    profiles = {}
+    for role in ("runtime", "provisioner", "deleter"):
+        bao(bao_port, ca, "PUT", f"sys/policies/acl/cloud-kms-{role}", {"policy": workloads.policy(role)})
+        path = f"auth/{workloads.MOUNT}/role/{role}"
+        bao(bao_port, ca, "POST", path, workloads.role_config(role))
+        role_id = bao(bao_port, ca, "GET", path + "/role-id")[1]["data"]["role_id"]
+        credential = bao(bao_port, ca, "POST", path + "/secret-id", {})[1]["data"]
+        profile = work / f"{role}.json"
+        profile.write_text(json.dumps({"role_id": role_id, "secret_id": credential["secret_id"],
+                                       "secret_id_accessor": credential["secret_id_accessor"],
+                                       "policy": f"cloud-kms-{role}", "max_ttl": workloads.role_config(role)["token_ttl"]}))
+        profiles[role] = profile
+    return {"pg_port": pg_port, "minio_port": minio_port, "bao_port": bao_port, "ca": ca, "profiles": profiles,
+            "bucket": restricted.BUCKET}
+
+
+def flow(env):
+    origin = "https://localhost:18443"
+    os.environ.update({
+        "POSTGRES_USER": "cloud_app", "POSTGRES_PASSWORD": SECRETS["pg_app"], "POSTGRES_DB": "e2e_files",
+        "POSTGRES_HOST": "127.0.0.1", "POSTGRES_PORT": str(env["pg_port"]), "JWT_SECRET_KEY": SECRETS["jwt"],
+        "PUBLIC_ORIGIN": origin, "ALLOW_PASSWORD_PROTOTYPE": "false", "FILE_SERVICE_ENABLED": "true",
+        "MINIO_ENDPOINT": f"https://127.0.0.1:{env['minio_port']}", "MINIO_BUCKET": env["bucket"],
+        "MINIO_ACCESS_KEY": "cloud_app_storage", "MINIO_SECRET_KEY": SECRETS["minio_app"],
+        "MINIO_CA_BUNDLE": str(env["ca"]), "KMS_ENDPOINT": f"https://127.0.0.1:{env['bao_port']}",
+        "KMS_CA_FILE": str(env["ca"]), "KMS_RUNTIME_PROFILE": str(env["profiles"]["runtime"]),
+        "UPLOAD_LEASE_SECONDS": "60", "UPLOAD_MAX_PENDING": "3", "UPLOAD_MAX_ACTIVE": "20",
+    })
+    import boto3
+    import rfc8785
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa, utils
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from fastapi.testclient import TestClient
+    from sqlalchemy import create_engine, text
+    from sqlalchemy.orm import sessionmaker
+
+    from app.auth import sessions as auth_sessions
+    from app.db import SessionLocal
+    from app.files.deletion import DeletionWorker
+    from app.files.provisioner import KeyProvisioningWorker
+    from app.files.repository import SqlUploadRepository
+    from app.kms_workloads import AppRoleSession, KeyDestroyer, KeyProvisioner
+    from app.main import app
+    from app.models import AuthType, User
+    from app.storage import create_storage, object_key
+
+    client = TestClient(app, base_url=origin)
+
+    def login(name):
+        with SessionLocal() as db:
+            user = User(auth_type=AuthType.PSEUDONYM, pseudonym=name)
+            db.add(user)
+            db.commit()
+            db.refresh(user)
+            raw, row = auth_sessions.create_session(db, user, auth_method="pseudonym")
+            return user.id, {"Cookie": f"__Host-session={raw}", "X-CSRF-Token": row.csrf_token, "Origin": origin}
+
+    owner, headers = login("e2e_owner")
+    _, other_headers = login("e2e_other")
+
+    # Browser: generate keys and register them through the real challenge/proof API.
+    rsa_key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
+    ec_key = ec.generate_private_key(ec.SECP256R1())
+    rn, en = rsa_key.public_key().public_numbers(), ec_key.public_key().public_numbers()
+    rsa_jwk = {"kty": "RSA", "n": b64(rn.n.to_bytes(384, "big")), "e": "AQAB"}
+    ec_jwk = {"kty": "EC", "crv": "P-256", "x": b64(en.x.to_bytes(32, "big")), "y": b64(en.y.to_bytes(32, "big"))}
+    response = client.post("/auth/keys/challenge", headers=headers, json={"rsa_jwk": rsa_jwk, "signing_jwk": ec_jwk})
+    ok("key registration challenge issued", response.status_code == 200)
+    challenge = response.json()
+
+    def sign(data):
+        r, s = utils.decode_dss_signature(ec_key.sign(data, ec.ECDSA(hashes.SHA256())))
+        return b64(r.to_bytes(32, "big") + s.to_bytes(32, "big"))
+
+    response = client.post("/auth/keys", headers=headers,
+                           json={"challenge_id": challenge["challenge_id"], "proof": sign(unb64(challenge["association"]))})
+    ok("keys registered with proof of possession", response.status_code == 200)
+    keys = response.json()
+
+    # Browser: encrypt and sign locally (owner-only contract v1).
+    plaintext = b"Perdeu-se na Cloud synthetic e2e document " + secrets.token_bytes(4096)
+    filename = "relatorio-secreto-e2e.txt"
+    file_id, dek = uuid4(), AESGCM.generate_key(bit_length=256)
+    nonce, meta_nonce = os.urandom(12), os.urandom(12)
+
+    def aad(purpose):
+        return rfc8785.dumps({"file_id": str(file_id), "revision": 1, "format_version": 1, "purpose": purpose})
+
+    content = AESGCM(dek).encrypt(nonce, plaintext, aad("content"))
+    metadata = {"format_version": 1, "nonce": b64(meta_nonce), "ciphertext": b64(AESGCM(dek).encrypt(
+        meta_nonce, rfc8785.dumps({"filename": filename, "mime": "text/plain"}), aad("metadata")))}
+    wrapper = rsa_key.public_key().encrypt(dek, padding.OAEP(mgf=padding.MGF1(hashes.SHA256()),
+                                                             algorithm=hashes.SHA256(), label=None))
+    manifest = {
+        "format_version": 1, "file_id": str(file_id), "revision": 1, "sharing_mode": "owner_only",
+        "owner_id": str(owner), "encryption_algorithm": "AES-256-GCM", "content_nonce": b64(nonce),
+        "metadata_nonce": b64(meta_nonce), "content_sha256": hashlib.sha256(content).hexdigest(),
+        "metadata_sha256": hashlib.sha256(rfc8785.dumps(metadata)).hexdigest(),
+        "wrapped_key_sha256": hashlib.sha256(wrapper).hexdigest(),
+        "rsa_key_id": str(keys["rsa_key_id"]), "signing_key_id": str(keys["signing_key_id"]),
+    }
+    parts = [("content", ("content.bin", content, "application/octet-stream")),
+             ("encrypted_metadata", ("metadata.json", json.dumps(metadata), "application/json")),
+             ("manifest", ("manifest.json", json.dumps(manifest), "application/json")),
+             ("signature", (None, sign(rfc8785.dumps(manifest)))), ("wrapped_key", (None, b64(wrapper)))]
+    upload_headers = headers | {"Idempotency-Key": str(uuid4())}
+
+    response = client.post("/files", headers=upload_headers, files=parts)
+    ok("upload stays pending (202) while the per-file KE does not exist yet", response.status_code == 202)
+    ok("pending file is not readable", client.get(f"/files/{file_id}", headers=headers).status_code == 404)
+
+    # Separate KE provisioning worker with the provisioner identity only.
+    worker_repo = SqlUploadRepository(sessionmaker(create_engine(
+        f"postgresql+psycopg://e2e_admin:{SECRETS['pg_admin']}@127.0.0.1:{env['pg_port']}/e2e_files"),
+        expire_on_commit=False), lease_seconds=60, max_pending=1, max_active=1)
+    kms_endpoint, ca = os.environ["KMS_ENDPOINT"], env["ca"]
+
+    def session_for(role):
+        profile = json.loads(env["profiles"][role].read_text())
+        return AppRoleSession(endpoint=kms_endpoint, ca_file=ca, role_id=profile["role_id"],
+                              secret_id=profile["secret_id"], policy=profile["policy"], max_ttl=profile["max_ttl"])
+
+    provisioner = KeyProvisioner(endpoint=kms_endpoint, ca_file=ca, token_provider=session_for("provisioner").get_token)
+    ok("provisioner prepared the KE in real OpenBao",
+       KeyProvisioningWorker(repository=worker_repo, provisioner=provisioner).run_once() is True)
+
+    response = client.post("/files", headers=upload_headers, files=parts)
+    ok("retry of the same upload activates it (201)", response.status_code == 201)
+    listing = client.get("/files", headers=headers).json()
+    ok("file listed for its owner", [f["file_id"] for f in listing["files"]] == [str(file_id)])
+
+    meta = client.get(f"/files/{file_id}", headers=headers)
+    body = client.get(f"/files/{file_id}/content", headers=headers)
+    ok("metadata and content released to the owner", meta.status_code == 200 and body.status_code == 200)
+    meta = meta.json()
+    recovered_dek = rsa_key.decrypt(unb64(meta["wrapped_key"]), padding.OAEP(
+        mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None))
+    ok("browser recovers byte-identical plaintext",
+       AESGCM(recovered_dek).decrypt(nonce, body.content, aad("content")) == plaintext)
+    env_meta = meta["encrypted_metadata"]
+    recovered_meta = json.loads(AESGCM(recovered_dek).decrypt(unb64(env_meta["nonce"]), unb64(env_meta["ciphertext"]),
+                                                              aad("metadata")))
+    ok("browser recovers the original filename", recovered_meta["filename"] == filename)
+
+    ok("another user is denied metadata and content",
+       client.get(f"/files/{file_id}", headers=other_headers).status_code == 404
+       and client.get(f"/files/{file_id}/content", headers=other_headers).status_code == 404)
+    ok("request without CSRF token is rejected",
+       client.post("/files", headers={k: v for k, v in upload_headers.items() if k != "X-CSRF-Token"},
+                   files=parts).status_code == 403)
+
+    root_s3 = boto3.client("s3", endpoint_url=os.environ["MINIO_ENDPOINT"], aws_access_key_id="e2e-root",
+                           aws_secret_access_key=SECRETS["minio_root"], region_name="us-east-1", verify=str(ca))
+    stored = root_s3.get_object(Bucket=env["bucket"], Key=object_key(file_id))["Body"].read()
+    ok("storage holds only ciphertext", stored == content and plaintext[:40] not in stored)
+    with worker_repo.sessions() as db:
+        dump = db.execute(text("select canonical_manifest, canonical_metadata, protected_envelope from encrypted_files"
+                               " where id = :i"), {"i": file_id}).one()
+    ok("database holds no filename, DEK or pre-Transit wrapper",
+       all(filename.encode() not in (v if isinstance(v, bytes) else v.encode()) for v in dump)
+       and dump[2].startswith("vault:v1:") and b64(wrapper) not in dump[2])
+
+    # Deletion (DEC4): the web runtime records the request; only the worker identity advances it.
+    app_repo = SqlUploadRepository(SessionLocal, lease_seconds=60, max_pending=1, max_active=1)
+    ok("deletion request recorded and file blocked",
+       app_repo.request_owner_deletion(owner, file_id) == "KE_DESTRUCTION_PENDING"
+       and client.get(f"/files/{file_id}", headers=headers).status_code == 404)
+    try:
+        app_repo.claim_deletion()
+        runtime_can_advance = True
+    except Exception:
+        runtime_can_advance = False
+    ok("web runtime role cannot advance deletion states", not runtime_can_advance)
+    deleter_storage = create_storage(endpoint=os.environ["MINIO_ENDPOINT"], access_key="cloud_app_storage",
+                                     secret_key=SECRETS["minio_app"], bucket=env["bucket"], ca_bundle=str(ca))
+    deleter = DeletionWorker(repository=worker_repo, storage=deleter_storage, destroyer=KeyDestroyer(
+        endpoint=kms_endpoint, ca_file=ca, token_provider=session_for("deleter").get_token))
+    ok("deleter destroyed the KE", deleter.run_once() == "CLEANUP_PENDING")
+    ok("KE no longer exists in OpenBao",
+       bao(env["bao_port"], ca, "GET", f"transit/keys/file-{file_id}", expected=(200, 404))[0] == 404)
+    ok("ciphertext cleaned up", deleter.run_once() == "DELETED")
+    try:
+        root_s3.head_object(Bucket=env["bucket"], Key=object_key(file_id))
+        gone = False
+    except Exception:
+        gone = True
+    ok("object no longer exists in MinIO", gone)
+    ok("deleted file stays inaccessible", client.get(f"/files/{file_id}/content", headers=headers).status_code == 404)
+
+
+def main():
+    work = Path(tempfile.mkdtemp(prefix=PREFIX + "-", dir=ROOT / ".tools"))
+    try:
+        flow(setup(work))
+        print(f"\nE2E RESULT: {sum(passed for _, passed in checks)}/{len(checks)} checks passed", flush=True)
+    finally:
+        for name in containers:
+            run(["docker", "rm", "-f", "-v", name], check=False)
+        run(["docker", "network", "rm", PREFIX], check=False)
+        shutil.rmtree(work, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    main()

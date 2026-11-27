@@ -26,6 +26,7 @@ After generation, specialist owners must verify consistency with the assignment,
 | Tool / actor | Contribution | Reporting boundary |
 | --- | --- | --- |
 | Codex used by Fábio | Infrastructure/adapters/operator tools, integration contracts, tests, diagnostics, CI, documentation and this consolidation | Model/version is not consistently recorded in the original per-session artifacts; do not infer a historical exact model from the current session. |
+| Claude Code (Anthropic, Claude Opus 5.5) used by Fábio | Anonymity/traceability analysis, scoped secret-scanning exception, project and assignment gap analysis, read-path performance changes with benchmark, refactor inventory (not applied), removal of the unused custom Shamir prototype, and this declaration correction | [Session record](fabio-interactions/2026-11-27-claude-code-session.md). Prompts verbatim, responses summarised. Not disclosed in earlier drafts; corrected 2026-11-27. |
 | OpenAI Codex used by Benedita | Owner-only closed schemas and fail-closed permissions, with tests and a dated record | Scope/evidence comes from the preserved Contract-branch record; no access to her complete private conversation is claimed. |
 | Additional AI review | Focused source reviews of selected changes and reasoning about edge cases | Supplements tests; cannot be described as a human reviewer or a complete security audit. |
 
@@ -90,6 +91,14 @@ Quoted prompts below come from the available user conversation or dated records.
 **Required human contribution:** every coordinator must verify the report against source material, correct assumptions, add exact course citations and contribute an independent critical review. These drafts must not be submitted as human-reviewed final documents without that work.
 
 **Draft checks and correction:** local links, code fences and requirement/scenario references were checked. A focused read-only AI review identified ambiguous wording about forbidden deletion in T17: it was clarified to distinguish prohibited runtime KMS key deletion from permitted scoped S3 cleanup. This review did not execute the proposed scenarios and is not human acceptance.
+
+### 4.7 Claude Code session (2026-11-21 to 2026-11-27)
+
+**Human prompts:** quoted verbatim in the [session record](fabio-interactions/2026-11-27-claude-code-session.md), including “podes fazer” approving the performance plan and the request to correct this declaration and remove the unused Shamir prototype.
+
+**AI response — summary:** explained pseudonymity as the assignment's “anonimato… sem prejuízo… rastreabilidade”; added an exact path-and-value gitleaks exception instead of bypassing the hook; implemented and measured two read-path changes (metadata reads no longer fetch ciphertext; paginated listing) and rejected a proposed index on `EXPLAIN` evidence; concluded that the assignment assesses design documents rather than a working implementation and recommended freezing implementation.
+
+**Corrections and limits:** the AI's own initial test baseline and benchmark double were wrong and were corrected; measurements use in-memory MinIO/OpenBao doubles. The metadata-read change is a security trade-off awaiting Alessandra and Dani. These AI outputs were not independently human-reviewed at the time of recording.
 
 ## 5. Critical analysis of AI contribution
 

@@ -23,8 +23,8 @@ const PURPOSES = new Set(['content', 'metadata'])
 
 /**
  * Generates a fresh file DEK (Data Encryption Key): AES-256-GCM.
- * extractable = true because the DEK has to be wrapped (RSA) and, later,
- * split (Shamir) -- both need the raw bytes. Never send it unwrapped.
+ * extractable = true because the DEK has to be wrapped (RSA), which needs
+ * the raw bytes. Never send it unwrapped.
  * @returns {Promise<CryptoKey>}
  */
 export const generateDek = () => crypto.subtle.generateKey({name:AES_GCM, length:AES_KEY_LENGTH_BITS}, true, ['encrypt', 'decrypt'])

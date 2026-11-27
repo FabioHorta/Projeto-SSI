@@ -10,7 +10,7 @@ class AppRoleSession(_JsonHttps):
 
     def __init__(self, *, endpoint, ca_file, role_id, secret_id, policy, max_ttl=3600,
                  timeout=10, clock=time.monotonic):
-        if policy not in {'cloud-kms-runtime', 'cloud-kms-provisioner'}:
+        if policy not in {'cloud-kms-runtime', 'cloud-kms-provisioner', 'cloud-kms-deleter'}:
             raise ValueError('An explicit workload policy is required.')
         if type(max_ttl) is not int or not 0 < max_ttl <= 3600:
             raise ValueError('A bounded workload token TTL is required.')
@@ -89,3 +89,30 @@ class KeyProvisioner(_JsonHttps):
         self._safe(result.get('data'))
         if not result['data']['deletion_allowed']:
             raise KmsUnavailable('Key provisioning could not be completed.')
+
+
+class KeyDestroyer(_JsonHttps):
+    """Destroy one per-file KE and prove it is gone; used only by the separate deletion worker.
+
+    Transit deletes every version of the named key. A 404 before or after the request means
+    the key no longer exists; any other outcome is unconfirmed and must stay blocked.
+    """
+
+    def __init__(self, *, endpoint, ca_file, token_provider, timeout=10):
+        if not callable(token_provider):
+            raise ValueError('A deleter token provider is required.')
+        self._token_provider = token_provider
+        super().__init__(endpoint=endpoint, ca_file=ca_file, timeout=timeout)
+
+    def destroy(self, file_id):
+        path = 'transit/keys/' + _key_name(file_id)
+        try:
+            token = _token_value(self._token_provider())
+        except Exception:
+            raise KmsUnavailable('Key destruction could not be completed.') from None
+        status, _ = self._json_request('GET', path, token=token, expected=(200, 404))
+        if status == 200:
+            self._json_request('DELETE', path, token=token, expected=(200, 204, 404))
+        status, _ = self._json_request('GET', path, token=token, expected=(200, 404))
+        if status != 404:
+            raise KmsUnavailable('Key destruction could not be confirmed.')
