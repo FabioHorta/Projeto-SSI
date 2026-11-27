@@ -1,5 +1,7 @@
 # Sprint 01 — Local infrastructure readiness
 
+> Historical reasoning/evidence retained on 2026-11-27. This is not current operational guidance; use the [documentation index](../../README.md).
+
 Status: proposed; dates and commitments to be agreed by the team.
 
 Owner: Fábio. Integration partners: Matilde and Alessandra.

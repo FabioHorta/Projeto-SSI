@@ -39,6 +39,7 @@ Thumbs.db
 .agents/
 .codex/
 .aws/
+.tools/
 
 # Local reference material
 TW-proposals*.pdf

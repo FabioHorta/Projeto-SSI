@@ -1,5 +1,11 @@
 # Perdeu-se na Cloud
 
+Start with the [documentation index](docs/README.md): current reports, decisions, integration status and operational instructions. Earlier proposals and architecture artifacts are in [reasoning history](docs/history/README.md).
+
+Infrastructure operation: [consolidated manual](infra/OPERATIONS.md) for TLS-preserving Compose selection, diagnostics, planned start/stop and maintenance boundaries.
+
+Infrastructure update (2026-11-26): the active MinIO uses [native TLS](infra/MINIO-TLS.md). Its recreation requires the TLS Compose override; base-only setup commands describe the separate HTTP development profile.
+
 Computer Systems Security project — University of Beira Interior, 2026/27.
 
 A cloud file storage system with advanced sharing. Documentation is the main priority; the application will demonstrate the proposed security architecture.
@@ -16,6 +22,10 @@ A cloud file storage system with advanced sharing. Documentation is the main pri
 | Dani | Audit logging, security testing, and attack scenarios |
 
 AI users: Benedita and Fábio. Attackers: Alessandra and Dani. Reviewers: Matilde and Chloe. Roles remain fixed throughout the project.
+
+Only Fábio and Benedita may interact directly with AI tools for project tasks, including coding assistants. Other members may receive, implement, analyse, and critically review the outputs provided by these two members, without directly using AI for those tasks. Every pull request must include the AI usage declaration in the [PR template](.github/pull_request_template.md), identifying direct use, received outputs, the relevant interaction record, and human review. This is a team responsibility rule; the template does not automatically detect or block AI use.
+
+The [automated declaration check](security/PR-DECLARATION.md) validates the PR declaration format. Required-check enforcement must be verified in the actual GitHub ruleset; the workflow file alone does not prove merge protection.
 
 ## Planned technologies
 
@@ -57,8 +67,12 @@ Record AI contributions and the corresponding human review in deliverable 5. Nev
 
 ## Current status
 
-PostgreSQL and MinIO infrastructure is implemented and has passed local health and persistence checks. The application is not implemented yet. Sprint dates and task commitments have not been agreed.
+Infrastructure/adapters, backend/session foundations, owner-only contracts and Chloe's mock UI are available in the integrated source. A complete authenticated encrypted-file workflow is not running yet. See [current integration](docs/sprints/CURRENT-INTEGRATION.md) for tests, limitations, excluded crypto work and remaining responsibilities.
 
 ## Run your own test environment
+
+Before committing, install the [local secret-scanning hook](security/SECRET-SCANNING.md) in your clone. The hook configuration alone does not activate it automatically.
+
+The [CI quality and security workflow](security/CI.md) adds source checks, tests, dependency audits and secret scanning. After its first GitHub run, configure its checks as required in the `main` ruleset; a workflow file alone does not enforce merge protection.
 
 Every team member can run an independent local copy, without depending on Fábio's PC. Follow [the local development quickstart](infra/LOCAL-DEVELOPMENT.md). It creates separate local credentials and starts PostgreSQL and MinIO through Docker Compose. No ngrok account is required.

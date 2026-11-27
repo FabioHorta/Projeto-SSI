@@ -1,0 +1,19 @@
+# Gitleaks configuration: default rules plus reviewed, narrowly scoped exceptions.
+# See security/SECRET-SCANNING.md. Each exception must match BOTH the exact
+# document path AND the exact public fixture value; anything else still blocks.
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
+description = "Public, non-secret fixture values in the owner-only contract example (UUID idempotency key and SHA-256 digests)."
+condition = "AND"
+paths = ['''^docs/architecture/OWNER-ONLY-CONTRACT\.md$''']
+regexTarget = "secret"
+regexes = [
+  '''^d8c74430-6298-4b8a-811b-66537cea2385$''',
+  '''^66d0a9804612e26ee4d5e4bc41045db9259476e81e51339b6a3820e09cbead42$''',
+]

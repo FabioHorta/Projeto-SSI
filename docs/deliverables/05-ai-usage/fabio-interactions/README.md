@@ -1,11 +1,39 @@
-# Fábio's AI interaction records
+# Fabio's AI interaction records
 
-This folder will contain Fábio's implementation prompts and Codex responses for deliverable 5. Recording starts with the next implementation work after the agreed reset; earlier preparation is excluded.
+Implementation records following the team-approved reset; unrelated earlier preparation is excluded. Original Portuguese quotations are distinguished from English summaries. These are manually compiled records, not full automatic conversation exports.
 
-The records preserve original Portuguese messages. English notes explain context and distinguish verbatim quotations from summaries. They are manually compiled from the conversation, not an automatic export of all messages, tool calls, or internal reasoning.
+See the [consolidated analysis](../REPORT.md) and [record template](TEMPLATE.md). Human review and comparison against the original exchanges remain necessary.
 
-- [Implementation record template](TEMPLATE.md)
+## Dated records
 
-No interaction sessions are recorded yet. Copy the template into a dated file when new implementation work begins. Record only relevant implementation exchanges; do not add this administrative reset as an interaction entry.
+- [2026-11-27 — Corrections following deep validation](2026-11-27-six-fixes.md)
 
-Before submission, Fábio and the designated human reviewers should check completeness against the original conversation, add their critical analysis, and record accepted/rejected suggestions. Keep passwords, authtokens, and other credentials out of these records.
+- [2026-11-27 — Deep validation of integrated source](2026-11-27-deep-validation.md)
+
+- [2026-11-27 — PR declaration newline compatibility](2026-11-27-pr-newlines.md)
+
+- [2026-11-27 ? Branch integration and documentation organisation](2026-11-27-integration-organisation.md)
+
+- [2026-11-20 ? Fábio — pull request AI declaration](2026-11-20-pr-declaration.md)
+- [2026-11-20 ? Fábio — implementation prompts and responses](2026-11-20-secret-scanning.md)
+- [2026-11-21 ? Fábio — read only infrastructure diagnostic](2026-11-21-environment-diagnostic.md)
+- [2026-11-25 ? Authentik infrastructure preparation](2026-11-25-authentik.md)
+- [2026-11-25 ? Restricted backend KMS adapter](2026-11-25-kms-adapter.md)
+- [2026-11-25 ? Authenticated recovery implementation](2026-11-25-openbao-recovery.md)
+- [2026-11-25 ? OpenBao initial implementation](2026-11-25-openbao.md)
+- [2026-11-25 ? Restricted runtime access implementation](2026-11-25-restricted-access.md)
+- [2026-11-25 ? Ciphertext storage adapter implementation](2026-11-25-storage-adapter.md)
+- [2026-11-26 ? Fabio: backend container preparation](2026-11-26-backend-container.md)
+- [2026-11-26 ? Fabio: local certificate diagnostics](2026-11-26-certificate-check.md)
+- [2026-11-26 ? Fabio: isolated TLS renewal preparation](2026-11-26-certificate-renewal-preparation.md)
+- [2026-11-26 ? Fabio: local code hygiene review](2026-11-26-code-hygiene.md)
+- [2026-11-26 ? Fabio: real TLS certificate diagnostic](2026-11-26-live-certificate-check.md)
+- [2026-11-26 ? Fabio: MinIO native TLS implementation](2026-11-26-minio-tls.md)
+- [2026-11-26 ? Fabio: consolidated infrastructure operations manual](2026-11-26-operations-manual.md)
+- [2026-11-26 ? Fabio: SecretID rotation procedure and offline tests](2026-11-26-secretid-rotation-preparation.md)
+- [2026-11-26 ? Fabio: upload coordination and recovery](2026-11-26-upload-recovery.md)
+- [2026-11-26 ? Fabio: workload integration and verification — 2026-11-26](2026-11-26-workload-integration.md)
+- [2026-11-27 ? Fabio: current branches and next sprint review](2026-11-27-branch-review.md)
+- [2026-11-27 ? AI interaction record — repository CI checks](2026-11-27-ci-quality.md)
+
+Do not include passwords, tokens, private keys, sensitive files or unredacted operational screenshots. Record actual human corrections and decisions; never generate retrospective reviewer endorsements.

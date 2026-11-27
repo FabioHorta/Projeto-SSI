@@ -1,9 +1,7 @@
-# Sprints
+# Sprints and current integration
 
-Owner: The whole team.
+Owner: the whole team.
 
-Sprint planning and tracking. Copy TEMPLATE.md for each sprint. Dates and commitments are agreed by the team.
+Use [current integration](CURRENT-INTEGRATION.md) for the source state, remaining tasks and validation limits. Copy [TEMPLATE.md](TEMPLATE.md) for a newly agreed sprint; dates/capacity come from the team.
 
-Status: not started.
-
-The first proposal is [Sprint 01 — Local infrastructure readiness](SPRINT-01.md). Its dates and commitments still need team agreement.
+The [accepted technical baseline](../architecture/DECISIONS.md) remains active. Earlier meeting records, task allocations and proposals are in [reasoning history](../history/README.md); they must not be mistaken for fresh status or newly accepted deadlines.
