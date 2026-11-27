@@ -14,23 +14,37 @@ class RegisteredUploadCrypto:
         self.key_resolver = key_resolver
 
     def canonicalize(self, parts):
+        return self.canonical_pair(parts.manifest, parts.encrypted_metadata)
+
+    def canonical_pair(self, manifest, encrypted_metadata):
         try:
             return CanonicalParts(
-                rfc8785.dumps(parts.manifest.model_dump(mode="json")),
-                rfc8785.dumps(parts.encrypted_metadata.model_dump(mode="json")),
+                rfc8785.dumps(manifest.model_dump(mode="json")),
+                rfc8785.dumps(encrypted_metadata.model_dump(mode="json")),
             )
         except (ValueError, TypeError):
             raise UploadVerificationRejected() from None
 
     def verify(self, owner_id, parts, canonical):
         try:
-            expected = self.canonicalize(parts)
-            m = parts.manifest
-            if expected != canonical or m.owner_id != owner_id:
+            if self.canonicalize(parts) != canonical:
                 raise UploadVerificationRejected()
             wrapper = _decode_canonical_base64url(parts.wrapped_key, decoded_length=384)
+        except (ValueError, TypeError):
+            raise UploadVerificationRejected() from None
+        self.verify_signed(owner_id, parts.manifest, canonical, parts.signature, wrapper, content=parts.content)
+
+    def verify_signed(self, owner_id, m, canonical, signature, wrapper, *, content=None):
+        """Verify the signed manifest against trusted keys and every artifact being released.
+
+        `content` is None when the caller does not release ciphertext; its digest is then
+        checked by the reader that does (GET content and the browser), not skipped silently.
+        """
+        try:
             if (
-                hashlib.sha256(parts.content).hexdigest() != m.content_sha256
+                m.owner_id != owner_id
+                or len(wrapper) != 384
+                or (content is not None and hashlib.sha256(content).hexdigest() != m.content_sha256)
                 or hashlib.sha256(canonical.encrypted_metadata).hexdigest() != m.metadata_sha256
                 or hashlib.sha256(wrapper).hexdigest() != m.wrapped_key_sha256
             ):
@@ -45,9 +59,7 @@ class RegisteredUploadCrypto:
                 or not isinstance(sk.curve, ec.SECP256R1)
             ):
                 raise UploadVerificationRejected()
-            verify_raw_signature(
-                sk, _decode_canonical_base64url(parts.signature, decoded_length=64), canonical.manifest
-            )
+            verify_raw_signature(sk, _decode_canonical_base64url(signature, decoded_length=64), canonical.manifest)
         except UploadDependencyUnavailable:
             raise
         except (InvalidSignature, ValueError, TypeError):

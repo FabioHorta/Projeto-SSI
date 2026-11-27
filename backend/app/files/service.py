@@ -2,14 +2,30 @@
 
 import base64
 import json
+from typing import NamedTuple
 
 from app.kms import KmsUnavailable
 from app.storage import StorageUnavailable, StoredObjectMissing
 from .interfaces import FileServiceError
 from .permissions import require_file_read
-from .schemas import ErrorCode, FileMetadataResponse, OwnerOnlyUploadParts
+from .schemas import (
+    CONTENT_MAX_BYTES,
+    CONTENT_MIN_BYTES,
+    EncryptedMetadataEnvelope,
+    ErrorCode,
+    FileMetadataResponse,
+    OwnerOnlyManifest,
+)
 from .upload_coordinator import UploadCoordinator
-from .upload_ports import UploadDependencyUnavailable, UploadVerificationRejected
+from .upload_ports import CanonicalParts, UploadDependencyUnavailable, UploadVerificationRejected
+
+
+class OwnerFileRelease(NamedTuple):
+    manifest: OwnerOnlyManifest
+    encrypted_metadata: EncryptedMetadataEnvelope
+    signature: str
+    wrapped_key: str
+    content: bytes | None
 
 
 class ExistingKeyWrapping:
@@ -42,8 +58,8 @@ class OwnerFileService:
     def upload(self, owner_id, operation_id, parts):
         return self.coordinator.upload(owner_id, operation_id, parts)
 
-    def list_files(self, owner_id):
-        return self.repository.list_files(owner_id)
+    def list_files(self, owner_id, *, after=None, limit):
+        return self.repository.list_files(owner_id, after=after, limit=limit)
 
     def get_file(self, owner_id, file_id):
         return self.repository.get_file(owner_id, file_id)
@@ -51,32 +67,32 @@ class OwnerFileService:
     def get_operation(self, owner_id, operation_id):
         return self.repository.lookup(owner_id, operation_id)
 
-    def _bundle(self, owner_id, resource):
-        """Re-read current access, verify all protected bytes, then audit authorisation before release."""
+    def _release(self, owner_id, resource, *, with_content):
+        """Re-read access, verify every artifact being released against the signed manifest, re-check access.
+
+        Metadata reads never fetch ciphertext: its digest is verified whenever content is released.
+        """
         current = require_file_read(self.repository.get_file(owner_id, resource.id), owner_id)
         try:
-            content = self.storage.get(current.id)
-            if not isinstance(content, bytes):
-                raise UploadDependencyUnavailable()
-            wrapper = self.kms.unwrap(current.id, current.protected_envelope)
-            parts = OwnerOnlyUploadParts(
-                content=content,
-                encrypted_metadata=json.loads(current.canonical_metadata),
-                manifest=json.loads(current.canonical_manifest),
-                signature=_encode(current.signature),
-                wrapped_key=_encode(wrapper),
-            )
-            canonical = self.crypto.canonicalize(parts)
+            manifest = OwnerOnlyManifest.model_validate(json.loads(current.canonical_manifest))
+            metadata = EncryptedMetadataEnvelope.model_validate(json.loads(current.canonical_metadata))
+            canonical = self.crypto.canonical_pair(manifest, metadata)
             if (
-                canonical.manifest != current.canonical_manifest
-                or canonical.encrypted_metadata != current.canonical_metadata
+                canonical != CanonicalParts(current.canonical_manifest, current.canonical_metadata)
+                or manifest.file_id != current.id
+                or manifest.revision != current.revision
             ):
                 raise UploadVerificationRejected()
-            if parts.manifest.file_id != current.id or parts.manifest.revision != current.revision:
-                raise UploadVerificationRejected()
-            self.crypto.verify(owner_id, parts, canonical)
+            content = None
+            if with_content:
+                content = self.storage.get(current.id)
+                if not isinstance(content, bytes) or not CONTENT_MIN_BYTES <= len(content) <= CONTENT_MAX_BYTES:
+                    raise UploadDependencyUnavailable()
+            wrapper = self.kms.unwrap(current.id, current.protected_envelope)
+            signature = _encode(current.signature)
+            self.crypto.verify_signed(owner_id, manifest, canonical, signature, wrapper, content=content)
             require_file_read(self.repository.get_file(owner_id, resource.id), owner_id)
-            return current, parts
+            return current, OwnerFileRelease(manifest, metadata, signature, _encode(wrapper), content)
         except (
             KmsUnavailable,
             StorageUnavailable,
@@ -89,16 +105,16 @@ class OwnerFileService:
             raise FileServiceError(ErrorCode.SERVICE_UNAVAILABLE) from None
 
     def get_metadata(self, owner_id, resource):
-        current, parts = self._bundle(owner_id, resource)
+        current, release = self._release(owner_id, resource, with_content=False)
         self.read_audit(owner_id, current.id, "file.metadata.authorized")
         return FileMetadataResponse(
-            encrypted_metadata=parts.encrypted_metadata,
-            manifest=parts.manifest,
-            signature=parts.signature,
-            wrapped_key=parts.wrapped_key,
+            encrypted_metadata=release.encrypted_metadata,
+            manifest=release.manifest,
+            signature=release.signature,
+            wrapped_key=release.wrapped_key,
         )
 
     def get_content(self, owner_id, resource):
-        current, parts = self._bundle(owner_id, resource)
+        current, release = self._release(owner_id, resource, with_content=True)
         self.read_audit(owner_id, current.id, "file.content.authorized")
-        return parts.content
+        return release.content

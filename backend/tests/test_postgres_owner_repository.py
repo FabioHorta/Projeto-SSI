@@ -126,3 +126,36 @@ def test_postgres_secure_grants_allow_only_reviewed_privileges(pg_repo):
                     assert actual is (privilege in expected), (table, privilege)
         finally:
             transaction.rollback()
+
+
+def test_postgres_list_pages_cover_every_active_file_once_and_only_the_owners(pg_repo):
+    _, identity, sessions = pg_repo
+    repo = SqlUploadRepository(sessions, lease_seconds=60, max_pending=2, max_active=50)
+    owner = identity.owner_id
+    with sessions.begin() as db:
+        stranger = uuid4()
+        db.add(User(id=stranger, auth_type=AuthType.PSEUDONYM, pseudonym="pg_" + stranger.hex))
+        db.flush()
+        same_instant = db.scalar(select(func.now()))
+        for index in range(7):
+            db.add(EncryptedFile(id=uuid4(), owner_id=owner, status="ACTIVE", object_key="k" + uuid4().hex,
+                                 canonical_manifest=b"{}", canonical_metadata=b"{}", signature=b"s",
+                                 protected_envelope="vault:v1:YQ==", activated_at=same_instant,
+                                 created_at=same_instant if index < 4 else func.now()))
+        db.add(EncryptedFile(id=uuid4(), owner_id=owner, status="PENDING", object_key="k" + uuid4().hex))
+        db.add(EncryptedFile(id=uuid4(), owner_id=stranger, status="ACTIVE", object_key="k" + uuid4().hex,
+                             canonical_manifest=b"{}", canonical_metadata=b"{}", signature=b"s",
+                             protected_envelope="vault:v1:YQ==", activated_at=same_instant))
+    seen, after = [], None
+    while True:
+        page = repo.list_files(owner, after=after, limit=3)
+        assert len(page.items) <= 3
+        seen += [item.id for item in page.items]
+        after = page.next_after
+        if after is None:
+            break
+    with sessions() as db:
+        expected = list(db.scalars(select(EncryptedFile.id).where(
+            EncryptedFile.owner_id == owner, EncryptedFile.status == "ACTIVE"
+        ).order_by(EncryptedFile.created_at, EncryptedFile.id)))
+    assert seen == expected and len(seen) == 7

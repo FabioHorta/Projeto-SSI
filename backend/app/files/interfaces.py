@@ -1,6 +1,7 @@
 """Internal file-service boundary; normative wire schemas belong to Benedita."""
 from dataclasses import dataclass
-from typing import Iterable, Protocol
+from datetime import datetime
+from typing import Protocol
 from uuid import UUID
 
 from .schemas import OwnerOnlyUploadParts, FileMetadataResponse, ErrorCode
@@ -23,6 +24,25 @@ class OperationResource(Protocol):
 
 
 @dataclass(frozen=True)
+class FileListItem:
+    """Listing projection: identity and access fields only, never the stored artifacts."""
+
+    id: UUID
+    owner_id: UUID
+    status: str
+    revision: int
+    sharing_mode: str
+    created_at: datetime
+
+
+@dataclass(frozen=True)
+class FileListPage:
+    items: list[FileListItem]
+    # Keyset position (created_at, id) of the last item when more items follow.
+    next_after: tuple[datetime, UUID] | None
+
+
+@dataclass(frozen=True)
 class UploadResult:
     # None means reserved/pending. A file may be returned only after durable
     # validation, KMS protection, storage, audit and activation have succeeded.
@@ -42,8 +62,10 @@ class FileService(Protocol):
         """Coordinate verified persistence and audited activation, preserving unresolved retries."""
         ...
 
-    def list_files(self, owner_id: UUID) -> Iterable[FileResource]:
-        """Query active files for the authenticated owner; never list the S3 bucket as a user index."""
+    def list_files(
+        self, owner_id: UUID, *, after: tuple[datetime, UUID] | None = None, limit: int
+    ) -> FileListPage:
+        """Page active files for the authenticated owner; never list the S3 bucket as a user index."""
         ...
 
     def get_file(self, owner_id: UUID, file_id: UUID) -> FileResource | None:

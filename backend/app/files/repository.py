@@ -5,13 +5,14 @@ from datetime import timedelta, timezone
 import re
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, tuple_
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.auth.audit import record_audit_event
 from app.kms import _ciphertext
 from app.models import User, AuditOutcome
 from app.storage import object_key
+from .interfaces import FileListItem, FileListPage
 from .persistence_models import EncryptedFile, UploadOperation
 from .upload_ports import (
     UploadIdentity,
@@ -264,15 +265,17 @@ class SqlUploadRepository:
                 db.expunge(file)
             return file
 
-    def list_files(self, owner_id):
+    def list_files(self, owner_id, *, after=None, limit):
+        if type(limit) is not int or limit <= 0:
+            raise ValueError("A positive page limit is required.")
+        f = EncryptedFile
+        query = select(f.id, f.owner_id, f.status, f.revision, f.sharing_mode, f.created_at).where(
+            f.owner_id == owner_id, f.status == "ACTIVE"
+        )
+        if after is not None:
+            query = query.where(tuple_(f.created_at, f.id) > tuple_(*after))
         with self._transaction() as db:
-            files = list(
-                db.scalars(
-                    select(EncryptedFile)
-                    .where(EncryptedFile.owner_id == owner_id, EncryptedFile.status == "ACTIVE")
-                    .order_by(EncryptedFile.created_at, EncryptedFile.id)
-                )
-            )
-            for file in files:
-                db.expunge(file)
-            return files
+            rows = db.execute(query.order_by(f.created_at, f.id).limit(limit + 1)).all()
+        items = [FileListItem(**row._mapping) for row in rows[:limit]]
+        more = len(rows) > limit
+        return FileListPage(items, (items[-1].created_at, items[-1].id) if more else None)

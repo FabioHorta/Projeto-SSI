@@ -1,5 +1,8 @@
 """Expose owner-only routes through mandatory service/session/CSRF dependencies; no production defaults."""
 import asyncio
+import base64
+import binascii
+from datetime import datetime
 import json
 from uuid import UUID, uuid4
 
@@ -14,6 +17,7 @@ from starlette.formparsers import MultiPartException, MultiPartParser
 from .interfaces import FileServiceError, UploadResult
 from .permissions import ResourceNotAccessible, require_file_read, require_upload_status, owned_active_files
 from .schemas import (CONTENT_MAX_BYTES, CONTENT_MIN_BYTES, ENCRYPTED_METADATA_MAX_BYTES,
+    FILE_CURSOR_MAX_LENGTH, FILE_PAGE_DEFAULT_LIMIT, FILE_PAGE_MAX_LIMIT,
     MANIFEST_MAX_BYTES, SIGNATURE_ENCODED_LENGTH, WRAPPED_KEY_ENCODED_LENGTH,
     TOTAL_REQUEST_MAX_BYTES, OwnerOnlyUploadParts, FileRef, FileListResponse,
     FileMetadataResponse, UploadAcceptedResponse, PendingUploadStatus, CompletedUploadStatus,
@@ -25,6 +29,7 @@ _MAX_PARTS = {'content': CONTENT_MAX_BYTES, 'encrypted_metadata': ENCRYPTED_META
               'manifest': MANIFEST_MAX_BYTES, 'signature': SIGNATURE_ENCODED_LENGTH,
               'wrapped_key': WRAPPED_KEY_ENCODED_LENGTH}
 _ERRORS = {
+    ErrorCode.INVALID_REQUEST: (400, 'The request is invalid.'),
     ErrorCode.AUTH_REQUIRED: (401, 'Authentication is required.'),
     ErrorCode.REQUEST_FORBIDDEN: (403, 'The request is forbidden.'),
     ErrorCode.NOT_FOUND: (404, 'The requested resource was not found.'),
@@ -93,6 +98,34 @@ def _owner(loaded):
     if not isinstance(owner, UUID):
         raise FileServiceError(ErrorCode.AUTH_REQUIRED)
     return owner
+
+
+def _page_limit(value):
+    if value is None:
+        return FILE_PAGE_DEFAULT_LIMIT
+    if not value.isascii() or not value.isdigit() or not 1 <= int(value) <= FILE_PAGE_MAX_LIMIT:
+        raise FileServiceError(ErrorCode.INVALID_REQUEST)
+    return int(value)
+
+
+def _encode_cursor(after):
+    created_at, file_id = after
+    raw = f'{created_at.isoformat()}|{file_id}'.encode('ascii')
+    return base64.urlsafe_b64encode(raw).rstrip(b'=').decode('ascii')
+
+
+def _decode_cursor(value):
+    """Accept only cursors this router issued; the position is not secret, ownership is re-applied by the query."""
+    try:
+        if len(value) > FILE_CURSOR_MAX_LENGTH:
+            raise ValueError
+        created_text, file_text = base64.urlsafe_b64decode(value + '=' * (-len(value) % 4)).decode('ascii').split('|')
+        after = (datetime.fromisoformat(created_text), UUID(file_text))
+        if _encode_cursor(after) != value:
+            raise ValueError
+        return after
+    except (ValueError, UnicodeDecodeError, binascii.Error):
+        raise FileServiceError(ErrorCode.INVALID_REQUEST) from None
 
 
 def _ref(resource):
@@ -216,12 +249,19 @@ def create_file_router(*, service_dependency, session_dependency, csrf_dependenc
             return _problem(ErrorCode.SERVICE_UNAVAILABLE)
 
     @router.get('/files')
-    def list_files(loaded=Depends(session_dependency), service=Depends(service_dependency)):
-        """List only active resources owned by the authenticated user."""
+    def list_files(limit: str | None = None, cursor: str | None = None,
+                   loaded=Depends(session_dependency), service=Depends(service_dependency)):
+        """List one page of the authenticated owner's active resources, oldest first."""
         try:
             owner = _owner(loaded)
-            records = owned_active_files(service.list_files(owner), owner)
-            result = FileListResponse(files=[_ref(record) for record in records])
+            page_limit = _page_limit(limit)
+            after = _decode_cursor(cursor) if cursor is not None else None
+            page = service.list_files(owner, after=after, limit=page_limit)
+            records = owned_active_files(page.items, owner)
+            result = FileListResponse(
+                files=[_ref(record) for record in records],
+                next_cursor=_encode_cursor(page.next_after) if page.next_after else None,
+            )
             return JSONResponse(result.model_dump(mode='json'), headers={'Cache-Control': 'no-store'})
         except FileServiceError as error:
             return _problem(error.code)

@@ -214,6 +214,39 @@ def test_reads_fail_closed(flow, failure):
         service.get_content(owner, result.file)
 
 
+def test_metadata_read_does_not_fetch_ciphertext_but_content_read_still_verifies_it(flow):
+    owner, parts, service, _, _, _, _, _, _ = flow
+    result = service.upload(owner, uuid4(), parts)
+    service.storage.objects[result.file.id] = b"x" * len(parts.content)
+
+    def forbidden(identifier):
+        raise AssertionError("metadata reads must not fetch ciphertext")
+
+    tampered_get, service.storage.get = service.storage.get, forbidden
+    assert service.get_metadata(owner, result.file).manifest.file_id == result.file.id
+    service.storage.get = tampered_get
+    with pytest.raises(FileServiceError):
+        service.get_content(owner, result.file)
+
+
+@pytest.mark.parametrize("column", ["canonical_metadata", "canonical_manifest", "signature", "protected_envelope"])
+def test_metadata_read_rejects_tampered_stored_artifacts(flow, column):
+    owner, parts, service, _, _, _, _, _, sessions = flow
+    result = service.upload(owner, uuid4(), parts)
+    with sessions.begin() as db:
+        row = db.get(EncryptedFile, result.file.id)
+        if column == "canonical_metadata":
+            row.canonical_metadata = row.canonical_metadata.replace(b'"format_version":1', b'"format_version":1 ')
+        elif column == "canonical_manifest":
+            row.canonical_manifest = row.canonical_manifest.replace(b'"sharing_mode"', b' "sharing_mode"')
+        elif column == "signature":
+            row.signature = bytes(64)
+        else:
+            row.protected_envelope = service.kms.wrap(result.file.id, b"\x00" * 384)
+    with pytest.raises(FileServiceError):
+        service.get_metadata(owner, result.file)
+
+
 def test_missing_preprovisioned_ke_leaves_upload_pending(flow):
     owner, parts, service, _, _, _, events, _, _ = flow
 
@@ -222,7 +255,7 @@ def test_missing_preprovisioned_ke_leaves_upload_pending(flow):
 
     service.kms.wrap = missing
     assert service.upload(owner, uuid4(), parts).file is None
-    assert service.list_files(owner) == []
+    assert service.list_files(owner, limit=10).items == []
     assert events == []
 
 
