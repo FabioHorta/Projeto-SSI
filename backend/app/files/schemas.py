@@ -218,8 +218,14 @@ class FileRef(WireModel):
     sharing_mode: Literal["owner_only"]
 
 
+FILE_PAGE_DEFAULT_LIMIT = 50
+FILE_PAGE_MAX_LIMIT = 100
+FILE_CURSOR_MAX_LENGTH = 128
+
+
 class FileListResponse(WireModel):
     files: list[FileRef]
+    next_cursor: str | None = Field(default=None, max_length=FILE_CURSOR_MAX_LENGTH)
 
 
 class FileMetadataResponse(WireModel):
@@ -269,6 +275,7 @@ UploadStatusResponse = Annotated[
 
 class ErrorCode(str, Enum):
     AUTH_REQUIRED = "AUTH_REQUIRED"
+    INVALID_REQUEST = "INVALID_REQUEST"
     REQUEST_FORBIDDEN = "REQUEST_FORBIDDEN"
     NOT_FOUND = "NOT_FOUND"
     UPLOAD_CONFLICT = "UPLOAD_CONFLICT"
