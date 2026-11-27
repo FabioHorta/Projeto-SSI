@@ -4,7 +4,7 @@
 **Coordinator:** Alessandra; contributors: Fábio, Matilde and Dani  
 **Version:** Working draft, 2026-11-27. Cryptographic and human review pending.
 
-**AI usage declaration:** Fábio used Codex to consolidate this mechanism analysis from team decisions and technical documentation. It does not establish that the described controls are all implemented or independently reviewed. See [Deliverable 5](../05-ai-usage/REPORT.md).
+**AI usage declaration:** Fábio used Codex to consolidate this mechanism analysis from team decisions and technical documentation. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document ([record](../05-ai-usage/fabio-interactions/2026-11-27-claude-code-session.md)). It does not establish that the described controls are all implemented or independently reviewed. See [Deliverable 5](../05-ai-usage/REPORT.md).
 
 ## 1. Mechanism selection and traceability
 
@@ -61,6 +61,8 @@ Each share is RSA-protected for its participant and additionally protected with 
 
 The owner is one participant and cannot keep an alternative complete DEK wrapper for a collective file. Opening with k participants does not require the owner in every coalition unless policy says so; the accepted **deletion** policy separately requires the owner plus k−1 others. Revocation of a participant for future access requires a reviewed new version/distribution and, where needed, a fresh DEK and reciphering. Previously copied plaintext/shares cannot be recalled.
 
+In a collective opening, each share is re-encapsulated for the requesting browser, and each contribution is bound to the collaboration session and the request. The server validates one contribution per participant from distinct origins before closing the quorum; otherwise the request expires without access. For direct sharing, revocation requires a new DEK and revision. *(Added from the corrected DEC3 diagram, 2026-11-27; design only, not implemented; pending review by the DEC owner.)*
+
 ## 6. KMS layer and cryptographic deletion
 
 OpenBao Transit applies a second encryption layer with a per-file KE to RSA ciphertext wrappers or protected shares. The normal backend can request approved wrap/unwrap operations but has no key-export or key-deletion capability. The backend receives only RSA ciphertext after removing this layer; it does not receive the DEK through this design. Transit performs cryptographic operations while application storage retains the protected payload. [OpenBao Transit](https://openbao.org/docs/secrets/transit/)
@@ -68,6 +70,14 @@ OpenBao Transit applies a second encryption layer with a per-file KE to RSA ciph
 Provisioning, runtime, deletion and recovery are distinct operational contexts. A permitted creation path must not become wildcard KMS administration. Real policies, explicit UUID-derived names, token renewal and denied-operation tests are recorded in infrastructure documentation.
 
 Deletion destroys all relevant versions of the per-file KE, then maintains a tombstone and consistent audit/result state and cleans retained objects/shares as appropriate. Setting a flag, revoking a session, rotating a key or deleting only the S3 object is not proof of cryptographic erasure. Ordinary database/object backups must not carry recoverable KE snapshots within the claimed deletion boundary.
+
+The deletion state machine is fail-safe:
+
+- a quorum that is not valid before its deadline closes without destroying or blocking;
+- approvals become invalid if the revision or policy changed;
+- access blocking, the intent record, the tombstone and the KE generation are fixed in one transaction, and a late upload cannot recreate the key;
+- unconfirmed KE destruction keeps the file blocked for reconciliation;
+- incomplete S3 cleanup is marked `LIMPEZA_PENDENTE` and retried before `ELIMINADO` is confirmed. *(Added from the corrected DEC4 diagram, 2026-11-27; design only, not implemented; pending review by the DEC owner.)*
 
 The guarantee fails for material already copied outside that boundary: plaintext, DEKs, RSA wrappers returned after removal of the KE layer, private keys combined with those wrappers, and recoverable historical KMS state. Full host administrators can retain material; this academic deployment cannot promise unconditional erasure against them.
 
@@ -77,7 +87,7 @@ OpenBao's operator unseal/recovery quorum is **2-of-3** in the current setup. It
 
 Institutional authentication uses the selected Authentik provider through OIDC Authorization Code with PKCE. Check issuer, audience, permitted algorithms, signature, lifetime, nonce and state using maintained libraries. The callback is `/auth/callback`; allowed complete URIs and IdP reachability require actual integration evidence. OIDC authentication is distinct from the application's file permissions. [OpenID Connect Core](https://openid.net/specs/openid-connect-core-1_0.html)
 
-Application sessions use opaque server-side IDs in Secure/HttpOnly/SameSite=Lax cookies; state-changing requests require CSRF and Origin validation. The accepted limits are 15-minute idle and 8-hour absolute expiry; pre-authentication expires after 5 minutes. Session ID rotation and server-side logout invalidate previous authority. A prototype password/JWT route in a branch must be retired or explicitly isolated before being presented as the final OIDC design.
+Application sessions use opaque server-side IDs in Secure/HttpOnly/SameSite=Lax cookies; state-changing requests require CSRF and Origin validation. The accepted limits are 15-minute idle and 8-hour absolute expiry; pre-authentication expires after 5 minutes. Session ID rotation and server-side logout invalidate previous authority. An institutional session for a user without registered keys is **limited** to generating keys and signing their association; full authorisation starts only after that association is audited and activated. *(Added from the corrected DEC5 diagram, 2026-11-27; design only, not implemented; pending review by the DEC owner.)* A prototype password/JWT route in a branch must be retired or explicitly isolated before being presented as the final OIDC design.
 
 Pseudonymous users sign fresh purpose-bound challenges with a registered ECDSA key. Proof of possession does not disclose a real name; it identifies a persistent credential. Invitations restrict enrolment but do not eliminate multiple identities or traffic correlation. Resolve the source documents' differing challenge-consumption order before freezing this protocol; invalid signatures, expiry, concurrency and replay all need one consistent state machine.
 
@@ -90,6 +100,14 @@ The design chains canonical event records with SHA-256 and authenticates checkpo
 Supabase is selected for separately administered signed checkpoints, with a private bucket and restricted insert-only uploader, no service-role/admin credential on the application host, no upsert and an independent read verifier. Proposed cadence is 20 confirmed events or 1 minute. Retention until assessment plus 30 days is a baseline subject to confirmed course dates/account limits, not WORM enforcement.
 
 Verify signature, chain/sequence, trusted key history and monotonic checkpoints rather than trusting an unsigned latest pointer. A hash chain detects inconsistent history relative to an authentic commitment, but cannot prevent rewriting if the attacker controls every copy and trust anchor. Missing events, the unanchored tail, external administrator control and service outages must be reported explicitly.
+
+Audit availability is handled fail-closed:
+
+- critical operations record an `INTENCAO` (intent) event and a linked `RESULTADO` (result) event, and execute idempotently;
+- if the audit service is unavailable, events go to a durable contingency/outbox and new auditable operations are suspended until the contingency is recovered and validated;
+- an existing event ID with identical content returns the original receipt, and with different content it is rejected and raised as an incident;
+- checkpoints are signed with the service ECDSA key and stored externally without replacement; they stay `PENDENTE` until externally confirmed and become `ANCORADO` after confirmation;
+- the monitor alerts on delay, divergence or an intent without a result. *(Added from the corrected DEC6 diagram, 2026-11-27; design only, not implemented; pending review by the DEC owner.)*
 
 ## 9. Infrastructure and application safeguards
 

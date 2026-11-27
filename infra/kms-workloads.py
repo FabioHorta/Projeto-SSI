@@ -39,6 +39,14 @@ def policy(role):
             paths['transit/keys/+/' + suffix] = {'capabilities': ['deny']}
         for prefix in ('export', 'backup', 'restore', 'byok-export'):
             paths['transit/' + prefix + '/*'] = {'capabilities': ['deny']}
+    elif role == 'deleter':
+        # Read proves absence after deletion; no create/update means it can never
+        # recreate a key or flip deletion_allowed, and it has no encrypt/decrypt.
+        paths['transit/keys/+'] = {'capabilities': ['read', 'delete']}
+        for suffix in ('config', 'rotate', 'soft-delete', 'soft-delete-restore', 'import', 'import_version'):
+            paths['transit/keys/+/' + suffix] = {'capabilities': ['deny']}
+        for prefix in ('export', 'backup', 'restore', 'byok-export', 'encrypt', 'decrypt'):
+            paths['transit/' + prefix + '/*'] = {'capabilities': ['deny']}
     else:
         raise ValueError('Unknown workload role.')
     return json.dumps({'path': paths})

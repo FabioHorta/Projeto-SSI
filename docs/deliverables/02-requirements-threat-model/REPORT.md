@@ -4,7 +4,7 @@
 **Coordinator:** Matilde; supporting reviewers: Alessandra and Dani  
 **Version:** Working draft, 2026-11-27. Human validation pending.
 
-**AI usage declaration:** Fábio used Codex to organise existing requirements and attack analysis into this draft. The requirement IDs below are editorial identifiers for traceability, not additional team-approved functionality. See [Deliverable 5](../05-ai-usage/REPORT.md).
+**AI usage declaration:** Fábio used Codex to organise existing requirements and attack analysis into this draft. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document ([record](../05-ai-usage/fabio-interactions/2026-11-27-claude-code-session.md)). This includes the anonymity/traceability analysis that informs FR-02. The requirement IDs below are editorial identifiers for traceability, not additional team-approved functionality. See [Deliverable 5](../05-ai-usage/REPORT.md).
 
 ## 1. Scope, terminology and assumptions
 
@@ -38,6 +38,8 @@ Threat assumptions:
 
 ## 3. Security requirements
 
+SR-17 to SR-19 and AT-15/AT-16 were added on 2026-11-27 from the corrected DEC4–DEC6 diagrams; they are design requirements, not implemented, pending DEC-owner review.
+
 | ID | Requirement and measurable criterion | Principal mechanism |
 | --- | --- | --- |
 | SR-01 | Content, original filename/MIME and plaintext DEKs are not sent to or persisted by the API/storage design. Ciphertext and operational metadata remain observable. | Client AES-GCM; protected wrappers |
@@ -56,6 +58,9 @@ Threat assumptions:
 | SR-14 | Errors, logs, AI records, source and CI output contain no operational tokens, passwords, private keys or sensitive document content. | Safe errors, redaction, secret scanning |
 | SR-15 | Collective policy has no owner-only or administrative application path that silently bypasses the agreed threshold. | Share-only DEK representation and signed policy |
 | SR-16 | Revocation and rollback protections are versioned; the system does not promise to revoke already copied plaintext or keys. | Re-key/recipher for future revisions and trusted audit references |
+| SR-17 | If audit is unavailable, no auditable operation completes unaudited: events go to a durable contingency, new auditable operations are suspended until it is recovered and validated, and a reused event ID with different content is rejected as an incident (DEC6). | Durable outbox, idempotent event IDs, suspension gate |
+| SR-18 | Deletion never ends in an ambiguous state: an expired quorum closes without destroying or blocking, stale approvals are invalidated, unconfirmed KE destruction keeps the file blocked, and incomplete storage cleanup is marked `LIMPEZA_PENDENTE` until completed (DEC4). | Explicit deletion state machine, intent/result audit, reconciliation |
+| SR-19 | An institutional session without registered keys is limited to key generation and association; it cannot perform file operations (DEC5). | Limited-session scope check |
 
 All requirements need reviewed validation criteria. The [validation plan](../04-validation-plan/REPORT.md) maps these IDs to scenarios. No row is a claim that a complete implementation currently passes.
 
@@ -95,6 +100,8 @@ The priorities below are qualitative review priorities, not measured probabiliti
 | AT-12 / Medium | Replay an older valid file revision or public-key binding. | Versioned signed manifests and independently trusted latest commitments; T08/T15/T21. | Without fresh trusted state, valid historical ciphertext may be indistinguishable. |
 | AT-13 / High | Malicious web delivery replaces crypto JavaScript and exfiltrates keys. | Trusted hosting/update pipeline, restricted dependencies and review; T22 supports prevention. | Browser encryption alone cannot protect against a compromised application delivering malicious JavaScript. |
 | AT-14 / Medium | Link pseudonyms through IP addresses, timing, invitations or audit metadata. | Minimise collected fields and restrict audit access; T12/T15 review. | The design offers credential pseudonymity, not traffic-analysis resistance. |
+| AT-15 / High | Make the audit service unavailable, or replay an event ID with altered content, to perform operations that are never recorded. | Durable contingency, suspension of auditable operations, event-ID conflict raised as incident (SR-17); T25. | Events suppressed by an administrator controlling every copy remain undetectable before the next checkpoint. |
+| AT-16 / Medium | Stall or race a deletion (expired quorum, stale approvals, partial S3 cleanup) to leave data accessible while it is reported as deleted. | Deletion state machine with `LIMPEZA_PENDENTE` and reconciliation (SR-18); T26. | Copies made before deletion are out of scope. |
 
 ### 5.1 Textual attack trees
 
