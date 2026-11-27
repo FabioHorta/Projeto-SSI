@@ -1,7 +1,7 @@
-# 03 Security Mechanisms
+# 03 ? Security Mechanisms
 
-Owner: Alessandra, supported by Fábio, Matilde, and Dani.
+Owner: Alessandra, supported by Fabio, Matilde and Dani.
 
-Mapping and justification of security technologies, controls, and protocols.
+[Read the report](REPORT.md). Status: substantive working draft dated 2026-11-27; human review, factual completion where marked and final submission formatting remain pending.
 
-Status: not started.
+See the [deliverables index](../README.md) for review and submission responsibilities.

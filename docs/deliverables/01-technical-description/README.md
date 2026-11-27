@@ -1,7 +1,7 @@
-# 01 Technical Description
+# 01 ? Technical Description
 
-Owner: Benedita, supported by Fábio and Chloe.
+Owner: Benedita, supported by Fabio and Chloe.
 
-Detailed technical description of the system.
+[Read the report](REPORT.md). Status: substantive working draft dated 2026-11-27; human review, factual completion where marked and final submission formatting remain pending.
 
-Status: not started.
+See the [deliverables index](../README.md) for review and submission responsibilities.

@@ -1,0 +1,162 @@
+# Deliverable 1 — System Technical Description
+
+**Project:** Perdeu-se na Cloud — Secure Cloud File Storage with Advanced Sharing  
+**Course:** Computer Systems Security, University of Beira Interior, 2026/27  
+**Coordinator:** Benedita; contributors: Fábio and Chloe, with specialist input from the team  
+**Version:** Working draft, 2026-11-27. Human review and final submission formatting pending.
+
+**AI usage declaration:** Fábio used Codex to consolidate this draft from the assignment, team decisions and repository documentation. This document is not evidence of independent human review. Interactions and remaining review are described in [Deliverable 5](../05-ai-usage/REPORT.md).
+
+## 1. Purpose and scope
+
+The proposed system supports an intelligence agency that exchanges sensitive files and stores them in cloud object storage. Security is part of the design: files and sensitive metadata are encrypted in the browser, access is checked by the API, cryptographic keys have separate protection, and operations are recorded for later verification.
+
+The full design covers institutional single sign-on, pseudonymous credentials, individual access, direct sharing, threshold sharing, cryptographic deletion and verifiable audit records. The first implementation increment is narrower: authenticated owner-only encrypted upload and download. Features outside this increment remain requirements of the full design, not abandoned requirements or completed implementation.
+
+The assignment principally requests five design documents and an oral defence. The working application is a team-selected demonstration and source of validation evidence, not a substitute for the required analysis. Submission instructions and any subsequent professor/Moodle amendments must be checked before delivery.
+
+## 2. Users and responsibilities
+
+| Actor | Responsibilities and limits |
+| --- | --- |
+| Institutional user | Authenticates through the approved identity provider; owns files and may participate in sharing. |
+| Pseudonymous user | Proves control of registered keys; actions remain attributable to that credential, without requiring a civil identity. |
+| File owner | Defines access policy and participants; cannot bypass the threshold on a collective file. |
+| Sharing participant | Holds an individually protected share and authorises a specific collective request. |
+| Application service | Checks sessions, authorisation, signed context, state transitions and persistence; receives no plaintext DEK by design. |
+| Infrastructure operator | Manages service configuration, credentials, recovery and availability; is an explicit trusted or potentially compromised actor in the threat model. |
+| Independent audit verifier | Checks signed checkpoints and available history using separately trusted public keys. |
+
+Team ownership is Benedita (coordination/architecture), Fábio (infrastructure/storage/KMS), Alessandra (cryptography), Matilde (backend/authentication), Chloe (vanilla JavaScript frontend), and Dani (audit/security validation). Only Fábio and Benedita directly use AI for project tasks; the other members critically review outputs.
+
+## 3. Logical architecture
+
+```mermaid
+flowchart LR
+    U[User browser: JavaScript and Web Crypto]
+    P[Approved HTTPS entry / optional ngrok]
+    A[FastAPI application]
+    I[Authentik OIDC identity provider]
+    D[(PostgreSQL: identities, policies, states, audit)]
+    S[(MinIO: ciphertext objects)]
+    K[OpenBao Transit: per-file KE protection]
+    X[Supabase: signed audit checkpoints]
+    V[Independent verifier]
+    U -->|HTTPS| P --> A
+    U <-->|OIDC browser redirects| I
+    A <-->|Code exchange / validation| I
+    A --> D
+    A -->|Authenticated TLS| S
+    A -->|Authenticated TLS| K
+    A -.->|Planned restricted uploader| X
+    V --> X
+```
+
+This is the target architecture. Dotted checkpoint integration is planned; the diagram does not claim that the integrated application or the OIDC browser flow is running. Authentik is the selected provider, superseding older candidate wording in the consolidated decisions. Supabase stores external audit checkpoints, not application files or end-user sessions.
+
+### 3.1 Trust boundaries
+
+1. **Browser boundary:** plaintext content, plaintext metadata, DEKs and unlocked private keys exist here. A compromised browser or malicious delivered JavaScript can access them.
+2. **Public entry boundary:** the ingress terminates or forwards HTTPS. ngrok may observe HTTP session data and API metadata at its TLS termination; it is not trusted with file plaintext.
+3. **Application boundary:** FastAPI is trusted to enforce permissions and resolve registered public keys. Compromise may expose API-visible metadata and permit abuse of its runtime capabilities.
+4. **Data-service boundary:** PostgreSQL, MinIO and OpenBao use service-scoped identities; administration is separate from runtime. Docker networking alone is not protection against a host administrator.
+5. **External audit boundary:** a separately administered checkpoint store limits retrospective rewriting by an application-host attacker. Its administrators and trusted verifier state remain explicit assumptions.
+
+## 4. Components and stored information
+
+| Component | Function | Information handled |
+| --- | --- | --- |
+| HTML/CSS/JavaScript frontend | Login navigation, key unlock, local encryption/decryption, sharing confirmations, safe status display | File plaintext and unlocked keys only while needed in browser memory; encrypted private-key bundles in IndexedDB |
+| FastAPI | Authentication integration, access policy, validation, upload orchestration and download | Ciphertext, signed manifests, protected wrappers, opaque identities and operational state |
+| PostgreSQL | Durable identity, key-version, permission, operation and audit records | Public keys, encrypted metadata envelopes, signed context and KMS-protected RSA wrappers; no plaintext DEK or original filename/MIME |
+| MinIO | Private S3-compatible object storage | Content ciphertext with authentication tag; opaque object identifiers |
+| OpenBao Transit | Additional per-file key-encryption layer | Per-file KE and cryptographic processing of RSA ciphertext wrappers; no file plaintext |
+| Authentik | Selected OIDC identity provider | Authentication and identity-provider data, isolated from the application database |
+| Supabase Storage | Planned external checkpoint destination | Signed audit commitments and sequence context, not document content or plaintext keys |
+
+## 5. Main workflows
+
+### 5.1 Institutional authentication
+
+The browser starts an OIDC Authorization Code flow with PKCE. The backend binds state, nonce and verifier to a short-lived pre-authentication context, exchanges the returned code, validates provider tokens, and establishes an opaque server-side session. The confirmed callback path is **`GET /auth/callback`**; older `/auth/oidc/callback` references are superseded. Exact complete redirect URIs must match the approved reachable origins.
+
+The frontend and API share an origin. Session cookies use Secure, HttpOnly and SameSite=Lax; state-changing requests require a session-bound CSRF token and allowed Origin. The accepted baseline specifies 15 minutes idle expiry, 8 hours absolute expiry and 5 minutes for OIDC pre-authentication. These values require integration tests, not merely configuration inspection.
+
+### 5.2 Owner-only encrypted upload
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant A as FastAPI
+    participant D as PostgreSQL
+    participant K as OpenBao
+    participant S as MinIO
+    B->>B: Generate file ID, DEK, distinct nonces; encrypt content and metadata
+    B->>B: RSA-wrap DEK; hash parts; sign canonical manifest
+    B->>A: POST /files + session + CSRF + Idempotency-Key
+    A->>A: Validate identity, policy, registered keys, signature, hashes and limits
+    A->>D: Reserve operation/file revision in pending state
+    A->>K: Apply per-file KE layer to RSA wrapper
+    A->>S: Store ciphertext under opaque object reference
+    A->>D: Persist references, required audit and activate transactionally
+    A-->>B: 201 only after completion; otherwise 202 pending or safe error
+```
+
+The database, KMS and object store are not a single transaction. Reservations, persistent operation state, fencing and reconciliation must prevent duplicate activation, stale workers and false success after partial failures. The available recovery coordinator has synthetic repository tests; the real persistent binding remains outstanding.
+
+The normative format is [OWNER-ONLY-CONTRACT.md](../../architecture/OWNER-ONLY-CONTRACT.md). The request has exactly five parts: `content`, `encrypted_metadata`, `manifest`, `signature`, `wrapped_key`. The client plaintext ceiling is 10 MiB; the server total-body ceiling is 12 MiB, enforced during receipt. The 2 MiB allowance covers conservative multipart/envelope headroom; it is not AES-GCM overhead or a course-prescribed constant.
+
+### 5.3 Download and recovery of content
+
+The API scopes lookup to the authenticated owner and returns only active files. It authorises access before asking OpenBao to remove the KE layer; the returned value is still RSA ciphertext. The browser verifies the signed manifest, expected identity/file/revision and ciphertext hashes, unwraps the DEK with its local private key, and verifies both GCM tags while decrypting. Invalid checks prevent presentation of usable content. Other users, pending files and deleted files remain inaccessible.
+
+### 5.4 Direct and threshold sharing
+
+Direct sharing protects a DEK for an authorised recipient using that recipient's trusted RSA key and a versioned signed access policy. Collective sharing instead splits the DEK with Shamir into `n` shares with threshold `k`, where the accepted prototype range is **2 ≤ k ≤ n ≤ 10**, including the owner. There must be no separate complete DEK wrapper that lets one participant bypass the threshold.
+
+Following the professor's clarification supplied by the team, opening requires **at least k distinct valid participants**, correcting the reversed inequality in the original proposal. Participants approve a signed, expiring request bound to the file, revision, policy and recipient context. Shares remain recipient-protected; reconstruction occurs in the authorised browser. Exact collective wire formats and replay/concurrency handling still need specialist review.
+
+### 5.5 Pseudonymous authentication
+
+A pseudonymous account uses a persistent opaque identifier and separate RSA and ECDSA keys. Invitation-controlled enrolment binds trusted public-key versions through proof of possession. Later login uses a fresh, purpose-bound, short-lived signed challenge; it proves control of the credential rather than civil identity. Audit events refer to the persistent credential. Invitation expiry of 24 hours and challenge expiry of 2 minutes are baseline prototype values; challenge consumption/failure semantics require reconciliation between source documents before implementation.
+
+### 5.6 Cryptographic deletion
+
+Deleting an object is not the deletion guarantee. The proposal destroys the corresponding per-file KE, preventing recovery of retained RSA wrappers from normal application backups. Individual deletion requires the owner; collective deletion requires the owner plus `k−1` other authorised participants, with signed authorisation, durable intent and result records. It does not require reconstructing the DEK merely to authorise deletion.
+
+Deletion is conditional: it cannot revoke previously copied plaintext, DEKs, unwrapped RSA ciphertext or recoverable historical KE snapshots. Physical cleanup, tombstones, recovery-worker fencing and a tested KMS recovery policy are necessary. No completed deletion implementation is claimed.
+
+### 5.7 Audit and checkpoints
+
+The target audit uses canonical chained records, authenticated checkpoints and an independent verifier. Critical changes require durable audit and consistent activation; failure cannot generate a false success. External checkpointing targets Supabase with restricted insert-only access and independent read verification. The selected cadence is 20 confirmed events or 1 minute. The unanchored tail and the ability of an administrator to suppress events remain limitations, not immutability guarantees.
+
+## 6. Data lifecycle and API boundary
+
+| Entity | Required semantics |
+| --- | --- |
+| Account and key version | OIDC issuer/subject or pseudonymous credential; authenticated key binding, version, status and history |
+| File and revision | Opaque ID, session-derived owner, encrypted metadata, signed policy/manifest, object reference and explicit lifecycle state |
+| Upload operation | Owner-scoped idempotency key, canonical fingerprint, reservation, pending/completed/failed state, reconciliation/fencing context |
+| Protected wrapper/share | File/revision/recipient association and KE reference; no plaintext persisted secret |
+| Collective request | Purpose, participant set, threshold, expiry, nonce, signatures and consumed/rejected state |
+| Audit/checkpoint | Event/chain IDs, sequence, commitment, signer/key version, durable status and external anchoring evidence |
+
+The first API includes authentication/session routes, `POST /files`, `GET /files`, `GET /files/{id}`, `GET /files/{id}/content` and `GET /uploads/{operation_id}`. Errors have a stable code, safe English message and request ID. Routes for collective sharing/deletion are not frozen by this owner-only report.
+
+## 7. Deployment and operations
+
+The shared demonstration runs on Fábio's PC with Docker Compose. Each member can run an independent local test deployment with separately generated credentials. Database, S3, KMS and administration interfaces stay internal or explicitly loopback-bound. Public API and IdP reachability must be reviewed separately; an isolated ngrok hello-world page is not a deployed application or working callback.
+
+Runtime database/storage/KMS identities have no infrastructure-administrator fallback. Migrations and key provisioning use separate reviewed contexts. Protected ignored local files supply credentials; examples and reports contain no operational secrets. TLS certificates require hostname validation, trusted CA handling and reviewed renewal; prepared candidates are not active merely because files were generated.
+
+## 8. Implementation snapshot and limitations
+
+The [2026-11-27 branch review](../../sprints/BRANCH-REVIEW-2026-11-27.md) records the available commit references. Main contains infrastructure, storage/KMS and file/recovery interfaces with tests, plus owner-only schemas/policies. Matilde's backend branch contains application/database/session foundations; Chloe's frontend remains a mock prototype. Alessandra's branch has helper defects and empty core crypto modules. Benedita's contract work is available; Dani's separately identifiable audit increment was not found in that review.
+
+No integrated login → browser encryption → persistent upload → download → browser decryption has been demonstrated. Proposed capabilities must not be labelled implemented because diagrams, skeletons or isolated tests exist. Further unpublished work requires fresh evidence from its owner.
+
+## 9. Source hierarchy and review actions
+
+Use the assignment and professor's clarification for required outcomes; the [accepted sprint baseline](../../sprints/REMAINING-DECISIONS.md) and confirmed later amendments for project choices; the owner-only contract for its specific wire format; and commit/test evidence for implementation claims. Earlier notes retain historical proposals and may be superseded.
+
+Before submission: Benedita reviews the diagrams and full scope; specialist owners check their component descriptions; Matilde confirms API/auth/data consistency; Chloe checks browser flows; Dani reviews failure assumptions. Fill in the approved public origins, actual runtime versions/commits and final human review record without publishing credentials. The final report must preserve the distinction between design and demonstration.
