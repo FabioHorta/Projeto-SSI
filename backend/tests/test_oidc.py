@@ -1,3 +1,4 @@
+import httpx
 import pytest
 from app.auth.oidc_client import validate_id_token, OidcError, checked_endpoint
 import time
@@ -543,3 +544,20 @@ def test_database_rollback_failure_still_returns_safe_unavailable():
     error = oidc_router._unavailable(db)
     assert error.status_code == 503
     assert "synthetic" not in error.detail
+
+
+def test_explicit_ca_replaces_public_trust_store_for_provider_requests(monkeypatch):
+    seen = []
+
+    class Client:
+        def __init__(self, **kwargs):
+            seen.append(kwargs["verify"])
+            raise httpx.ConnectError("synthetic: no network in tests")
+
+    monkeypatch.setattr("app.auth.oidc_client.httpx.Client", Client)
+    for ca_file, expected in ((None, True), ("/run/ca/demo.pem", "/run/ca/demo.pem")):
+        provider = OidcProvider("https://idp.example", "client", None, "https://testserver/auth/callback",
+                                ca_file=ca_file)
+        with pytest.raises(OidcError):
+            provider.metadata()
+        assert seen[-1] == expected

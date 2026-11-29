@@ -4,6 +4,8 @@
     python infra/file-demo.py up        # start, initialise/unseal OpenBao, migrate, apply roles, start app
     python infra/file-demo.py status
     python infra/file-demo.py session   # development-only login: prints a synthetic user's session cookie
+    python infra/file-demo.py oidc      # create a separate Authentik client + 2 synthetic users (needs Authentik)
+    python infra/file-demo.py oidc-remove
     python infra/file-demo.py down      # stop, keeping data
     python infra/file-demo.py destroy --yes   # remove containers, volumes and this demo's secrets
 
@@ -60,6 +62,30 @@ def secret(name):
 
 # ---- prepare --------------------------------------------------------------------------------------
 
+TLS_DAYS = 90
+
+
+def issue_tls(e2e=None):
+    """Issue the demo CA and localhost/minio/openbao certificate; services read copies per role."""
+    e2e = e2e or load("e2e_owner_flow", "e2e-owner-flow.py")
+    e2e.tls_material(DIRECTORY / "tls", days=TLS_DAYS)
+    for target in ("server", "minio"):
+        shutil.copy(DIRECTORY / "tls/public.crt", DIRECTORY / f"tls/{target}/public.crt")
+        shutil.copy(DIRECTORY / "tls/private.key", DIRECTORY / f"tls/{target}/private.key")
+
+
+def renew_tls_if_needed():
+    from cryptography import x509
+    from datetime import datetime, timedelta, timezone
+
+    certificate = x509.load_pem_x509_certificate((DIRECTORY / "tls/public.crt").read_bytes())
+    if certificate.not_valid_after_utc - datetime.now(timezone.utc) > timedelta(days=7):
+        return False
+    issue_tls()
+    print("Renewed the demo TLS certificates (the browser must trust the new secrets/file-demo/tls/ca.pem).")
+    return True
+
+
 def prepare():
     if DIRECTORY.exists():
         raise SystemExit("Demo material already exists; use 'destroy --yes' first to regenerate.")
@@ -77,10 +103,7 @@ def prepare():
     write("credentials.json", json.dumps(values))
     for sub in ("tls/server", "tls/minio", "workloads", "openbao"):
         (DIRECTORY / sub).mkdir(parents=True, exist_ok=True)
-    e2e.tls_material(DIRECTORY / "tls")
-    for target in ("server", "minio"):
-        shutil.copy(DIRECTORY / "tls/public.crt", DIRECTORY / f"tls/{target}/public.crt")
-        shutil.copy(DIRECTORY / "tls/private.key", DIRECTORY / f"tls/{target}/private.key")
+    issue_tls(e2e)
 
     write("compose.env", f"FILE_DEMO_SECRETS_DIR={DIRECTORY.as_posix()}\n")
     write("db.env", f"POSTGRES_USER=file_demo_admin\nPOSTGRES_PASSWORD={values['pg_admin']}\nPOSTGRES_DB={DATABASE}\n")
@@ -116,7 +139,7 @@ http {
   server_tokens off;
   include /etc/nginx/mime.types;
   server {
-    listen 8443 ssl;
+    listen 18443 ssl;
     server_name localhost;
     ssl_certificate /run/tls/public.crt;
     ssl_certificate_key /run/tls/private.key;
@@ -131,16 +154,47 @@ http {
     location ~ ^/(index\.html|app\.js|style\.css)$ { root /usr/share/nginx/frontend; }
     location /crypto/src/ { root /usr/share/nginx/frontend; }
     location ~ ^/(auth|files|uploads)(/|$) {
-      proxy_pass http://files-backend:8000;
-      proxy_set_header Host $host;
+      proxy_pass http://127.0.0.1:8000;
+      proxy_set_header Host $http_host;
       proxy_http_version 1.1;
       proxy_read_timeout 60s;
     }
+@IDENTITY@
     location / { return 404; }
   }
 }
 """
 
+
+# Only the Authentik routes needed for the OIDC login, each with a verified upstream certificate.
+# Host is fixed so the per-provider issuer is always https://localhost:18443/identity/....
+IDENTITY_PROXY = """      proxy_pass https://authentik-server:9443;
+      proxy_ssl_verify on;
+      proxy_ssl_verify_depth 2;
+      proxy_ssl_server_name on;
+      proxy_ssl_name localhost;
+      proxy_ssl_trusted_certificate /run/ca/authentik.pem;
+      proxy_set_header Host localhost:18443;
+      proxy_set_header X-Forwarded-Proto https;
+      proxy_set_header X-Forwarded-For "";
+      proxy_set_header Forwarded "";
+      proxy_http_version 1.1;
+      proxy_read_timeout 60s;"""
+FLOWS = "(default-authentication-flow|default-provider-authorization-implicit-consent)"
+IDENTITY_ROUTES = [
+    ("= /identity/application/o/authorize/", "GET"),
+    ("= /identity/application/o/token/", "POST"),
+    ("= /identity/application/o/ssi-file-demo/.well-known/openid-configuration", "GET"),
+    ("= /identity/application/o/ssi-file-demo/jwks/", "GET"),
+    ("= /identity/api/v3/root/config/", "GET"),
+    ("= /identity/api/v3/core/brands/current/", "GET"),
+    (f"~ ^/identity/if/flow/{FLOWS}/$", "GET"),
+    (f"~ ^/identity/api/v3/flows/executor/{FLOWS}/$", "GET POST"),
+    ("~ ^/identity/static/[A-Za-z0-9_./-]+$", "GET"),
+]
+NGINX = NGINX.replace("@IDENTITY@", "\n".join(
+    f"    location {match} {{\n      limit_except {methods} {{ deny all; }}\n{IDENTITY_PROXY}\n    }}"
+    for match, methods in IDENTITY_ROUTES))
 
 # ---- up -------------------------------------------------------------------------------------------
 
@@ -262,8 +316,11 @@ def storage():
 def up():
     if not (DIRECTORY / "compose.env").exists():
         raise SystemExit("Run 'prepare' first.")
+    (DIRECTORY / "nginx.conf").write_text(NGINX)
+    renewed = renew_tls_if_needed()
     run(COMPOSE + ["up", "-d", "--wait", "files-db"], timeout=600)
-    run(COMPOSE + ["up", "-d", "files-minio", "files-openbao"], timeout=600)
+    run(COMPOSE + ["up", "-d", *(["--force-recreate"] if renewed else []), "files-minio", "files-openbao"],
+        timeout=600)
     openbao()
     database()
     storage()
@@ -296,9 +353,94 @@ def session():
     print(result.stdout.decode())
 
 
+OIDC_ENV_KEYS = ("OIDC_ENABLED", "OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET")
+AUTH_CONTAINER = "perdeu-se-na-cloud-authentik-server-1"
+
+
+def authentik(request):
+    source = (ROOT / "infra/file-demo/authentik_client.py").read_text(encoding="utf-8")
+    command = ["docker", "exec", "-i", AUTH_CONTAINER, "ak", "shell", "-c",
+               "exec(compile(" + repr(source) + ', "ssi_file_demo", "exec"), {"__name__": "__main__"})']
+    output = run(command, data=json.dumps(request).encode(), timeout=120).stdout.decode()
+    for line in output.splitlines():
+        if line.startswith("SSI_FILE_DEMO_RESULT="):
+            return json.loads(line.partition("=")[2])
+    raise SystemExit("FAILED: Authentik did not confirm the change.")
+
+
+def set_backend_oidc(values):
+    path = DIRECTORY / "backend.env"
+    lines = [line for line in path.read_text().splitlines() if line.split("=", 1)[0] not in OIDC_ENV_KEYS]
+    lines += [f"{key}={value}" for key, value in values.items()]
+    path.write_text("\n".join(lines) + "\n")
+
+
+def oidc():
+    """Create a separate Authentik client for this demo; the shared login demo's client is untouched."""
+    state_path = DIRECTORY / "oidc-state.json"
+    if state_path.exists():
+        raise SystemExit("The file-demo OIDC client already exists (oidc-state.json); use oidc-remove first.")
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from cryptography.x509.oid import NameOID
+    from datetime import datetime, timedelta, timezone
+
+    key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "SSI file demo OIDC signing")])
+    now = datetime.now(timezone.utc)
+    certificate = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
+                   .serial_number(x509.random_serial_number()).not_valid_before(now - timedelta(minutes=5))
+                   .not_valid_after(now + timedelta(days=90)).sign(key, hashes.SHA256()))
+    secrets_file = {"client_secret": secrets.token_hex(32),
+                    "users": {"ssi-file-demo-user": secrets.token_urlsafe(18),
+                              "ssi-file-demo-user-2": secrets.token_urlsafe(18)}}
+    load("minio_tls", "minio-tls.py").write_exclusive(DIRECTORY / "oidc.json", json.dumps(secrets_file).encode())
+    state = authentik({
+        "action": "create", "origin": ORIGIN, "client_secret": secrets_file["client_secret"],
+        "passwords": list(secrets_file["users"].values()),
+        "oidc_certificate": certificate.public_bytes(serialization.Encoding.PEM).decode(),
+        "oidc_private_key": key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                              serialization.NoEncryption()).decode()})
+    state_path.write_text(json.dumps(state))
+    set_backend_oidc({"OIDC_ENABLED": "true", "OIDC_ISSUER": ORIGIN + "/identity/application/o/ssi-file-demo/",
+                      "OIDC_CLIENT_ID": "ssi-file-demo", "OIDC_CLIENT_SECRET": secrets_file["client_secret"]})
+    (DIRECTORY / "nginx.conf").write_text(NGINX)
+    run(COMPOSE + ["up", "-d", "--force-recreate", "--wait", "files-backend"], timeout=600)
+    run(COMPOSE + ["up", "-d", "--force-recreate", "files-ingress"], timeout=300)
+    print("PASS: separate Authentik client 'ssi-file-demo' with two synthetic users; login at "
+          f"{ORIGIN}/auth/oidc/login. Passwords are in secrets/file-demo/oidc.json (not printed).")
+
+
+def oidc_remove():
+    state_path = DIRECTORY / "oidc-state.json"
+    if not state_path.exists():
+        raise SystemExit("No file-demo OIDC client recorded.")
+    authentik({"action": "remove", "state": json.loads(state_path.read_text())})
+    state_path.unlink()
+    (DIRECTORY / "oidc.json").unlink(missing_ok=True)
+    set_backend_oidc({})
+    run(COMPOSE + ["up", "-d", "--force-recreate", "--wait", "files-backend"], timeout=600)
+    print("Removed the file-demo Authentik client and its users.")
+
+
+def login_test():
+    """Drive the real OIDC login through the ingress for both synthetic users, then log out."""
+    sys.path.insert(0, str(ROOT / "infra"))
+    from shared_demo_login_test import login_test as run_login
+
+    users = json.loads((DIRECTORY / "oidc.json").read_text())["users"]
+    for username, password in users.items():
+        result = run_login(DIRECTORY, origin=ORIGIN, account={"username": username, "password": password},
+                           verify=str(DIRECTORY / "tls/ca.pem"))
+        print(f"PASS {username}: OIDC login, session, CSRF denial, logout, revoked replay "
+              f"(stages: {', '.join(result['identity_stages'])})")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("action", choices=["prepare", "up", "status", "session", "down", "destroy"])
+    parser.add_argument("action", choices=["prepare", "up", "status", "session", "oidc", "oidc-remove", "login-test", "down",
+                                           "destroy"])
     parser.add_argument("--yes", action="store_true", help="confirm destroy")
     args = parser.parse_args()
     if args.action == "prepare":
@@ -309,11 +451,19 @@ def main():
         status()
     elif args.action == "session":
         session()
+    elif args.action == "oidc":
+        oidc()
+    elif args.action == "oidc-remove":
+        oidc_remove()
+    elif args.action == "login-test":
+        login_test()
     elif args.action == "down":
         run(COMPOSE + ["stop"])
     elif args.action == "destroy":
         if not args.yes:
             raise SystemExit("destroy removes this demo's data and secrets; rerun with --yes.")
+        if (DIRECTORY / "oidc-state.json").exists():
+            raise SystemExit("Run 'oidc-remove' first so the Authentik client and users are removed too.")
         run(COMPOSE + ["down", "-v"], check=False)
         shutil.rmtree(DIRECTORY, ignore_errors=True)
         print("Removed the isolated file demo containers, volumes and secrets.")

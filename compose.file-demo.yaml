@@ -76,11 +76,16 @@ services:
       KMS_ENDPOINT: https://openbao:8200
       KMS_CA_FILE: /run/ca/ca.pem
       KMS_RUNTIME_PROFILE: /run/secrets/kms-runtime.json
+      # The issuer is served by files-ingress, which shares this network namespace: inside the
+      # container https://localhost:18443 is the same nginx the browser uses, with the demo CA.
+      OIDC_CA_FILE: /run/ca/ca.pem
+    # Published here because files-ingress joins this service's network namespace.
+    ports: ['127.0.0.1:18443:18443']
     volumes:
       - ${FILE_DEMO_SECRETS_DIR}/backend.env:/run/secrets/backend.env:ro
       - ${FILE_DEMO_SECRETS_DIR}/tls/ca.pem:/run/ca/ca.pem:ro
       - ${FILE_DEMO_SECRETS_DIR}/workloads/runtime.json:/run/secrets/kms-runtime.json:ro
-    networks: [internal, web]
+    networks: [internal, web, identity]
     depends_on:
       files-db: {condition: service_healthy}
     healthcheck:
@@ -123,12 +128,13 @@ services:
     entrypoint: [nginx, -g, 'daemon off;']
     user: '101:101'
     mem_limit: 128m
-    ports: ['127.0.0.1:18443:8443']
+    network_mode: service:files-backend
     volumes:
       - ${FILE_DEMO_SECRETS_DIR}/nginx.conf:/etc/nginx/nginx.conf:ro
       - ${FILE_DEMO_SECRETS_DIR}/tls/server:/run/tls:ro
+      # Trust anchor for Authentik's served certificate (prepared by the shared authentication demo).
+      - ./secrets/shared-demo/tls/ca.pem:/run/ca/authentik.pem:ro
       - ./frontend:/usr/share/nginx/frontend:ro
-    networks: [web]
     depends_on:
       files-backend: {condition: service_healthy}
 
@@ -136,6 +142,8 @@ networks:
   internal: {internal: true}
   web: {}
   admin: {}
+  # The project's Authentik (compose.auth.yaml) must be running.
+  identity: {external: true, name: perdeu-se-na-cloud_identity}
 
 volumes:
   file_demo_database: {}

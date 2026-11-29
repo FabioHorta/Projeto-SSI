@@ -59,6 +59,7 @@ def get_oidc_provider() -> OidcProvider:
             secret.get_secret_value() if secret else None,
             settings.public_origin + "/auth/callback",
             settings.oidc_allow_insecure_loopback,
+            getattr(settings, "oidc_ca_file", None),
         )
     except OidcError:
         raise HTTPException(503, "Institutional authentication unavailable.") from None

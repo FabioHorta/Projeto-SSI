@@ -34,15 +34,31 @@ python infra/file-demo.py prepare        # once: protected synthetic secrets + T
 python infra/file-demo.py up             # start; initialise/unseal OpenBao; migrate; roles; MinIO users
 python infra/file-demo.py status
 python infra/file-demo.py session        # development-only session for a synthetic user
+python infra/file-demo.py oidc           # once: separate Authentik client + 2 synthetic users
+python infra/file-demo.py login-test     # real OIDC login/logout for both users through the ingress
+python infra/file-demo.py oidc-remove    # remove that client and its users from Authentik
 python infra/file-demo.py down           # stop, keep data
 python infra/file-demo.py destroy --yes  # remove containers, volumes and this demo's secrets
 ```
 
 The browser must trust `secrets/file-demo/tls/ca.pem` for `localhost`. Use a separate browser profile; do not install the CA system-wide.
 
-Until the frontend calls the API, `session` prints a cookie (`__Host-session`) and a CSRF value. Set them manually in the browser or in an API client. **The OIDC staging client in Authentik is still pending**, because adding it changes the shared Authentik configuration.
+## Login (OIDC)
+
+`oidc` creates **only separately named resources** in the project Authentik: the `ssi-file-demo` provider and application, its own signing key, and users `ssi-file-demo-user` and `ssi-file-demo-user-2` (non-admin, passwords in `secrets/file-demo/oidc.json`). It does not change the brand, its web certificate or the shared authentication demo's client, and `oidc-remove` deletes everything it created.
+
+The callback is `https://localhost:18443/auth/callback` (strict match). `files-ingress` shares the backend's network namespace and proxies only the Authentik routes needed for login, verifying Authentik's certificate. This means the backend reaches the issuer `https://localhost:18443/identity/application/o/ssi-file-demo/` through the same nginx as the browser, trusting the demo CA via `OIDC_CA_FILE`.
+
+Browser login: open `https://localhost:18443/auth/oidc/login`. Requires the project Authentik (`compose.auth.yaml`) to be running.
+
+**Verified 2026-11-29:** `login-test` passed for both users (identification → password → redirect → session; invalid CSRF denied; logout; revoked cookie replay denied). The project's two Authentik applications coexist, and the brand certificate is unchanged.
+
+`session` remains available as a development-only shortcut.
 
 ## Limits
+
+- TLS certificates are valid for 90 days; `up` renews them when fewer than 7 days remain (then re-trust the new CA in the browser profile).
+- On this PC, Norton Web Shield intermittently intercepted `localhost` HTTPS and replaced the certificate. If the browser or `up` reports an untrusted "Norton" certificate, add an exclusion for `localhost:18443` and `localhost:18200`.
 
 - This OpenBao has **one** unseal share, stored with the demo's other synthetic secrets. That is acceptable for an isolated local demo, but it is not the project's custody model.
 - There is no deletion HTTP route yet (Matilde/Alessandra). Deletion is requested through the repository, as in `infra/e2e-owner-flow.py`.
