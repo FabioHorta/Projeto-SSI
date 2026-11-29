@@ -13,7 +13,7 @@ A separate Compose project (`perdeu-se-file-demo`, [compose.file-demo.yaml](../c
 | `files-provisioner`, `files-deleter` | Lifecycle workers ([LIFECYCLE-WORKERS.md](../backend/docs/LIFECYCLE-WORKERS.md)) | internal only |
 | `files-db` | PostgreSQL 17 | `127.0.0.1:15432`, for migrations and administration only |
 | `files-openbao` | OpenBao 2.7.3, raft storage, TLS | `127.0.0.1:18200`, for init and unseal only |
-| `files-minio` | MinIO with TLS | internal only |
+| `files-minio` | MinIO with TLS; buckets `cloud-ciphertext` and `audit-anchor` (Object Lock) | `127.0.0.1:19090`, for administration and the WORM demo only |
 
 Least privilege as configured:
 
@@ -37,6 +37,8 @@ python infra/file-demo.py session        # development-only session for a synthe
 python infra/file-demo.py oidc           # once: separate Authentik client + 2 synthetic users
 python infra/file-demo.py login-test     # real OIDC login/logout for both users through the ingress
 python infra/file-demo.py oidc-remove    # remove that client and its users from Authentik
+python infra/file-demo.py scenario envelopes  # per-participant envelopes + cryptographic deletion
+python infra/file-demo.py scenario worm       # write-once checkpoint anchor (even admin cannot delete)
 python infra/file-demo.py down           # stop, keep data
 python infra/file-demo.py destroy --yes  # remove containers, volumes and this demo's secrets
 ```

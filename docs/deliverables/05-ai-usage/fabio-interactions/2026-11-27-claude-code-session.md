@@ -280,6 +280,43 @@ The AI acknowledged that its recommendation to remove `sharing.js` was a mistake
 
 **Lesson for the critical analysis:** "unused" is not a sufficient reason to delete a teammate's work on a required feature. The owner should decide.
 
+## 11 — Fábio's infrastructure share for the full scope
+
+**Human prompts — verbatim**
+
+> "vamos implementar isto corretamente conforme o pedido nao so a demonstracao basica"
+
+> "entao faz so as divisoes corretas para eu enviar ja o que cada um tem que fazer"
+
+> "entao podes fazer a minha parte"
+
+> "podes fazer isso mas depois tens que me mandar o que preciso enviar para eles usarem"
+
+**AI response — summary**
+
+After a plan was approved, the AI implemented only infrastructure pieces, each ready for the other owners to connect:
+
+- **Multi-recipient Transit envelopes:** bound per participant with AES-GCM associated data.
+- **Deletion safety:**
+  - an authorisation hook that refuses collective files until a quorum verifier exists;
+  - a provisioning grace window;
+  - KE re-confirmation during cleanup.
+- **A common write-once checkpoint store:** Supabase, or an Object Lock (COMPLIANCE) MinIO bucket in the file demo.
+- **Two live demo scenarios:** `envelopes` and `worm`.
+
+**AI errors corrected during the work**
+
+- **Too-narrow race gate:** the first version only considered pending operations, but a delayed key creation can land just after activation.
+- **Port clash:** the AI picked a MinIO demo port (19000) that Authentik already used.
+- **Misleading demo output:** one line of the `envelopes` scenario was worded backwards.
+- **Retention refusal misread:** the AI first reported a malformed retention request as a WORM refusal. It only accepted the scenario as evidence after reading the full "Object is WORM protected" messages.
+
+**Validation**
+
+- Backend: 404 passed on disposable PostgreSQL.
+- Both scenarios pass against the live OpenBao 2.7.3 and MinIO.
+- The automated E2E was blocked on this PC by Norton Web Shield intercepting random localhost TLS ports. Confirmed by the certificate issuer "Norton Web/Mail Shield Untrusted Root".
+
 ## Results and limits
 
 - **Implemented and verified here:**

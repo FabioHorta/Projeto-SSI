@@ -94,7 +94,15 @@ class CiphertextStorage:
 def create_storage(*, endpoint: str, access_key: str, secret_key: str,
                    bucket: str, ca_bundle: str | None = None) -> CiphertextStorage:
     """Explicit settings only; never fall back to root or ambient AWS credentials."""
-    if not access_key or not secret_key or not bucket:
+    if not bucket:
+        raise ValueError('Explicit runtime credentials and bucket are required.')
+    return CiphertextStorage(create_s3_client(endpoint=endpoint, access_key=access_key,
+                                              secret_key=secret_key, ca_bundle=ca_bundle), bucket)
+
+
+def create_s3_client(*, endpoint: str, access_key: str, secret_key: str, ca_bundle: str | None = None):
+    """Bounded S3 client with explicit credentials, HTTPS (except loopback) and one attempt per call."""
+    if not access_key or not secret_key:
         raise ValueError('Explicit runtime credentials and bucket are required.')
     parts = urlsplit(endpoint)
     if (not parts.hostname or parts.username or parts.password or parts.query
@@ -128,4 +136,4 @@ def create_storage(*, endpoint: str, access_key: str, secret_key: str,
                                         retries={'mode': 'standard', 'total_max_attempts': 1},
                                         request_checksum_calculation='when_required',
                                         response_checksum_validation='when_required'))
-    return CiphertextStorage(client, bucket)
+    return client

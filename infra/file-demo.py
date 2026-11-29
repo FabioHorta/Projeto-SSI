@@ -6,6 +6,7 @@
     python infra/file-demo.py session   # development-only login: prints a synthetic user's session cookie
     python infra/file-demo.py oidc      # create a separate Authentik client + 2 synthetic users (needs Authentik)
     python infra/file-demo.py oidc-remove
+    python infra/file-demo.py scenario envelopes|worm   # readable demonstrations against the live demo
     python infra/file-demo.py down      # stop, keeping data
     python infra/file-demo.py destroy --yes   # remove containers, volumes and this demo's secrets
 
@@ -57,7 +58,16 @@ def env_file(name):
 
 
 def secret(name):
-    return json.loads((DIRECTORY / "credentials.json").read_text())[name]
+    """Read a synthetic credential, generating it once if this demo predates it."""
+    path = DIRECTORY / "credentials.json"
+    values = json.loads(path.read_text())
+    if name not in values:
+        values[name] = secrets.token_hex(24)
+        path.write_text(json.dumps(values))
+    return values[name]
+
+
+ANCHOR_BUCKET = "audit-anchor"
 
 
 # ---- prepare --------------------------------------------------------------------------------------
@@ -297,18 +307,26 @@ def storage():
     bucket = restricted.BUCKET
     (policies / "deleter.json").write_text(json.dumps({"Version": "2012-10-17", "Statement": [
         {"Effect": "Allow", "Action": ["s3:GetObject", "s3:DeleteObject"], "Resource": [f"arn:aws:s3:::{bucket}/*"]}]}))
+    # Write-once audit anchor: put with retention and read back; no delete, no retention changes.
+    (policies / "anchor.json").write_text(json.dumps({"Version": "2012-10-17", "Statement": [
+        {"Effect": "Allow", "Action": ["s3:PutObject", "s3:PutObjectRetention", "s3:GetObject"],
+         "Resource": [f"arn:aws:s3:::{ANCHOR_BUCKET}/*"]}]}))
     network = "perdeu-se-file-demo_internal"
     environment = os.environ | {"MC_HOST_local": f"https://file-demo-root:{secret('minio_root')}@minio:9000"}
     steps = [["mb", "--ignore-existing", "local/" + bucket], ["anonymous", "set", "none", "local/" + bucket],
              ["admin", "user", "add", "local", "cloud_app_storage", secret("minio_app")],
              ["admin", "user", "add", "local", "cloud_file_deleter", secret("minio_deleter")],
              ["admin", "policy", "create", "local", "file-demo-runtime", "/policies/runtime.json"],
-             ["admin", "policy", "create", "local", "file-demo-deleter", "/policies/deleter.json"]]
+             ["admin", "policy", "create", "local", "file-demo-deleter", "/policies/deleter.json"],
+             ["mb", "--with-lock", "--ignore-existing", "local/" + ANCHOR_BUCKET],
+             ["admin", "user", "add", "local", "cloud_audit_anchor", secret("minio_anchor")],
+             ["admin", "policy", "create", "local", "file-demo-anchor", "/policies/anchor.json"]]
     for step in steps:
         # --insecure for this one-off administration only; the application verifies the demo CA.
         run(["docker", "run", "--rm", "--network", network, "-e", "MC_HOST_local", "-v",
              f"{policies}:/policies:ro", MC_IMAGE, step[0], "--insecure", *step[1:]], env=environment)
-    for policy, user in (("file-demo-runtime", "cloud_app_storage"), ("file-demo-deleter", "cloud_file_deleter")):
+    for policy, user in (("file-demo-runtime", "cloud_app_storage"), ("file-demo-deleter", "cloud_file_deleter"),
+                         ("file-demo-anchor", "cloud_audit_anchor")):
         run(["docker", "run", "--rm", "--network", network, "-e", "MC_HOST_local", MC_IMAGE, "admin", "--insecure",
              "policy", "attach", "local", policy, "--user", user], env=environment, check=False)
 
@@ -437,11 +455,120 @@ def login_test():
               f"(stages: {', '.join(result['identity_stages'])})")
 
 
+# ---- demonstration scenarios ---------------------------------------------------------------------
+
+def _backend_path():
+    if str(ROOT / "backend") not in sys.path:
+        sys.path.insert(0, str(ROOT / "backend"))
+
+
+def _workload(role):
+    from app.kms_workloads import AppRoleSession
+
+    profile = json.loads((DIRECTORY / f"workloads/{role}.json").read_text())
+    return AppRoleSession(endpoint="https://localhost:18200", ca_file=DIRECTORY / "tls/ca.pem",
+                          role_id=profile["role_id"], secret_id=profile["secret_id"], policy=profile["policy"],
+                          max_ttl=profile["max_ttl"])
+
+
+def scenario_envelopes():
+    """Per-participant envelopes under one file KE, then cryptographic deletion of that KE."""
+    _backend_path()
+    from types import SimpleNamespace
+    from uuid import uuid4
+    from app.files.envelopes import EnvelopeProtection, RecipientEnvelope
+    from app.kms import KmsUnavailable, TransitKms
+    from app.kms_workloads import KeyDestroyer, KeyProvisioner
+
+    endpoint, ca = "https://localhost:18200", DIRECTORY / "tls/ca.pem"
+    file_id = uuid4()
+    KeyProvisioner(endpoint=endpoint, ca_file=ca, token_provider=_workload("provisioner").get_token).ensure_key(file_id)
+    print(f"1. Provisioner created the per-file KE for file {file_id}")
+    runtime = TransitKms(endpoint=endpoint, ca_file=ca, token_provider=_workload("runtime").get_token)
+    live = SimpleNamespace(assert_live=lambda lease: None)
+    lease = SimpleNamespace(record=SimpleNamespace(identity=SimpleNamespace(file_id=file_id)))
+    shares = [RecipientEnvelope(uuid4(), os.urandom(384), index) for index in (1, 2, 3)]
+    protection = EnvelopeProtection(repository=live, kms=runtime)
+    protected = protection.protect(lease, shares)
+    print("2. Three participants' RSA-encrypted shares protected under the file KE (runtime identity)")
+    for share in shares:
+        ok = protection.unwrap(file_id, share.participant_id, share.share_index, protected[share.participant_id])
+        print(f"   participant {share.share_index}: own envelope unwraps -> {ok == share.rsa_ciphertext}")
+    a, b = shares[0], shares[1]
+    try:
+        protection.unwrap(file_id, b.participant_id, b.share_index, protected[a.participant_id])
+        print("3. FAIL: participant 2 opened participant 1's envelope")
+        raise SystemExit(1)
+    except KmsUnavailable:
+        print("3. Participant 1's envelope presented as participant 2's -> refused by OpenBao")
+    KeyDestroyer(endpoint=endpoint, ca_file=ca, token_provider=_workload("deleter").get_token).destroy(file_id)
+    print("4. Deleter destroyed the KE and confirmed it is absent")
+    unreadable = 0
+    for share in shares:
+        try:
+            protection.unwrap(file_id, share.participant_id, share.share_index, protected[share.participant_id])
+        except KmsUnavailable:
+            unreadable += 1
+    print(f"5. After deletion, envelopes nobody can open any more: {unreadable}/3 -> "
+          f"{'PASS' if unreadable == 3 else 'FAIL'} (cryptographic deletion)")
+
+
+def scenario_worm():
+    """Write-once checkpoint anchor: no overwrite, and not even the MinIO administrator can delete it."""
+    _backend_path()
+    import hashlib
+    from datetime import datetime, timedelta, timezone
+    from botocore.exceptions import ClientError
+    from app.audit_checkpoints import CheckpointAlreadyStored, ObjectLockCheckpointStore
+    from app.storage import create_s3_client
+
+    endpoint, ca = "https://localhost:19090", str(DIRECTORY / "tls/ca.pem")
+    writer = create_s3_client(endpoint=endpoint, access_key="cloud_audit_anchor", secret_key=secret("minio_anchor"),
+                              ca_bundle=ca)
+    store = ObjectLockCheckpointStore(client=writer, bucket=ANCHOR_BUCKET, retention_days=1)
+    sequence = int(datetime.now(timezone.utc).timestamp())
+    document = json.dumps({"chain_id": "ssi-demo", "sequence": sequence,
+                           "head_hash": hashlib.sha256(b"demo").hexdigest()}).encode()
+    name = store.put("ssi-demo", sequence, document)
+    print(f"1. Anchor writer stored checkpoint {name} (COMPLIANCE retention, 1 day)")
+    try:
+        store.put("ssi-demo", sequence, document)
+        print("2. FAIL: checkpoint overwritten")
+    except CheckpointAlreadyStored:
+        print("2. Writing the same checkpoint again -> refused (write-once)")
+    admin = create_s3_client(endpoint=endpoint, access_key="file-demo-root", secret_key=secret("minio_root"),
+                             ca_bundle=ca)
+    version = admin.head_object(Bucket=ANCHOR_BUCKET, Key=name)["VersionId"]
+    earlier = (datetime.now(timezone.utc) + timedelta(hours=1)).replace(microsecond=0)
+    for label, action in (
+        ("MinIO administrator deletes the locked version",
+         lambda: admin.delete_object(Bucket=ANCHOR_BUCKET, Key=name, VersionId=version)),
+        ("MinIO administrator deletes it with the governance bypass",
+         lambda: admin.delete_object(Bucket=ANCHOR_BUCKET, Key=name, VersionId=version,
+                                     BypassGovernanceRetention=True)),
+        ("MinIO administrator shortens the retention",
+         lambda: admin.put_object_retention(Bucket=ANCHOR_BUCKET, Key=name, VersionId=version,
+                                            Retention={"Mode": "COMPLIANCE", "RetainUntilDate": earlier})),
+    ):
+        try:
+            action()
+            print(f"3. FAIL: {label} succeeded")
+        except ClientError as error:
+            print(f"3. {label} -> refused: {error.response.get('Error', {}).get('Message')}")
+    original = admin.get_object(Bucket=ANCHOR_BUCKET, Key=name, VersionId=version)["Body"].read()
+    print(f"4. Original checkpoint bytes still intact -> {original == document}")
+
+
+SCENARIOS = {"envelopes": scenario_envelopes, "worm": scenario_worm}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("action", choices=["prepare", "up", "status", "session", "oidc", "oidc-remove", "login-test", "down",
+    parser.add_argument("action", choices=["prepare", "up", "status", "session", "oidc", "oidc-remove", "login-test", "scenario",
+                                           "down",
                                            "destroy"])
     parser.add_argument("--yes", action="store_true", help="confirm destroy")
+    parser.add_argument("name", nargs="?", choices=sorted(SCENARIOS), help="scenario to run")
     args = parser.parse_args()
     if args.action == "prepare":
         prepare()
@@ -457,6 +584,10 @@ def main():
         oidc_remove()
     elif args.action == "login-test":
         login_test()
+    elif args.action == "scenario":
+        if not args.name:
+            raise SystemExit("Choose a scenario: " + ", ".join(sorted(SCENARIOS)))
+        SCENARIOS[args.name]()
     elif args.action == "down":
         run(COMPOSE + ["stop"])
     elif args.action == "destroy":

@@ -32,8 +32,10 @@ services:
     volumes:
       - file_demo_objects:/data
       - ${FILE_DEMO_SECRETS_DIR}/tls/minio:/certs:ro
+    ports: ['127.0.0.1:19090:9000']   # local administration and the WORM anchor demo only (19000 is Authentik)
     networks:
       internal: {aliases: [minio]}
+      admin: {}
 
   files-openbao-init:
     image: quay.io/openbao/openbao@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9

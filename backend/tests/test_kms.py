@@ -49,6 +49,22 @@ class KmsTests(unittest.TestCase):
         request = self.client._opener.open.call_args.args[0]
         self.assertIn('/transit/decrypt/file-', request.full_url)
 
+    def test_associated_data_is_sent_on_wrap_and_unwrap_and_absent_by_default(self):
+        self.reply({'data': {'ciphertext': CIPHERTEXT}})
+        self.client.wrap(self.file_id, self.wrapper, b'ssi-envelope-v1|context')
+        body = json.loads(self.client._opener.open.call_args.args[0].data)
+        self.assertEqual(base64.b64decode(body['associated_data']), b'ssi-envelope-v1|context')
+        self.reply({'data': {'plaintext': base64.b64encode(self.wrapper).decode()}})
+        self.client.unwrap(self.file_id, CIPHERTEXT, b'ssi-envelope-v1|context')
+        body = json.loads(self.client._opener.open.call_args.args[0].data)
+        self.assertEqual(base64.b64decode(body['associated_data']), b'ssi-envelope-v1|context')
+        self.reply({'data': {'ciphertext': CIPHERTEXT}})
+        self.client.wrap(self.file_id, self.wrapper)
+        self.assertNotIn('associated_data', json.loads(self.client._opener.open.call_args.args[0].data))
+        for invalid in ('text', b'', b'x' * 513):
+            with self.assertRaises(ValueError):
+                self.client.wrap(self.file_id, self.wrapper, invalid)
+
     def test_plaintext_dek_and_invalid_lengths_rejected_before_network(self):
         for value in [b'x' * 32, b'x' * 383, b'x' * 385, 'not-bytes']:
             with self.assertRaises(ValueError):

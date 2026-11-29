@@ -35,6 +35,16 @@ class UploadIdentity:
 
 
 @dataclass(frozen=True)
+class DeletionContext:
+    file_id: UUID
+    requested_by: UUID
+    file_owner: UUID | None
+    sharing_mode: str | None
+    file_status: str | None
+    state: str
+
+
+@dataclass(frozen=True)
 class DeletionLease:
     file_id: UUID
     owner_id: UUID
