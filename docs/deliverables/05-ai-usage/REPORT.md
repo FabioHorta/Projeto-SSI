@@ -26,7 +26,7 @@ After generation, specialist owners must verify consistency with the assignment,
 | Tool / actor | Contribution | Reporting boundary |
 | --- | --- | --- |
 | Codex used by Fábio | Infrastructure/adapters/operator tools, integration contracts, tests, diagnostics, CI, documentation and this consolidation | Model/version is not consistently recorded in the original per-session artifacts; do not infer a historical exact model from the current session. |
-| Claude Code (Anthropic, Claude Opus 5.5) used by Fábio | Anonymity/traceability analysis, scoped secret-scanning exception, project and assignment gap analysis, read-path performance changes with benchmark, refactor inventory (not applied), removal of the unused custom Shamir prototype, and this declaration correction | [Session record](fabio-interactions/2026-11-27-claude-code-session.md). Prompts verbatim, responses summarised. Not disclosed in earlier drafts; corrected 2026-11-27. |
+| Claude Code (Anthropic, Claude Opus 5.5) used by Fábio | Anonymity/traceability analysis, scoped secret-scanning exception, project and assignment gap analysis, read-path performance changes with benchmark, refactor inventory (not applied), removal and later restoration of the Shamir module (the removal was an AI recommendation, reversed because threshold sharing is required), and this declaration correction | [Session record](fabio-interactions/2026-11-27-claude-code-session.md). Prompts verbatim, responses summarised. Not disclosed in earlier drafts; corrected 2026-11-27. |
 | OpenAI Codex used by Benedita | Owner-only closed schemas and fail-closed permissions, with tests and a dated record | Scope/evidence comes from the preserved Contract-branch record; no access to her complete private conversation is claimed. |
 | Additional AI review | Focused source reviews of selected changes and reasoning about edge cases | Supplements tests; cannot be described as a human reviewer or a complete security audit. |
 
@@ -94,11 +94,13 @@ Quoted prompts below come from the available user conversation or dated records.
 
 ### 4.7 Claude Code session (2026-11-21 to 2026-11-27)
 
-**Human prompts:** quoted verbatim in the [session record](fabio-interactions/2026-11-27-claude-code-session.md), including “podes fazer” approving the performance plan and the request to correct this declaration and remove the unused Shamir prototype.
+**Human prompts:** quoted verbatim in the [session record](fabio-interactions/2026-11-27-claude-code-session.md), including “podes fazer” approving the performance plan and the request to correct this declaration and remove the Shamir module (later reversed).
 
 **AI response — summary:** explained pseudonymity as the assignment's “anonimato… sem prejuízo… rastreabilidade”; added an exact path-and-value gitleaks exception instead of bypassing the hook; implemented and measured two read-path changes (metadata reads no longer fetch ciphertext; paginated listing) and rejected a proposed index on `EXPLAIN` evidence; concluded that the assignment assesses design documents rather than a working implementation and recommended freezing implementation.
 
 **Corrections and limits:** the AI's own initial test baseline and benchmark double were wrong and were corrected; measurements use in-memory MinIO/OpenBao doubles. The metadata-read change is a security trade-off awaiting Alessandra and Dani. These AI outputs were not independently human-reviewed at the time of recording.
+
+**Later in the same session:** the AI merged Chloe's frontend update and fixed four defects in it; wrote a real-service end-to-end test that exposed a privilege bug in its own deletion code; diagnosed a red CI run caused by merge-conflict markers committed during a manual merge; and built an isolated file deployment. It also lost the unseal key of its first demo OpenBao instance through a wrong response field and had to recreate it. Fábio chose the isolated deployment over using the project OpenBao and deferred the Authentik staging client; these choices are listed for the human review register.
 
 ## 5. Critical analysis of AI contribution
 
@@ -136,8 +138,3 @@ Use explicit **accepted / corrected / rejected**, reasons, reviewer and date. Pr
 The [Fábio interaction index](fabio-interactions/README.md) links the available implementation records. The [Benedita record](benedita-interactions/2026-11-25-owner-only-schemas-permissions.md) was preserved from the available Contract reference; it is not a merge of her branch or proof that all her AI work is documented. Ask Benedita to validate completeness and add any missing relevant interactions herself.
 
 Before submission: compare quotations and summaries with the original conversations; add representative exact response excerpts where useful without dumping unrelated conversation; complete human critical reviews; redact sensitive output; check all links and final PDF readability; and ensure the AI declarations in Deliverables 1–4 and the presentation accurately describe the actual assistance. Exact historical model versions, reviewer names/dates and unrecorded results must remain unknown until supplied.
-
-
-## Shared HTTPS authentication update ? 2026-11-27
-
-The isolated authentication-only demonstration now passes automated browser login/logout and human confirmation. Infrastructure validation passed 80 tests. This does not expose file operations. See `infra/SHARED-HTTPS-DEMO.md`, `docs/reviews/SHARED-HTTPS-DEMO-VALIDATION-2026-11-27.md` and the corresponding Fabio AI interaction record for scope and limitations.

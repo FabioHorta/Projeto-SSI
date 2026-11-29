@@ -37,7 +37,9 @@ Each transition writes its audit event in the same transaction (`file.delete.ke_
 
 `SupabaseCheckpointStore.put(sequence, bytes)` POSTs to `storage/v1/object/<bucket>/checkpoints/<sequence>.json` with `x-upsert: false`, over HTTPS only and without following redirects. An existing object raises `CheckpointAlreadyStored`; it is never overwritten, and the verifier must compare it. Any unconfirmed outcome raises `CheckpointUnavailable`, and the checkpoint stays `PENDENTE`. Creating and signing checkpoints, and the `PENDENTE`/`ANCORADO` bookkeeping, belong to Dani's audit writer.
 
-## Credentials and deployment (pending)
+## Credentials and deployment
+
+Realised in the isolated file demo ([infra/FILE-DEMO.md](../../infra/FILE-DEMO.md)), where both workers run with these identities. The project's own OpenBao/MinIO/PostgreSQL were not changed.
 
 | Worker | KMS policy | Database | Storage |
 | --- | --- | --- | --- |
@@ -46,4 +48,4 @@ Each transition writes its audit event in the same transaction (`file.delete.ke_
 
 The web runtime role (`cloud_app`) receives only `SELECT, INSERT` on `file_deletions`.
 
-Start a worker with `python scripts/run_lifecycle_worker.py provisioner|deleter`. It reads only the explicit variables listed in that script. Creating the deleter AppRole, the two database roles and the storage deleter credential are operational steps that still need to be performed and reviewed.
+Start a worker with `python -m scripts.run_lifecycle_worker provisioner|deleter` (from `backend/`). It reads only the explicit variables listed in that script. Creating the deleter AppRole, the two database roles and the storage deleter credential are operational steps that still need to be performed and reviewed.

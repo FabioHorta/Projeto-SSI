@@ -215,6 +215,71 @@ Within Fábio's assigned areas, it then implemented:
 
 **Human review — pending:** Fábio (worker design), Dani (deletion and checkpoint audit events), Matilde (repository changes and future deletion route), Alessandra (signed deletion request).
 
+## 09 — Merge into main, CI repair and isolated file demo
+
+**Human prompts — verbatim**
+
+> "the frontend is now updated check the commit and update the main and check is all currect"
+
+> "podes fazer os 2"
+
+> "1" (open a pull request instead of merging directly)
+
+> "podes remover entao e podes fazer o 3 e o 4"
+
+Options selected: "Isolated file-demo (Recommended)" and "Prepare review guide (Recommended)".
+
+**AI response and changes — summary**
+
+- Merged Chloe's `origin/frontend` into `main` and fixed:
+  - an undeclared variable (ESLint failure);
+  - a threshold check comparing against an `<input>` element;
+  - a duplicated title;
+  - the missing stylesheet link;
+  - three prototype tests broken by the new UI labels.
+
+  Pushed `main`.
+- Wrote `infra/e2e-owner-flow.py` (real disposable PostgreSQL/MinIO/OpenBao, 21/21 checks). It found a real privilege bug, which was fixed.
+- Prepared the PR text, and later diagnosed the red CI: unresolved merge conflict markers committed in `repository.py`. Restored the E2E-verified version.
+- Built the isolated persistent file demo (`compose.file-demo.yaml`, `infra/file-demo.py`):
+  - own raft OpenBao with the real workload policies;
+  - `cloud_file_worker` database role;
+  - `cloud_file_deleter` MinIO user;
+  - same-origin nginx on `https://localhost:18443`.
+
+  `container_guard.py` now allows exactly that extra origin, and the backend image includes the worker entrypoint.
+
+**AI errors corrected during the work**
+
+- Unsupported OpenBao `file` storage.
+- A wrong init-response key, which lost the first demo instance's unseal key. That instance was recreated, and the script now persists the full response first.
+- The worker module path inside the image.
+- A smoke-test parsing error.
+
+**Validation**
+
+- Through the real ingress: upload 202 → provisioner → 201, byte-identical download, `tests/` and `package.json` not served.
+- A deletion requested as `cloud_app` was completed to `DELETED` by the deleter container.
+- Backend 382, infra 81 (unittest), `check_quality.py`, Ruff and Bandit pass.
+
+**Not done:** the OIDC staging client in Authentik, because adding it changes shared identity configuration.
+
+## 10 — Shamir removal reversed
+
+**Human prompts — verbatim**
+
+> "Mas é pa ter shamir ou nao"
+
+> "mas se e para ter shamir pq e que removemos"
+
+> "certo mas estas me a baralhar nao estas a implementar corretamente entao"
+
+**AI response — summary**
+
+The AI acknowledged that its recommendation to remove `sharing.js` was a mistake. It had treated the module as unused code without weighing that threshold sharing is an assignment requirement, and without Alessandra's review. It restored the corrected integration version (from `4973ecf`, with share-count, threshold and index validation), the three constants, the 7 tests and the two gate entries, and updated the documents that described the module as removed.
+
+**Lesson for the critical analysis:** "unused" is not a sufficient reason to delete a teammate's work on a required feature. The owner should decide.
+
 ## Results and limits
 
 - **Implemented and verified here:**

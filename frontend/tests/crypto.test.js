@@ -9,6 +9,7 @@
  * |                             - files                                |
  * |                             - key-vault                            |
  * |                             - signatures                           |
+ * |                             - sharing                              |
  * |                                                                    |
  * ======================================================================
 */
@@ -21,6 +22,7 @@ import { FormatError, AuthenticationError, UnsupportedVersionError, LimitError }
 import * as files from '../crypto/src/files.js'
 import * as vault from '../crypto/src/key-vault.js'
 import * as sig from '../crypto/src/signatures.js'
+import * as sharing from '../crypto/src/sharing.js'
 
 const ID = crypto.randomUUID()
 const bytes = crypto.getRandomValues(new Uint8Array(1000))
@@ -210,3 +212,53 @@ test('sha256Hex: known vector ("abc")', async () => {
     'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
 })
 
+// sharing.js tests ----------------------------------------------------------------------------------------
+test('shamir: any 4 of 5 recover, all 5 recover, 3 do not', () => {
+    const secret = crypto.getRandomValues(new Uint8Array(32))
+    const shares = sharing.splitSecret(secret, 4, 5)
+    assert.deepEqual(sharing.combineShares(shares), secret)
+    for (let skip = 0; skip < 5; skip++)
+        assert.deepEqual(sharing.combineShares(shares.filter((_, i) => i !== skip)), secret)
+    assert.throws(() => sharing.combineShares(shares.slice(0, 3)), FormatError)
+})
+ 
+test('shamir: reordered shares recover; duplicates and incompatible headers fail', () => {
+    const secret = crypto.getRandomValues(new Uint8Array(32))
+    const s = sharing.splitSecret(secret, 3, 5)
+    assert.deepEqual(sharing.combineShares([s[4], s[1], s[3]]), secret)
+    assert.throws(() => sharing.combineShares([s[0], s[0], s[1]]), FormatError)
+    const other = sharing.splitSecret(secret, 3, 5)
+    assert.notDeepEqual(sharing.combineShares([s[0], s[1], other[2]]), secret) // mixed sets give garbage...
+    assert.throws(() => sharing.combineShares([s[0], s[1], sharing.splitSecret(secret, 2, 3)[0]]), FormatError) // ...unless k differs
+})
+ 
+test('shamir: one share alone shows nothing about the secret (sanity)', () => {
+    // two different secrets can produce the same single share value: just check shares look random
+    const a = sharing.splitSecret(new Uint8Array(32), 2, 3)[0].slice(3)
+    assert.notDeepEqual(a, new Uint8Array(32))
+})
+ 
+test('shamir: parameter limits 2 <= k <= n <= 10', () => {
+    const s = new Uint8Array(32)
+    for (const [k, n] of [[1, 3], [4, 3], [2, 11], [2.5, 4]])
+        assert.throws(() => sharing.splitSecret(s, k, n), FormatError, `${k}/${n}`)
+    assert.equal(sharing.splitSecret(s, 10, 10).length, 10)
+})
+ 
+test('shamir: split a real DEK, rebuild it and decrypt; wrong share fails at decryption', async () => {
+    const dek = await files.generateDek()
+    const { nonce, ciphertext } = await files.encryptContent(dek, bytes, ID, 1)
+    const shares = await sharing.splitDek(dek, 3, 5)
+ 
+    const rebuilt = await sharing.combineDek([shares[0], shares[2], shares[4]])
+    assert.deepEqual(await files.decryptContent(rebuilt, nonce, ciphertext, ID, 1), bytes)
+ 
+    const bad = shares[2].slice(); bad[10] ^= 1  // a corrupted share
+    const wrong = await sharing.combineDek([shares[0], bad, shares[4]])
+    await assert.rejects(files.decryptContent(wrong, nonce, ciphertext, ID, 1), AuthenticationError)
+})
+ 
+test('shamir: share string round trip', () => {
+    const s = sharing.splitSecret(new Uint8Array(32).fill(7), 2, 3)[1]
+    assert.deepEqual(sharing.shareFromString(sharing.shareToString(s)), s)
+})

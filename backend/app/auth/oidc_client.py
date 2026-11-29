@@ -118,18 +118,30 @@ def validate_id_token(
 
 class OidcProvider:
     def __init__(
-        self, issuer: str, client_id: str, client_secret: str | None, callback: str, allow_loopback: bool = False
+        self,
+        issuer: str,
+        client_id: str,
+        client_secret: str | None,
+        callback: str,
+        allow_loopback: bool = False,
+        ca_file: str | None = None,
     ):
         self.issuer, self.client_id = issuer, client_id
         self.client_secret, self.callback = client_secret, callback
         self.allow_loopback = allow_loopback
+        # An explicit CA replaces the public trust store (local deployments); None keeps public CAs.
+        self.verify = True if ca_file is None else str(ca_file)
         checked_endpoint(issuer, issuer, allow_loopback)
 
     def _json(self, method: str, endpoint: str, **kwargs) -> dict:
         checked_endpoint(self.issuer, endpoint, self.allow_loopback)
         try:
             with httpx.Client(
-                timeout=5, follow_redirects=False, trust_env=False, headers={"Accept-Encoding": "identity"}
+                timeout=5,
+                follow_redirects=False,
+                trust_env=False,
+                verify=self.verify,
+                headers={"Accept-Encoding": "identity"},
             ) as client:
                 with client.stream(method, endpoint, **kwargs) as response:
                     if response.status_code != 200:

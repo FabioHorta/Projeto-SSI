@@ -115,11 +115,12 @@ export function splitSecret(secret, k, n) {
  * Only the first k shares are used; extra ones are ignored.
  * @param {Uint8Array[]} shares
  * @returns {Uint8Array}
- * @throws {FormatError} too few shares, duplicates, mixed sets, malformed shares
+ * @throws {FormatError} too few shares, duplicate indices or incompatible/malformed headers
  * @throws {UnsupportedVersionError}
  */
 export function combineShares(shares) {
-    if (!Array.isArray(shares) || shares.length === 0) throw new FormatError('no shares')
+    if (!Array.isArray(shares) || shares.length === 0 || shares.length > SHAMIR_MAX_PARTICIPANTS)
+        throw new FormatError('invalid share count')
 
     for (const s of shares) {
         if (!(s instanceof Uint8Array) || s.length < 4) throw new FormatError('malformed share')
@@ -127,14 +128,16 @@ export function combineShares(shares) {
     }
 
     const k = shares[0][1]
+    validateSharingParams(k, SHAMIR_MAX_PARTICIPANTS)
     const len = shares[0].length
-    if (shares.some((s) => s[1] !== k || s.length !== len)) throw new FormatError('shares from different sets')
+    if (shares.some((s) => s[1] !== k || s.length !== len)) throw new FormatError('incompatible share headers')
     if (shares.length < k) throw new FormatError(`need at least ${k} shares`)
 
+    const indices = shares.map((s) => s[2])
+    if (indices.some((x) => x === 0 || x > SHAMIR_MAX_PARTICIPANTS)) throw new FormatError('invalid share index')
+    if (new Set(indices).size !== indices.length) throw new FormatError('duplicate shares')
     const used = shares.slice(0, k)
-    const xs = used.map((s) => s[2])
-    if (xs.some((x) => x === 0)) throw new FormatError('invalid share index')
-    if (new Set(xs).size !== k) throw new FormatError('duplicate shares')
+    const xs = indices.slice(0, k)
 
     const secret = new Uint8Array(len - 3)
     for (let b = 0; b < secret.length; b++) {
