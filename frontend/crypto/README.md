@@ -12,7 +12,7 @@ Source imported from Alessandra's `origin/crypto` commit `33e9c4670f08c2d88738a1
 | `src/files.js` | AES-256-GCM content/metadata encryption and decryption with file/revision/purpose AAD. Initial owner-only revision is 1; metadata uses `format_version`. |
 | `src/key-vault.js` | RSA-OAEP/SHA-256 wrapping, PBKDF2/AES-GCM private-key protection, public export and local fingerprints. Persistence/unlock UI is the caller's responsibility. |
 | `src/signatures.js` | SHA-256 digests and raw P-256 ECDSA signing/verification of canonical owner-only manifests. |
-| *(removed)* | The custom GF(256) Shamir prototype (`frontend/crypto/src/sharing.js`) was removed on 2026-11-27 because no application code used it; it remains in Git history at `4973ecf`. Threshold sharing will use a reviewed library (see `docs/reviews/SHARING-DELETION-DESIGN.md`). |
+| `src/sharing.js` | Shamir secret sharing over GF(256) (Lecture 4), with parameter/header checks and tests. Base for the collective-sharing work (Alessandra); not yet wired into the application. Whether the final threshold path keeps this implementation or switches to the audited `shamir-secret-sharing` library is a team decision recorded in `docs/reviews/SHARING-DELETION-DESIGN.md`. |
 
 Use a modern browser with Web Crypto in a secure context. Tests run on Node 24's Web Crypto; they are not real-browser execution. Canonicalization uses `String.prototype.isWellFormed()` and is a validated schema subset, not claimed as a general RFC 8785 implementation for every JSON number/type.
 

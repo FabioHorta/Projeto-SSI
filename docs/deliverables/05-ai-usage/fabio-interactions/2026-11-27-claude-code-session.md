@@ -264,6 +264,22 @@ Options selected: "Isolated file-demo (Recommended)" and "Prepare review guide (
 
 **Not done:** the OIDC staging client in Authentik, because adding it changes shared identity configuration.
 
+## 10 — Shamir removal reversed
+
+**Human prompts — verbatim**
+
+> "Mas é pa ter shamir ou nao"
+
+> "mas se e para ter shamir pq e que removemos"
+
+> "certo mas estas me a baralhar nao estas a implementar corretamente entao"
+
+**AI response — summary**
+
+The AI acknowledged that its recommendation to remove `sharing.js` was a mistake. It had treated the module as unused code without weighing that threshold sharing is an assignment requirement, and without Alessandra's review. It restored the corrected integration version (from `4973ecf`, with share-count, threshold and index validation), the three constants, the 7 tests and the two gate entries, and updated the documents that described the module as removed.
+
+**Lesson for the critical analysis:** "unused" is not a sufficient reason to delete a teammate's work on a required feature. The owner should decide.
+
 ## Results and limits
 
 - **Implemented and verified here:**
