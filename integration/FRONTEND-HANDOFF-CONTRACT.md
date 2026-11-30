@@ -2,6 +2,8 @@
 
 Status: version 1 candidate for joint sign-off before dependent coding. Scope: the Sprint 01 authenticated owner-only upload and download flow. Direct sharing, threshold sharing, pseudonymous authentication and cryptographic deletion are not part of this interface version.
 
+Reconciliation basis: Benedita aligned this candidate on 2026-11-30 with `origin/crypto` at `95b144e`. This documentation change does not approve the crypto branch. Before sign-off, Alessandra still needs to add the top-level `lockKeyVault`, remove the fetch adapter from `owner-flow.js` and confirm the boundary below; Chloe must implement/confirm the corresponding API-client adapter.
+
 This contract closes two integration boundaries:
 
 1. Chloe calls browser cryptography supplied by Alessandra.
@@ -20,154 +22,162 @@ After sign-off, exported names, field names, encodings, routes and public error 
 
 ### Public browser module
 
-Chloe imports only the following public functions. The implementation modules live under `frontend/crypto/src/` (the current orchestration entry point is `frontend/crypto/src/owner-flow.js`); Alessandra may reorganise internal modules, but these reviewed public exports remain stable.
+Chloe imports the following reviewed boundary from `frontend/crypto/src/owner-flow.js`. The signatures below match the current crypto implementation; `lockKeyVault` is the one required export that Alessandra still needs to add. Alessandra may reorganise internal modules, but these public signatures must not change after sign-off without a reviewed version 2.
 
 ```js
-export async function unlockKeyVault(input)
-export function lockKeyVault(vaultSession)
-export async function prepareOwnerOnlyUpload(input)
-export async function openOwnerOnlyDownload(input)
+export async function registerNewKeyPair({ userId, password, store, api })
+export async function hasKeyVault({ userId, store })
+export async function unlockKeyVault({ userId, password, store })
+export function lockKeyVault(vault)
+export async function fileToUploadInput(file)
+export async function prepareOwnerOnlyUpload({ vault, bytes, filename, mime })
+export function buildUploadRequest(prepared, { csrfToken })
+export async function openOwnerOnlyDownload({
+  vault, fileId, bundle, content, resolveSigningKey
+})
 ```
 
-The module uses the browser Web Crypto API. It must not send network requests, update the DOM, display notifications or decide retry behaviour. Those are Chloe's responsibilities.
+`store` is the IndexedDB implementation returned by `createIndexedDbKeyStore()` from `frontend/crypto/src/key-store.js`; tests may inject its in-memory equivalent. The authenticated `id` returned by `GET /auth/me` is named `userId` at this crypto boundary and is stored as `ownerId` inside an unlocked vault and as `owner_id` on the wire.
 
-### `unlockKeyVault(input)`
-
-Input:
+The crypto module uses the browser Web Crypto API and IndexedDB. It must not define or call `fetch`, construct endpoint URLs, update the DOM, display notifications or decide HTTP retry behaviour. For first-use registration, Chloe supplies the `api` object from `frontend/api/client.js` with exactly these two callbacks:
 
 ```js
 {
-  ownerId,            // authenticated UUID from GET /auth/me
-  password
+  requestKeyChallenge(body), // POST /auth/keys/challenge
+  submitKeyProof(body)       // POST /auth/keys
 }
 ```
 
-Output:
+The callbacks may perform HTTP, but their implementation, CSRF/session handling and safe HTTP errors remain in Chloe's API client. `createKeyRegistrationApi` is therefore not part of the crypto boundary and must be removed from `owner-flow.js`.
+
+### `registerNewKeyPair({ userId, password, store, api })`
+
+This first-use helper returns:
 
 ```js
 {
-  ownerId,            // vault session is bound to this authenticated account
-  vaultSession,       // opaque session object; no private-key bytes exposed
-  rsaKeyId,           // lowercase hyphenated UUID
-  signingKeyId        // lowercase hyphenated UUID
+  userId,
+  rsaKeyId,
+  signingKeyId
 }
 ```
 
-Rules:
+It creates the RSA-OAEP and ECDSA pairs locally, stores the private keys only as password-encrypted blobs, asks the injected API callbacks to register the public JWKs and marks the local record `registered` only after the backend returns the same two key IDs. A staged record is never silently overwritten or replaced with newly generated keys after an uncertain response. The optional `now` clock used by tests is not a view-layer input.
 
-- Select only the IndexedDB bundle bound to `ownerId`; never reuse a previous user's bundle after a session change.
-- Unlock the locally encrypted RSA-OAEP and ECDSA P-256 private keys.
-- Import private keys as non-extractable `CryptoKey` objects when supported.
-- Do not return passwords, PKCS8 bytes or plaintext private-key material.
-- A wrong password rejects with `KEY_UNLOCK_FAILED` and no distinction that helps offline guessing.
+### `unlockKeyVault({ userId, password, store })`
 
-### `lockKeyVault(vaultSession)`
-
-- Remove module references to unlocked keys and invalidate the opaque session.
-- Chloe must remove her reference on logout or user switch.
-- The implementation must not claim guaranteed physical zeroisation of JavaScript memory.
-
-### `prepareOwnerOnlyUpload(input)`
-
-Input:
+The function selects the IndexedDB record bound to `userId` and returns the unlocked `vault` object itself:
 
 ```js
 {
-  file,               // browser File, at most 10 MiB plaintext
-  ownerId,            // authenticated account UUID from GET /auth/me
-  vaultSession        // returned by unlockKeyVault
+  ownerId,            // equals userId from GET /auth/me
+  registered,
+  rsaKeyId,
+  signingKeyId,
+  rsaPublicKey,
+  rsaPrivateKey,
+  signingPublicKey,
+  signingPrivateKey,
+  lock()
 }
 ```
 
-Output:
+The key fields are Web Crypto `CryptoKey` handles, not exported PKCS8 bytes. Chloe treats the returned object as opaque, passes it only to the crypto functions below and never stores it persistently. Private keys are imported as non-extractable when supported. A wrong password, corrupt encrypted bundle or mismatched public/private pair throws `AuthenticationError` without a more specific UI message that would reveal which check failed.
+
+### `lockKeyVault(vault)`
+
+The required top-level helper invalidates the supplied vault, including all four key references and `registered`, and may delegate to the existing `vault.lock()` method. Chloe calls it and removes her own reference on logout, `401`, account switch and page teardown. This is reference invalidation, not a claim of guaranteed physical zeroisation of JavaScript memory.
+
+### `fileToUploadInput(file)`
+
+This conversion helper returns `{bytes, filename, mime}`, where `bytes` is a `Uint8Array`. Chloe passes that result unchanged to `prepareOwnerOnlyUpload` together with the unlocked vault.
+
+### `prepareOwnerOnlyUpload({ vault, bytes, filename, mime })`
+
+The function returns the current implementation shape:
 
 ```js
 {
-  fileId,                    // UUID generated before encryption
-  revision,                  // integer 1
-  contentBytes,              // Uint8Array: ciphertext followed by 16-byte GCM tag
-  encryptedMetadataBytes,    // Uint8Array: canonical UTF-8 JSON envelope
-  manifestBytes,             // Uint8Array: RFC 8785 JCS UTF-8 manifest
-  signatureBase64url,        // 86 characters, raw 64-byte ECDSA r||s
-  wrappedKeyBase64url        // 512 characters, 384-byte RSA ciphertext
+  fileId,
+  operationId,
+  parts: {
+    content,             // Uint8Array: ciphertext followed by the GCM tag
+    encrypted_metadata,  // closed metadata envelope object
+    manifest,            // closed owner-only v1 manifest object
+    signature,           // 86-character base64url raw ECDSA r||s
+    wrapped_key          // 512-character base64url RSA ciphertext
+  }
 }
 ```
 
 Required behaviour:
 
-1. Confirm the vault session belongs to `ownerId`.
-2. Generate a new UUID `fileId`, 32-byte AES DEK and two distinct 12-byte nonces.
+1. Reject a locked, unregistered or malformed vault and use its bound `ownerId`; do not accept a second caller-supplied owner identifier.
+2. Generate a fresh UUID `fileId`, UUID `operationId`, 32-byte AES DEK and two distinct 12-byte nonces.
 3. Encrypt file bytes and `{filename, mime}` separately with AES-256-GCM.
 4. Use the exact JCS AAD fields and purposes defined by the owner-only contract.
 5. Wrap the DEK with the registered 3072-bit RSA-OAEP public key using SHA-256 and MGF1-SHA-256.
 6. Construct the closed version 1 manifest, calculate its three SHA-256 fields and sign its JCS bytes using ECDSA P-256 with SHA-256.
-7. Return prepared immutable bytes. Chloe keeps this result together with one operation UUID for every retry of the same logical upload.
-8. Never log the file bytes, filename, MIME, DEK, private keys, password or decrypted metadata.
+7. Return one prepared object. Chloe retains that exact object, including its `operationId`, for every retry of the same logical upload.
+8. Never log file bytes, filename, MIME, DEK, key material, password or decrypted metadata.
 
-The helper does not create `FormData`, call `fetch`, generate the idempotency key or retry a request.
+`buildUploadRequest(prepared, {csrfToken})` may package those already prepared values into `FormData` and return `{headers, body}`. It must not call `fetch`, regenerate the operation ID, re-encrypt or retry. Chloe's API client performs the HTTP request.
 
-### `openOwnerOnlyDownload(input)`
+### `openOwnerOnlyDownload({ vault, fileId, bundle, content, resolveSigningKey })`
 
-Input:
+Inputs:
 
 ```js
 {
-  ownerId,                    // authenticated account UUID
-  fileId,                     // UUID selected by the UI
-  revision,                   // integer 1
-  contentBytes,               // Uint8Array from GET /files/{id}/content
-  encryptedMetadata,         // parsed object from GET /files/{id}
-  manifest,                  // parsed object from GET /files/{id}
-  signatureBase64url,
-  wrappedKeyBase64url,
-  vaultSession
+  vault,                        // unlocked registered vault
+  fileId,                       // UUID selected by the UI, not trusted from the reply
+  bundle: {
+    encrypted_metadata,
+    manifest,
+    signature,
+    wrapped_key
+  },                            // parsed GET /files/{id} response
+  content,                      // Uint8Array from GET /files/{id}/content
+  resolveSigningKey             // optional trusted lookup for an older signing key ID
 }
 ```
 
-Output only after every verification succeeds:
+Output only after every verification and decryption succeeds:
 
 ```js
 {
-  bytes,              // Uint8Array plaintext
-  filename,           // validated UTF-8 string
-  mime,               // validated ASCII string
   fileId,
-  revision
+  filename,
+  mime,
+  bytes
 }
 ```
 
 Required verification order:
 
-1. Confirm the vault session belongs to `ownerId`.
-2. Validate the closed manifest/envelope schemas, requested file ID, owner ID, revision and key IDs.
-3. Canonicalise the manifest with RFC 8785 JCS and verify the ECDSA signature against the trusted registered signing key.
-4. Verify the content, encrypted-metadata and wrapped-key SHA-256 digests.
-5. Unwrap the DEK locally with the RSA private key.
-6. Reconstruct the exact AAD and decrypt metadata and content with AES-256-GCM.
-7. Treat a failed GCM operation as authentication failure. Return no partial plaintext or usable `Blob`.
-8. Validate filename and MIME after decryption. Chloe creates a download only from the successful output.
+1. Reject a locked, unregistered or malformed vault.
+2. Validate the closed manifest and require the requested file ID, vault owner and RSA key ID to match.
+3. Require the encrypted-metadata nonce to match the signed manifest.
+4. Verify the SHA-256 digests of content, encrypted metadata and wrapped key.
+5. Resolve the manifest signing key from the current vault or the optional trusted key-history callback, then verify the ECDSA signature over JCS bytes.
+6. Unwrap the DEK locally with the vault's RSA private key.
+7. Reconstruct the exact AAD and authenticate/decrypt metadata and content with AES-256-GCM.
+8. Return no partial plaintext or usable `Blob` after any failure. Chloe creates a download only from the successful output.
 
-The server never receives the plaintext DEK or private keys through this interface.
+The server never receives the plaintext DEK, password or private keys through this interface.
 
 ### Stable crypto errors
 
-All public functions reject with an error containing a stable `code`. Chloe maps only the code to safe UI text.
+The current crypto implementation exposes typed errors rather than the earlier unimplemented `error.code` catalogue. Chloe maps only the error class and operation context to fixed safe UI text; she never displays `error.message` directly.
 
-| Code | Meaning | UI action |
+| Error class | Meaning | Safe UI action |
 | --- | --- | --- |
-| `FILE_TOO_LARGE` | Plaintext exceeds 10 MiB | Ask for a smaller file |
-| `INVALID_METADATA` | Filename or MIME violates the contract | Reject before upload |
-| `KEY_VAULT_LOCKED` | Operation needs an unlocked vault | Ask the user to unlock |
-| `KEY_UNLOCK_FAILED` | Password or local encrypted bundle cannot be opened | Show a generic unlock failure |
-| `KEY_NOT_REGISTERED` | Required key ID/version is unavailable | Stop and request key setup |
-| `UNSUPPORTED_FORMAT` | Format version or algorithm is unsupported | Do not attempt decryption |
-| `MANIFEST_INVALID` | Manifest fields/context are invalid | Reject the download |
-| `SIGNATURE_INVALID` | ECDSA verification failed | Reject and report tampering |
-| `DIGEST_MISMATCH` | Received material does not match signed hashes | Reject and report tampering |
-| `KEY_UNWRAP_FAILED` | RSA-OAEP could not recover the DEK | Reject without exposing details |
-| `DECRYPTION_FAILED` | AES-GCM tag/AAD/key validation failed | Reject without creating a file |
+| `LimitError` | File or metadata exceeds a crypto limit | Ask for a smaller/valid file |
+| `AuthenticationError` | Password, stored key pair, digest, signature, RSA unwrap or AES-GCM authentication failed | Show one generic verification/unlock failure and return no file |
+| `FormatError` | Input, vault state, encoding, identifier, manifest or key reference is malformed/unavailable | Reject the operation with a generic invalid-data/key-state message |
+| `UnsupportedVersionError` | Stored or received format version is unsupported | Stop and request a supported version/recovery path |
 
-Unknown crypto failures map to `CRYPTO_OPERATION_FAILED` at the UI boundary. Chloe must not infer success from a partially returned value.
+An unknown failure becomes a generic crypto-operation failure at the UI boundary. Chloe must not infer success from a partially returned value or parse browser-specific exception wording.
 
 ## Boundary 2 Chloe and Matilde
 
@@ -191,19 +201,19 @@ Locked `GET /auth/me` response:
 }
 ```
 
-`id` is the authenticated account UUID and is the `ownerId` used by the browser crypto boundary. `pseudonym` may be `null` for the institutional demonstration account. The frontend must not infer file permission from `role`; every file route still enforces ownership and active state on the backend.
+`id` is the authenticated account UUID. Chloe passes it as `userId` to the crypto boundary; the unlocked vault exposes the same value as `ownerId`, and the wire manifest uses `owner_id`. `pseudonym` may be `null` for the institutional demonstration account. The frontend must not infer file permission from `role`; every file route still enforces ownership and active state on the backend.
 
 The session cookie is `Secure`, `HttpOnly` and unavailable to JavaScript. Chloe keeps `csrf_token` only in current page memory, sends credentials with same-origin requests and clears all user-scoped UI state on logout or `401`.
 
 ### First-use key setup
 
-An authenticated user without a usable local key-vault bundle cannot upload or decrypt owner-only files. The browser performs key setup locally and sends only public keys and proof of possession:
+An authenticated user without a usable local key-vault bundle cannot upload or decrypt owner-only files. Chloe creates one IndexedDB `store`, builds the two-method `api` adapter over her API client and calls `hasKeyVault`, `registerNewKeyPair` or `unlockKeyVault` as appropriate. The browser sends only public keys and proof of possession:
 
 1. Select the IndexedDB bundle strictly by the authenticated `id`. If an active bundle exists, unlock it; never reuse another account's bundle.
-2. If no bundle exists for this account, generate a 3072-bit RSA-OAEP key pair and an ECDSA P-256 signing pair in the browser. Keep both private keys local and persist them only inside the encrypted pending vault bundle.
-3. `POST /auth/keys/challenge` with the public RSA and ECDSA JWKs, the application session cookie, allowed `Origin` and `X-CSRF-Token`.
-4. Decode the returned canonical `association`, sign those exact bytes with the newly generated ECDSA private key, and `POST /auth/keys` with `challenge_id` and the 86-character raw-signature `proof`.
-5. Mark the local bundle active only after the registration response returns the same `rsa_key_id` and `signing_key_id`. A failed or uncertain registration must not silently generate another pair or enable file operations.
+2. If no bundle exists for this account, `registerNewKeyPair({userId, password, store, api})` generates a 3072-bit RSA-OAEP key pair and an ECDSA P-256 signing pair. It keeps both private keys local and persists them only inside the encrypted staged vault record.
+3. The helper calls `api.requestKeyChallenge({rsa_jwk, signing_jwk})`; Chloe's adapter sends `POST /auth/keys/challenge` with the application session cookie, allowed `Origin` and `X-CSRF-Token`.
+4. The crypto helper validates and decodes the returned canonical `association`, signs those exact bytes with the newly generated ECDSA private key and calls `api.submitKeyProof({challenge_id, proof})`; Chloe's adapter sends `POST /auth/keys`.
+5. Mark the local bundle `registered` only after the response returns the same `rsa_key_id` and `signing_key_id`. A failed or uncertain registration must leave a staged record and must not silently generate another pair or enable file operations.
 
 The current API has no key-recovery or active-key discovery route. A missing local bundle for an account that previously registered keys is therefore not automatic first use: the UI must stop and explain that registering a new pair does not recover files encrypted for an unavailable old private key.
 
@@ -238,26 +248,27 @@ Pagination is oldest first. `next_cursor: null` means there are no more pages. A
 
 ### Multipart construction and retry
 
-For one prepared result, Chloe generates one operation UUID and stores both together until a terminal result:
+`prepareOwnerOnlyUpload` returns one operation UUID together with the prepared parts. Chloe retains the whole prepared result unchanged until a terminal result:
 
 ```js
 {
+  fileId,
   operationId,
-  preparedUpload
+  parts
 }
 ```
 
 Construct `POST /files` with exactly these parts:
 
-| Part | Value supplied by Alessandra's helper |
+| Part | Value supplied by `prepared.parts` |
 | --- | --- |
-| `content` | `contentBytes`, `application/octet-stream`, filename `content.bin` |
-| `encrypted_metadata` | `encryptedMetadataBytes`, `application/json`, filename `metadata.json` |
-| `manifest` | `manifestBytes`, `application/json`, filename `manifest.json` |
-| `signature` | `signatureBase64url` ASCII text |
-| `wrapped_key` | `wrappedKeyBase64url` ASCII text |
+| `content` | `content`, `application/octet-stream`, filename `content.bin` |
+| `encrypted_metadata` | JCS serialisation of `encrypted_metadata`, `application/json`, filename `metadata.json` |
+| `manifest` | JCS serialisation of `manifest`, `application/json`, filename `manifest.json` |
+| `signature` | `signature` ASCII text |
+| `wrapped_key` | `wrapped_key` ASCII text |
 
-Headers include `Idempotency-Key: <operationId>` and the session-bound `X-CSRF-Token`. The browser sets the multipart boundary; Chloe must not set the complete `FormData` request's `Content-Type` manually.
+`buildUploadRequest(prepared, {csrfToken})` performs only this deterministic packaging and returns the headers and `FormData`. Headers include `Idempotency-Key: <prepared.operationId>` and the session-bound `X-CSRF-Token`. The browser sets the multipart boundary; Chloe must not set the complete `FormData` request's `Content-Type` manually.
 
 On a transient retry, reuse the same operation ID and the same prepared bytes. Do not call `prepareOwnerOnlyUpload` again. Retry at most three times with approximately 1, 2 and 4 seconds plus jitter, respecting `Retry-After` for retryable `429` or `503 SERVICE_UNAVAILABLE` responses.
 
@@ -298,16 +309,16 @@ Chloe's `frontend/api/client.js` exposes these names to the view layer:
 export function beginLogin()
 export async function getCurrentSession()
 export async function logout(csrfToken)
-export async function createKeyRegistrationChallenge(publicKeys, csrfToken)
-export async function registerKeys(challengeId, proof, csrfToken)
+export async function createKeyRegistrationChallenge(body, csrfToken)
+export async function registerKeys(body, csrfToken)
 export async function listFiles({ limit = 50, cursor = null } = {})
-export async function uploadPreparedFile(operationId, preparedUpload, csrfToken)
+export async function uploadPreparedFile(preparedUpload, csrfToken)
 export async function getUploadStatus(operationId)
 export async function getFileMetadata(fileId)
 export async function getFileContent(fileId)
 ```
 
-`beginLogin()` navigates to `/auth/oidc/login`. All request methods use same-origin URLs and `credentials: "same-origin"`. File API failures become an `ApiError` with `status`, `code`, `message`, `requestId` and optional `retryAfterMs`. Until the authentication error format is unified, key-registration failures use the documented safe status mapping and no fabricated file error code. The client does not translate crypto errors or manipulate the DOM.
+`beginLogin()` navigates to `/auth/oidc/login`. All request methods use same-origin URLs and `credentials: "same-origin"`. Chloe adapts `createKeyRegistrationChallenge` and `registerKeys` to the `requestKeyChallenge(body)` and `submitKeyProof(body)` callbacks passed to `registerNewKeyPair`; the crypto module contains no endpoint or `fetch` implementation. `uploadPreparedFile` uses `buildUploadRequest` and sends its returned body and headers without changing the prepared parts or operation ID. File API failures become an `ApiError` with `status`, `code`, `message`, `requestId` and optional `retryAfterMs`. Until the authentication error format is unified, key-registration failures use the documented safe status mapping and no fabricated file error code. The client does not translate crypto errors or manipulate the DOM.
 
 ## Shared acceptance fixture
 
