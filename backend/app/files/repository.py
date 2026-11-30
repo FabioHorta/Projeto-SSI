@@ -232,10 +232,11 @@ class SqlUploadRepository:
     def _audit_file_event(self, db, owner_id, file_id, action, outcome, metadata):
         """Write the audit row inside the caller's transaction; an audit failure aborts the change."""
         try:
+            owner = db.get(User, owner_id)
             self.audit_writer(
                 db,
                 actor_id=owner_id,
-                actor_label=None,
+                actor_label=owner.pseudonym if owner else None,
                 action=action,
                 resource_type="encrypted_file",
                 resource_id=file_id,
@@ -308,6 +309,11 @@ class SqlUploadRepository:
                 db.expunge(file)
             return file
 
+    def database_now(self):
+        """Return the database clock used for expiring signed file operations."""
+        with self._transaction() as db:
+            return self._now(db)
+
     def list_files(self, owner_id, *, after=None, limit):
         if type(limit) is not int or limit <= 0:
             raise ValueError("A positive page limit is required.")
@@ -329,7 +335,7 @@ class SqlUploadRepository:
     _DELETION_NEXT = {"KE_DESTRUCTION_PENDING": "CLEANUP_PENDING", "CLEANUP_PENDING": "DELETED"}
     _DELETION_AUDIT = {"KE_DESTRUCTION_PENDING": "file.delete.ke_destroyed", "CLEANUP_PENDING": "file.delete.completed"}
 
-    def request_owner_deletion(self, owner_id, file_id):
+    def request_owner_deletion(self, owner_id, file_id, *, authorization=None, request_expires_at=None):
         """Block access, record intent and fix the KE generation in one transaction; idempotent per file.
 
         The caller must already have verified the owner's signed deletion request. Collective files
@@ -345,6 +351,9 @@ class SqlUploadRepository:
             )
             if file is None:
                 raise ResourceNotAccessible
+            now = self._now(db)
+            if request_expires_at is not None and now >= request_expires_at:
+                raise UploadReservationConflict()
             existing = db.get(FileDeletion, file_id)
             if existing is not None:
                 return existing.state
@@ -353,10 +362,10 @@ class SqlUploadRepository:
             version = re.fullmatch(r"vault:v([1-9][0-9]{0,8}):.+", file.protected_envelope or "")
             if version is None:
                 raise UploadDependencyUnavailable()
-            now = self._now(db)
             self._audit_file_event(
                 db, owner_id, file_id, "file.delete.intent", AuditOutcome.SUCCESS,
-                {"revision": file.revision, "key_version": int(version.group(1))},
+                {"revision": file.revision, "key_version": int(version.group(1)),
+                 **(authorization or {})},
             )
             file.status, file.tombstoned_at = "TOMBSTONED", now
             db.add(FileDeletion(

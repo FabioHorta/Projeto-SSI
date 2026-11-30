@@ -6,7 +6,7 @@ from sqlalchemy import pool
 from alembic import context
 from app.config import settings
 from app.models import Base
-from app.auth import oidc_models, key_models
+from app.auth import oidc_models, key_models, anonymous_models
 from app.files import persistence_models
 
 # this is the Alembic Config object, which provides access to the values within the .ini file in use.
@@ -20,7 +20,8 @@ if config.config_file_name is not None:
 target_metadata = Base.metadata
 _feature_metadata = (oidc_models.OidcState, key_models.RegisteredKey,
                      key_models.KeyRegistrationChallenge, persistence_models.EncryptedFile,
-                     persistence_models.UploadOperation)
+                     persistence_models.UploadOperation, anonymous_models.AnonymousInvitation,
+                     anonymous_models.AnonymousLoginChallenge)
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:

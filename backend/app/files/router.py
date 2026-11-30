@@ -20,6 +20,7 @@ from .schemas import (CONTENT_MAX_BYTES, CONTENT_MIN_BYTES, ENCRYPTED_METADATA_M
     FILE_CURSOR_MAX_LENGTH, FILE_PAGE_DEFAULT_LIMIT, FILE_PAGE_MAX_LIMIT,
     MANIFEST_MAX_BYTES, SIGNATURE_ENCODED_LENGTH, WRAPPED_KEY_ENCODED_LENGTH,
     TOTAL_REQUEST_MAX_BYTES, OwnerOnlyUploadParts, FileRef, FileListResponse,
+    SignedOwnerDeletion,
     FileMetadataResponse, UploadAcceptedResponse, PendingUploadStatus, CompletedUploadStatus,
     FailedUploadStatus, ErrorCode, ErrorResponse, validate_multipart_part_names, validate_part_payload_size)
 
@@ -241,6 +242,25 @@ def create_file_router(*, service_dependency, session_dependency, csrf_dependenc
             result = _ref(resource)
             return JSONResponse(result.model_dump(mode='json'), status_code=201,
                 headers={'Location': '/files/' + str(result.file_id), 'Cache-Control': 'no-store'})
+        except FileServiceError as error:
+            return _problem(error.code)
+        except ResourceNotAccessible:
+            return _problem(ErrorCode.NOT_FOUND)
+        except Exception:
+            return _problem(ErrorCode.SERVICE_UNAVAILABLE)
+
+    @router.post('/files/{file_id}/deletion', status_code=202)
+    def request_deletion(file_id: str, body: SignedOwnerDeletion,
+                         loaded=Depends(csrf_dependency), service=Depends(service_dependency)):
+        """Verify the owner's signed request and enqueue the existing deletion worker state machine."""
+        try:
+            owner, identifier = _owner(loaded), _uuid(file_id)
+            state = service.request_deletion(owner, identifier, body)
+            return JSONResponse(
+                {"file_id": str(identifier), "request_id": str(body.signed_request.request_id), "state": state},
+                status_code=202,
+                headers={"Cache-Control": "no-store"},
+            )
         except FileServiceError as error:
             return _problem(error.code)
         except ResourceNotAccessible:
