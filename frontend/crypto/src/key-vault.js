@@ -38,7 +38,7 @@ export const generateRsaKeyPair = () =>
         modulusLength: RSA_OAEP_MODULUS_LENGTH_BITS,
         publicExponent: RSA_PUBLIC_EXPONENT,
         hash: SHA_256
-    }, true, ['wrapKey', 'unwrapKey'])
+    }, true, ['wrapKey', 'unwrapKey', 'encrypt', 'decrypt'])
 
 /**
  * Wraps (encrypts) the file DEK with the owner's RSA public key.
@@ -111,7 +111,7 @@ const importParams = (keyType) => {
  * @returns {Promise<CryptoKey>}
  */
 export async function importPublicKey(spkiB64, keyType) {
-    const usages = keyType === 'rsa' ? ['wrapKey'] : ['verify']
+    const usages = keyType === 'rsa' ? ['wrapKey', 'encrypt'] : ['verify']
     try {
         return await crypto.subtle.importKey('spki', fromBase64Url(spkiB64), importParams(keyType), true, usages)
     } catch (e) {
@@ -212,6 +212,6 @@ export async function importPrivateKeyEncrypted(blob, password) {
         throw new AuthenticationError('wrong password or corrupted key')
     }
  
-    const usages = blob.key_type === 'rsa' ? ['unwrapKey'] : ['sign']
+    const usages = blob.key_type === 'rsa' ? ['unwrapKey', 'decrypt'] : ['sign']
     return crypto.subtle.importKey('pkcs8', pkcs8, importParams(blob.key_type), false, usages)
 }

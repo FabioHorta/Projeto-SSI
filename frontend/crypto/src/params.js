@@ -14,6 +14,7 @@
 // General purpose
 export const NONCE_LENGTH_BYTES = 12
 export const FORMAT_VERSION = 1
+export const SHARED_FILE_FORMAT_VERSION = 2 // v2 shared (threshold) files; FORMAT_VERSION stays 1 for owner-only
 export const MAX_MIME_BYTES = 127                  // ASCII
 export const ENCRYPTION_ALGORITHM_ID = "AES-256-GCM" // Accepted owner-only wire identifier.
 

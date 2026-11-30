@@ -27,24 +27,24 @@ import * as sharing from '../crypto/src/sharing.js'
 const ID = crypto.randomUUID()
 const bytes = crypto.getRandomValues(new Uint8Array(1000))
 const flip = (u8, i = 0) => { const c = u8.slice(); c[i] ^= 1; return c }
- 
+
 
 // encoding.js tests ----------------------------------------------------------------------------------
 test('canonicalize: sorted keys, no whitespace, arrays keep order', () => {
     assert.equal(canonicalize({ b: 1, a: [2, { d: 1, c: 2 }] }), '{"a":[2,{"c":2,"d":1}],"b":1}')
 })
- 
+
 test('canonicalize: rejects floats and undefined', () => {
     assert.throws(() => canonicalize({ a: 1.5 }), FormatError)
     assert.throws(() => canonicalize({ a: undefined }), FormatError)
 })
- 
+
 test('base64url: known value and round trip', () => {
     const b = new Uint8Array([251, 255, 1])
     assert.equal(toBase64Url(b), '-_8B')
     assert.deepEqual(fromBase64Url('-_8B'), b)
 })
- 
+
 test('base64url: rejects padding, bad characters, bad length, non-canonical tail', () => {
     for (const bad of ['AA==', 'A+/A', 'A', 'AB'])
         assert.throws(() => fromBase64Url(bad), FormatError, bad)
@@ -61,7 +61,7 @@ test('content: round trip', async () => {
 test('content: tampered ciphertext / tag, wrong key, wrong id, wrong revision all fail', async () => {
     const dek = await files.generateDek()
     const { nonce, ciphertext } = await files.encryptContent(dek, bytes, ID, 1)
-    
+
     await assert.rejects(files.decryptContent(dek, nonce, flip(ciphertext), ID, 1), AuthenticationError)
     await assert.rejects(files.decryptContent(dek, nonce, flip(ciphertext, ciphertext.length - 1), ID, 1), AuthenticationError)
     await assert.rejects(files.decryptContent(await files.generateDek(), nonce, ciphertext, ID, 1), AuthenticationError)
@@ -105,14 +105,14 @@ test('purpose binding: metadata ciphertext cannot be opened as content', async (
     await assert.rejects(
         files.decryptContent(dek, fromBase64Url(env.nonce), fromBase64Url(env.ciphertext), ID, 1),
         AuthenticationError)
-    })
-    
+})
+
 // key-vault.js tests ----------------------------------------------------------------------------------------
 test('rsa: wrap / unwrap gives a DEK that decrypts the content', async () => {
     const { publicKey, privateKey } = await vault.generateRsaKeyPair()
     const dek = await files.generateDek()
     const { nonce, ciphertext } = await files.encryptContent(dek, bytes, ID, 1)
-    
+
     const wrapped = await vault.wrapDek(dek, publicKey)
     assert.equal(wrapped.length, 384)
     const dek2 = await vault.unwrapDek(wrapped, privateKey)
@@ -131,12 +131,12 @@ test('rsa: another private key or tampered wrap fails', async () => {
 test('private key blob: right password works, wrong password / tampering fail', async () => {
     const { publicKey, privateKey } = await vault.generateRsaKeyPair()
     const blob = await vault.exportPrivateKeyEncrypted(privateKey, 'correct horse', 'rsa')
-    
+
     const restored = await vault.importPrivateKeyEncrypted(blob, 'correct horse')
     const dek = await files.generateDek()
     const dek2 = await vault.unwrapDek(await vault.wrapDek(dek, publicKey), restored)
     assert.ok(dek2)
-    
+
     await assert.rejects(vault.importPrivateKeyEncrypted(blob, 'wrong'), AuthenticationError)
     const t = { ...blob, ciphertext: toBase64Url(flip(fromBase64Url(blob.ciphertext))) }
     await assert.rejects(vault.importPrivateKeyEncrypted(t, 'correct horse'), AuthenticationError)
@@ -190,7 +190,7 @@ test('manifest: altered field, altered signature, other key all rejected', async
     const { manifest, ecdsa } = await sampleManifest()
     const s = await sig.signManifest(ecdsa.privateKey, manifest)
     const other = await sig.generateSigningKeyPair()
-    
+
     await assert.rejects(sig.verifyManifest(ecdsa.publicKey, { ...manifest, owner_id: crypto.randomUUID() }, s), AuthenticationError)
     await assert.rejects(sig.verifyManifest(ecdsa.publicKey, manifest, toBase64Url(flip(fromBase64Url(s)))), AuthenticationError)
     await assert.rejects(sig.verifyManifest(other.publicKey, manifest, s), AuthenticationError)
@@ -209,7 +209,7 @@ test('manifest: unknown / missing fields and bad digests are rejected', async ()
 
 test('sha256Hex: known vector ("abc")', async () => {
     assert.equal(await sig.sha256Hex(utf8Encode('abc')),
-    'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
+        'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
 })
 
 // sharing.js tests ----------------------------------------------------------------------------------------
@@ -221,7 +221,7 @@ test('shamir: any 4 of 5 recover, all 5 recover, 3 do not', () => {
         assert.deepEqual(sharing.combineShares(shares.filter((_, i) => i !== skip)), secret)
     assert.throws(() => sharing.combineShares(shares.slice(0, 3)), FormatError)
 })
- 
+
 test('shamir: reordered shares recover; duplicates and incompatible headers fail', () => {
     const secret = crypto.getRandomValues(new Uint8Array(32))
     const s = sharing.splitSecret(secret, 3, 5)
@@ -231,33 +231,33 @@ test('shamir: reordered shares recover; duplicates and incompatible headers fail
     assert.notDeepEqual(sharing.combineShares([s[0], s[1], other[2]]), secret) // mixed sets give garbage...
     assert.throws(() => sharing.combineShares([s[0], s[1], sharing.splitSecret(secret, 2, 3)[0]]), FormatError) // ...unless k differs
 })
- 
+
 test('shamir: one share alone shows nothing about the secret (sanity)', () => {
     // two different secrets can produce the same single share value: just check shares look random
     const a = sharing.splitSecret(new Uint8Array(32), 2, 3)[0].slice(3)
     assert.notDeepEqual(a, new Uint8Array(32))
 })
- 
+
 test('shamir: parameter limits 2 <= k <= n <= 10', () => {
     const s = new Uint8Array(32)
     for (const [k, n] of [[1, 3], [4, 3], [2, 11], [2.5, 4]])
         assert.throws(() => sharing.splitSecret(s, k, n), FormatError, `${k}/${n}`)
     assert.equal(sharing.splitSecret(s, 10, 10).length, 10)
 })
- 
+
 test('shamir: split a real DEK, rebuild it and decrypt; wrong share fails at decryption', async () => {
     const dek = await files.generateDek()
     const { nonce, ciphertext } = await files.encryptContent(dek, bytes, ID, 1)
     const shares = await sharing.splitDek(dek, 3, 5)
- 
+
     const rebuilt = await sharing.combineDek([shares[0], shares[2], shares[4]])
     assert.deepEqual(await files.decryptContent(rebuilt, nonce, ciphertext, ID, 1), bytes)
- 
+
     const bad = shares[2].slice(); bad[10] ^= 1  // a corrupted share
     const wrong = await sharing.combineDek([shares[0], bad, shares[4]])
     await assert.rejects(files.decryptContent(wrong, nonce, ciphertext, ID, 1), AuthenticationError)
 })
- 
+
 test('shamir: share string round trip', () => {
     const s = sharing.splitSecret(new Uint8Array(32).fill(7), 2, 3)[1]
     assert.deepEqual(sharing.shareFromString(sharing.shareToString(s)), s)
