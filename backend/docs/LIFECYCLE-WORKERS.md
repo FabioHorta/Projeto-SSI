@@ -35,7 +35,7 @@ Each transition writes its audit event in the same transaction (`file.delete.ke_
 
 ## Checkpoint upload (DEC6) (`app/audit_checkpoints.py`)
 
-`SupabaseCheckpointStore.put(sequence, bytes)` POSTs to `storage/v1/object/<bucket>/checkpoints/<sequence>.json` with `x-upsert: false`, over HTTPS only and without following redirects. An existing object raises `CheckpointAlreadyStored`; it is never overwritten, and the verifier must compare it. Any unconfirmed outcome raises `CheckpointUnavailable`, and the checkpoint stays `PENDENTE`. Creating and signing checkpoints, and the `PENDENTE`/`ANCORADO` bookkeeping, belong to Dani's audit writer.
+`SupabaseCheckpointStore.put(sequence, bytes)` POSTs to `storage/v1/object/<bucket>/checkpoints/<sequence>.json` with `x-upsert: false`, over HTTPS only and without following redirects. An existing object raises `CheckpointAlreadyStored`; it is never overwritten, and the verifier must compare it. Any unconfirmed outcome raises `CheckpointUnavailable`, and the checkpoint stays `PENDENTE`. Creating and signing checkpoints, and the `PENDENTE`/`ANCORADO` bookkeeping, belong to Daniel's audit writer.
 
 ## Sharing envelopes (`app/files/envelopes.py`)
 

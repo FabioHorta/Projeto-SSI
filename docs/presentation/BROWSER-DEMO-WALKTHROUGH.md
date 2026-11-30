@@ -1,6 +1,6 @@
 # Browser demonstration walkthrough
 
-Owner: Benedita. Driver: Chloe. Technical handoffs: Matilde for authentication and authorisation, Alessandra for browser cryptography, Fábio for infrastructure and storage, Dani for audit and negative evidence.
+Owner: Benedita. Driver: Chloe. Technical handoffs: Matilde for authentication and authorisation, Alessandra for browser cryptography, Fábio for infrastructure and storage, Daniel for audit and negative evidence.
 
 Status: rehearsal script. Mark each result with actual evidence before using it in the final presentation. A planned or partially implemented step must not be presented as completed.
 
@@ -26,7 +26,7 @@ The core path is owner-only. Direct sharing, threshold sharing, pseudonymous aut
 | Matilde | Explains Authentik/OIDC, the application session and the second-user denial |
 | Alessandra | Explains AES-GCM, RSA-OAEP, the signed manifest and why tampering fails |
 | Fábio | Confirms the entry path, private storage and service health without exposing credentials |
-| Dani | Confirms the expected audit/negative evidence and records actual results |
+| Daniel | Confirms the expected audit/negative evidence and records actual results |
 
 Only one person drives the browser. Other speakers do not take control mid-step unless the rehearsal explicitly assigns a handover.
 
@@ -210,7 +210,7 @@ Expected result:
 - Direct access returns the same generic `404 NOT_FOUND` response as a missing resource.
 - No encrypted metadata, filename, ciphertext or wrapper is released to the other user.
 
-Speaker cue for Matilde and Dani:
+Speaker cue for Matilde and Daniel:
 
 - The generic response prevents file-ID enumeration and the denied attempt is audited without logging secrets.
 
@@ -282,8 +282,8 @@ Complete this table during the final full rehearsal.
 | Paginated owner list |  |  | Chloe and Matilde |  | No |
 | Upload and status |  |  | Chloe and Fábio |  | No |
 | Download and byte equality |  |  | Chloe and Alessandra |  | No |
-| Second-user denial |  |  | Matilde and Dani |  | No |
-| Tampering rejection |  |  | Alessandra and Dani |  | No |
+| Second-user denial |  |  | Matilde and Daniel |  | No |
+| Tampering rejection |  |  | Alessandra and Daniel |  | No |
 | Idempotent retry |  |  | Chloe and Fábio |  | No |
 | Scope statement |  |  | Benedita |  | No |
 

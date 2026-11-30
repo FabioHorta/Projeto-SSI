@@ -37,7 +37,7 @@ Two focused read-only AI reviews found no remaining evidenced blocker in the rev
 1. Matilde and Fabio: actual Authentik client/issuer/redirect configuration, reviewed public origin/proxy/networking and live browser session/CSRF round trip. Guarded Docker endpoints remain localhost/internal; successful build is not public readiness.
 2. Fabio: reservation-aware handoff to the separate KE provisioner and actual restricted TLS MinIO/OpenBao integration. Missing KE cannot be auto-created by runtime and keeps upload pending.
 3. Chloe and Alessandra: browser crypto/key vault, exact byte interoperability and UI/API integration; the excluded crypto branch is not silently fixed or counted as delivered.
-4. Dani: final audit format/verifier/checkpoints, independent negative/end-to-end evidence and fault testing. Read authorisation audit does not attest successful client delivery/decryption.
+4. Daniel: final audit format/verifier/checkpoints, independent negative/end-to-end evidence and fault testing. Read authorisation audit does not attest successful client delivery/decryption.
 5. Benedita and component owners: human review and corrections to this increment and the five deliverable drafts. Direct/threshold sharing, pseudonymous enrolment/login and cryptographic deletion remain separate requirements.
 
 The 48 reviewed source/test/doc files were copied byte-for-byte to local main; the full 355-test/24-subtest backend suite then passed again against the disposable database using those exact main files. No Git index, commit or push was changed.

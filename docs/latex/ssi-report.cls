@@ -99,7 +99,7 @@
     {\large\itshape Perdeu-se na Cloud \textendash{} Deliverable \ssi@number\par}
     \vspace{0.7cm}
     {\normalsize Alessandra \textperiodcentered{} Benedita \textperiodcentered{} Chloe
-     \textperiodcentered{} Dani \textperiodcentered{} Fábio \textperiodcentered{} Matilde\par}
+     \textperiodcentered{} Daniel \textperiodcentered{} Fábio \textperiodcentered{} Matilde\par}
     \vspace{0.15cm}
     {\small\itshape Universidade da Beira Interior, Faculdade de Engenharia, Departamento de Informática\par}
     \vspace{0.6cm}

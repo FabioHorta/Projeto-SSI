@@ -1,7 +1,7 @@
 # Deliverable 3 — Security Technologies, Mechanisms and Protocols
 
 **Project:** Perdeu-se na Cloud  
-**Coordinator:** Alessandra; contributors: Fábio, Matilde and Dani  
+**Coordinator:** Alessandra; contributors: Fábio, Matilde and Daniel  
 **Version:** Working draft, 2026-11-27. Cryptographic and human review pending.
 
 **AI usage declaration:** Fábio used Codex to consolidate this mechanism analysis from team decisions and technical documentation. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document ([record](../05-ai-usage/fabio-interactions/2026-11-27-claude-code-session.md)). It does not establish that the described controls are all implemented or independently reviewed. See [Deliverable 5](../05-ai-usage/REPORT.md).
@@ -91,7 +91,7 @@ flowchart TB
     DEL[Deletion worker destroys KE] -. all envelopes unreadable .-> DB
 ```
 
-**Read path (proposed 2026-11-27, pending Alessandra and Dani):** metadata reads remove the KE layer and verify the stored manifest, metadata and wrapper digests and the ECDSA signature without fetching the ciphertext; `content_sha256` is verified on every content read and again by the browser.
+**Read path (proposed 2026-11-27, pending Alessandra and Daniel):** metadata reads remove the KE layer and verify the stored manifest, metadata and wrapper digests and the ECDSA signature without fetching the ciphertext; `content_sha256` is verified on every content read and again by the browser.
 
 Deletion destroys all relevant versions of the per-file KE, then maintains a tombstone and consistent audit/result state and cleans retained objects/shares as appropriate. Setting a flag, revoking a session, rotating a key or deleting only the S3 object is not proof of cryptographic erasure. Ordinary database/object backups must not carry recoverable KE snapshots within the claimed deletion boundary.
 
@@ -119,11 +119,11 @@ File authorisation derives identity from a validated session and checks policy/s
 
 ## 8. Audit integrity and independent verification
 
-The design chains canonical event records with SHA-256 and authenticates checkpoints with a dedicated signing identity. Events include opaque actor/file identifiers, action/outcome and sequence context without plaintext keys or file content. Serialisation and transactional sequence allocation must avoid forks under concurrent writers; the exact durable writer/verifier interface remains a Dani/Matilde integration task.
+The design chains canonical event records with SHA-256 and authenticates checkpoints with a dedicated signing identity. Events include opaque actor/file identifiers, action/outcome and sequence context without plaintext keys or file content. Serialisation and transactional sequence allocation must avoid forks under concurrent writers; the exact durable writer/verifier interface remains a Daniel/Matilde integration task.
 
 Supabase is selected for separately administered signed checkpoints, with a private bucket and restricted insert-only uploader, no service-role/admin credential on the application host, no upsert and an independent read verifier. Proposed cadence is 20 confirmed events or 1 minute. Retention until assessment plus 30 days is a baseline subject to confirmed course dates/account limits, not WORM enforcement.
 
-**Write-once anchor (implemented 2026-11-29):** as an alternative or complement to Supabase, checkpoints can be written to a MinIO bucket with Object Lock in COMPLIANCE mode. The anchor writer can only put objects, named `chain/sequence-sha256.json`. In the demonstration, rewriting the checkpoint, deleting the locked version (also with the governance bypass) and shortening the retention were all refused, including for the MinIO administrator, and the original bytes stayed intact (evidence `demo-worm.txt`). This protects against the storage administrator, not against someone who controls the host disks. The writer that produces the signed checkpoints is part of Dani's audit work.
+**Write-once anchor (implemented 2026-11-29):** as an alternative or complement to Supabase, checkpoints can be written to a MinIO bucket with Object Lock in COMPLIANCE mode. The anchor writer can only put objects, named `chain/sequence-sha256.json`. In the demonstration, rewriting the checkpoint, deleting the locked version (also with the governance bypass) and shortening the retention were all refused, including for the MinIO administrator, and the original bytes stayed intact (evidence `demo-worm.txt`). This protects against the storage administrator, not against someone who controls the host disks. The writer that produces the signed checkpoints is part of Daniel's audit work.
 
 ```mermaid
 flowchart LR
@@ -165,4 +165,4 @@ Verified course references from the supplied theoretical PDFs (page numbers refe
 | Pedro R. M. Inácio, Lecture 5, section 2, PDF page 5, 2026/27 | Reference monitor, complete mediation, access-control models and audit | Supports checking policy on every protected operation; the application has not been formally proved to satisfy all reference-monitor properties. |
 | Pedro R. M. Inácio, Lecture 9, PDF pages 1–2, 2026/27 | System/attacker modelling, requirements and attack trees | Supports explicit boundaries, residual risks and the requirement-to-test matrix. |
 
-These course files remain in the user-supplied materials; they are not redistributed in the repository by this task. Exact further lecture/laboratory references for AES-GCM, password derivation and transport mechanisms still need verification rather than assumed coverage. Alessandra reviews parameters/library choices, Matilde auth/key registration, Dani audit/adversarial properties and Fábio operational assumptions. Consult the course materials alongside the technical sources above and the [consolidated decisions](../../history/architecture/Decisoes_Consolidadas.docx).
+These course files remain in the user-supplied materials; they are not redistributed in the repository by this task. Exact further lecture/laboratory references for AES-GCM, password derivation and transport mechanisms still need verification rather than assumed coverage. Alessandra reviews parameters/library choices, Matilde auth/key registration, Daniel audit/adversarial properties and Fábio operational assumptions. Consult the course materials alongside the technical sources above and the [consolidated decisions](../../history/architecture/Decisoes_Consolidadas.docx).

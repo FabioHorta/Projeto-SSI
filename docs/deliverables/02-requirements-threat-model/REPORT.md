@@ -1,7 +1,7 @@
 # Deliverable 2 — Functional and Security Requirements and Threat Model
 
 **Project:** Perdeu-se na Cloud  
-**Coordinator:** Matilde; supporting reviewers: Alessandra and Dani  
+**Coordinator:** Matilde; supporting reviewers: Alessandra and Daniel  
 **Version:** Working draft, 2026-11-27. Human validation pending.
 
 **AI usage declaration:** Fábio used Codex to organise existing requirements and attack analysis into this draft. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document ([record](../05-ai-usage/fabio-interactions/2026-11-27-claude-code-session.md)). This includes the anonymity/traceability analysis that informs FR-02. The requirement IDs below are editorial identifiers for traceability, not additional team-approved functionality. See [Deliverable 5](../05-ai-usage/REPORT.md).
@@ -139,6 +139,6 @@ Before final approval, the team must confirm: pseudonymous challenge consumption
 
 ## 7. Review and acceptance
 
-Matilde validates requirement feasibility and auth/API behavior; Alessandra checks crypto/threshold assumptions; Dani reviews adversarial cases and residual risks. Benedita checks coverage against the assignment, and Fábio/Chloe verify infrastructure/browser boundaries. Human names, date and accepted amendments must be recorded only after the actual review.
+Matilde validates requirement feasibility and auth/API behavior; Alessandra checks crypto/threshold assumptions; Daniel reviews adversarial cases and residual risks. Benedita checks coverage against the assignment, and Fábio/Chloe verify infrastructure/browser boundaries. Human names, date and accepted amendments must be recorded only after the actual review.
 
 Sources: assignment sections 1.3 and 4; professor's threshold clarification supplied by Fábio; [consolidated decisions](../../history/architecture/Decisoes_Consolidadas.docx); [accepted baseline](../../architecture/DECISIONS.md); [owner-only contract](../../architecture/OWNER-ONLY-CONTRACT.md). This traceability must accompany the final bibliography/course references.

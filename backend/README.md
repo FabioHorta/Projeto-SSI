@@ -201,7 +201,7 @@ Results obtained on 2026-11-24 with the password/JWT prototype (backend revision
   can be revoked.)
 - The limit is five failures per IP/pseudonym pair and 50 per IP in a 15-minute rolling window. Registration allows five attempts per IP per hour. The in-memory limiters are size-bounded, reset when the process restarts, and are not shared across workers; there is no global account lockout.
 - Behind a local ngrok agent, Uvicorn should trust only the actual proxy, for example `--proxy-headers --forwarded-allow-ips=127.0.0.1,::1` when the agent connects over loopback. Never trust forwarded headers from `*`. Fábio still needs to confirm the demo network topology and launch command.
-- Event serialization and audit hash chaining are provisional until the team agrees on the contract with Dani.
+- Event serialization and audit hash chaining are provisional until the team agrees on the contract with Daniel.
 
 ## Running the tests
 
@@ -337,7 +337,7 @@ variables (defaults shown):
 - The `__Host-` cookie requires `Secure`. Some browsers do not store Secure cookies over
   plain `http://localhost`; use the HTTPS demo address if the cookie is not kept.
 - OIDC login/session creation appends the shared audit atomically. Logout auditing,
-  the final audit contract and external checkpoints still require Dani's review.
+  the final audit contract and external checkpoints still require Daniel's review.
 - `SameSite=Lax` alone does not stop cross-site requests from being sent; the CSRF token
   and `Origin` checks are required. These flags do not prevent XSS from acting through a
   user's session.

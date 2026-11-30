@@ -158,7 +158,7 @@ Inspect logs locally when necessary; redact credentials, session values, shares 
 | Upload recovery interfaces | [backend/UPLOAD-RECOVERY.md](../backend/UPLOAD-RECOVERY.md) |
 | Team-dependent integration work | [Fabio integration plan](../docs/history/planning/FABIO-INTEGRATION-PLAN.md), [team objectives](../docs/history/planning/OBJECTIVES-BY-NEXT-SPRINT.md) |
 
-Fabio owns infrastructure operation and its handover. Matilde's auth/models/migrations/config integration, Alessandra's crypto, Dani's audit, Chloe's UI/API and Benedita's contract reviews remain sprint work; this manual does not implement or authorize their changes.
+Fabio owns infrastructure operation and its handover. Matilde's auth/models/migrations/config integration, Alessandra's crypto, Daniel's audit, Chloe's UI/API and Benedita's contract reviews remain sprint work; this manual does not implement or authorize their changes.
 
 ## Validation of this consolidation
 

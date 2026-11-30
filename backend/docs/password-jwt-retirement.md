@@ -45,7 +45,7 @@ Not part of the retirement (already the target design): `sessions.py`, `csrf.py`
 | Sanitised 422 without echoing values (`errors.py`) | Stays; applies to every route |
 | Request size limits (`request_limits.py`) | Stays; paths and limits reviewed for the new endpoints |
 | Rate limiter classes (`rate_limit.py`) | Class code stays; login/registration instances go with the routes; reused for challenge and callback endpoints |
-| Fail-closed audit (503 if the audit write fails) | Pattern kept; event types change with Dani's contract |
+| Fail-closed audit (503 if the audit write fails) | Pattern kept; event types change with Daniel's contract |
 | 503 on database failure | Already in the session dependencies |
 | Concurrency and fail-closed test patterns | Ported to the new endpoints' tests |
 
@@ -133,7 +133,7 @@ Until OIDC works, no real login path exists. Therefore:
 | D2 | Final names: `GET /auth/me` carries the CSRF token and `/auth/session` is removed. Does the frontend already use `/auth/session`? | Chloe |
 | D3 | Is any server-side password hashing needed in the final design? If not, `security.py` and the Argon2 dependencies go | Alessandra, Benedita |
 | D4 | `.env.example`, the README and each developer's local `.env` drop `JWT_SECRET_KEY` (no setup script or environment check references it) | Fábio |
-| D5 | Audit events `auth.login` / `auth.register` disappear; new session and OIDC events follow Dani's contract. Old rows stay in `audit_log` | Dani |
+| D5 | Audit events `auth.login` / `auth.register` disappear; new session and OIDC events follow Daniel's contract. Old rows stay in `audit_log` | Daniel |
 
 ## Acceptance evidence
 

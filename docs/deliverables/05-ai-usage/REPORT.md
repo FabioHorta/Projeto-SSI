@@ -2,7 +2,7 @@
 
 **Project:** Perdeu-se na Cloud  
 **Responsible AI users:** Benedita and Fábio  
-**Independent human critics:** Matilde, Chloe, Alessandra and Dani  
+**Independent human critics:** Matilde, Chloe, Alessandra and Daniel  
 **Version:** Working draft, 2026-11-27. Human critical review and comparison with original conversations pending.
 
 ## 1. Purpose and reporting method
@@ -50,7 +50,7 @@ Quoted prompts below come from the available user conversation or dated records.
 
 **AI response — summary:** created closed version-1 Pydantic schemas, strict encodings/bounds and owner-only access policies. Other sharing modes and inactive files are denied in this phase rather than treated as implemented access modes.
 
-**Evidence and limits:** 21 positive/negative tests were recorded. No router, cryptographic verifier, real persistent upload or complete authentication flow was produced by that increment. The [preserved record](benedita-interactions/2026-11-25-owner-only-schemas-permissions.md) names Matilde, Alessandra, Dani and Fábio review topics as pending.
+**Evidence and limits:** 21 positive/negative tests were recorded. No router, cryptographic verifier, real persistent upload or complete authentication flow was produced by that increment. The [preserved record](benedita-interactions/2026-11-25-owner-only-schemas-permissions.md) names Matilde, Alessandra, Daniel and Fábio review topics as pending.
 
 ### 4.3 Upload recovery and truthful state
 
@@ -98,7 +98,7 @@ Quoted prompts below come from the available user conversation or dated records.
 
 **AI response — summary:** explained pseudonymity as the assignment's “anonimato… sem prejuízo… rastreabilidade”; added an exact path-and-value gitleaks exception instead of bypassing the hook; implemented and measured two read-path changes (metadata reads no longer fetch ciphertext; paginated listing) and rejected a proposed index on `EXPLAIN` evidence; concluded that the assignment assesses design documents rather than a working implementation and recommended freezing implementation.
 
-**Corrections and limits:** the AI's own initial test baseline and benchmark double were wrong and were corrected; measurements use in-memory MinIO/OpenBao doubles. The metadata-read change is a security trade-off awaiting Alessandra and Dani. These AI outputs were not independently human-reviewed at the time of recording.
+**Corrections and limits:** the AI's own initial test baseline and benchmark double were wrong and were corrected; measurements use in-memory MinIO/OpenBao doubles. The metadata-read change is a security trade-off awaiting Alessandra and Daniel. These AI outputs were not independently human-reviewed at the time of recording.
 
 **Later in the same session:** the AI merged Chloe's frontend update and fixed four defects in it; wrote a real-service end-to-end test that exposed a privilege bug in its own deletion code; diagnosed a red CI run caused by merge-conflict markers committed during a manual merge; and built an isolated file deployment. It also lost the unseal key of its first demo OpenBao instance through a wrong response field and had to recreate it. Fábio chose the isolated deployment over using the project OpenBao and deferred the Authentik staging client; these choices are listed for the human review register.
 
@@ -135,7 +135,7 @@ suggestions.*
 | Create the OIDC staging client by changing the shared Authentik configuration | Changed | A separately named client was created, so the working login demo was not altered |
 | The AI implements the browser frontend | Rejected | The frontend is Chloe's responsibility; the AI provided a contract review and integration guidance |
 | Merge `.env.auth` into `.env` | Rejected | Kept separate so each process receives only the secrets it needs |
-| Let the metadata route skip reading the ciphertext | Implemented as a proposal pending Alessandra and Dani | It is a security trade-off, not only a performance change |
+| Let the metadata route skip reading the ciphertext | Implemented as a proposal pending Alessandra and Daniel | It is a security trade-off, not only a performance change |
 | Commit archived worktrees with the secret-scanning hook disabled | Blocked by the tool's safety check; redone with the hook enabled | Secret scanning must not be bypassed |
 
 ### 5.2 Main prompts selected for this deliverable
@@ -160,7 +160,7 @@ and are proposed as the main ones; the remaining dated records stay as supportin
 | Cryptography, representation and sharing/deletion | Alessandra | To be recorded with checked parameters/vectors | Pending |
 | Authentication, schemas, persistence and API | Matilde | To be recorded against actual branch/commit | Pending |
 | Browser UX, key handling and safe rendering | Chloe | To be recorded against actual caller flows | Pending |
-| Threats, audit, adversarial tests and residual risk | Dani | To be recorded with independent criticism | Pending |
+| Threats, audit, adversarial tests and residual risk | Daniel | To be recorded with independent criticism | Pending |
 
 Use explicit **accepted / corrected / rejected**, reasons, reviewer and date. Preserve the original suggestion or a faithful summary alongside the correction. Do not fill this table with generated endorsements.
 

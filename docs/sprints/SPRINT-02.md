@@ -11,7 +11,7 @@ documents (i)–(v) and a presentation of about 10 minutes with no more than 12 
 2. the frontend contract is signed and the browser demo works end to end;
 3. the five PDFs and the slides are ready for a final read-through.
 
-**Role rule:** only Benedita and Fábio use AI. Alessandra and Dani (attackers) and Matilde and Chloe (reviewers)
+**Role rule:** only Benedita and Fábio use AI. Alessandra and Daniel (attackers) and Matilde and Chloe (reviewers)
 write their parts **by hand, without AI**. Every section carries `<!-- author: X; reviewer: Y -->`
 (see [docs/latex/README.md](../latex/README.md)).
 
@@ -41,8 +41,8 @@ write their parts **by hand, without AI**. Every section carries `<!-- author: X
 | --- | --- | --- | --- | --- |
 | (iii) Crypto design: key hierarchy, why AES-256-GCM / RSA-OAEP-3072 / ECDSA P-256 / PBKDF2, Shamir k-of-n, rejected alternatives | Alessandra | None | Section with author/reviewer line; consistent with `params.js` | In progress (Shamir library paragraph added) |
 | (ii) Attack scenarios on the crypto (stolen password, envelope reuse, collusion below k, compromised key) | Alessandra | None | Each scenario has an SR link and a mitigation in (iii) | Not started |
-| (iv) Test definitions: for each security requirement, procedure, expected result, acceptance criterion and evidence file | Dani | Evidence pack | Every SR has at least one test; evidence cited by file name | Not started |
-| (ii) Attack scenarios on audit and storage (log tampering, checkpoint deletion, malicious admin) and the test that detects each | Dani | None | Linked to (iv) test IDs | Not started |
+| (iv) Test definitions: for each security requirement, procedure, expected result, acceptance criterion and evidence file | Daniel | Evidence pack | Every SR has at least one test; evidence cited by file name | Not started |
+| (ii) Attack scenarios on audit and storage (log tampering, checkpoint deletion, malicious admin) and the test that detects each | Daniel | None | Linked to (iv) test IDs | Not started |
 | (ii) Authentication and session requirements, OIDC flow, CSRF, anonymity vs. traceability | Matilde | None | Section with author/reviewer line | Not started |
 | (v) Independent critique of the AI drafts of (ii) and (iii) | Matilde | Drafts | List of errors/changes, added to the table in report 5, section 5.1 | Not started |
 | (i) User flows: upload, share, download, delete; client-side vs. server-side; security error messages | Chloe | None | Section with author/reviewer line | Not started |
@@ -57,7 +57,7 @@ write their parts **by hand, without AI**. Every section carries `<!-- author: X
 | --- | --- | --- | --- | --- |
 | Slides (no more than 12, about 10 minutes, section 1.5 structure) | Benedita | Reports drafted | Includes the AI declaration, roles, (i)–(v), changed AI suggestions and critical analysis slides | Not started |
 | AI slides: declaration, element (v), changed chatbot suggestions | Fábio | 5.1 confirmed | Handed to Benedita | Not started |
-| Re-run the evidence (`infra/collect-evidence.py`) on the final commit | Dani | Final merge | New dated folder, all PASS | Not started |
+| Re-run the evidence (`infra/collect-evidence.py`) on the final commit | Daniel | Final merge | New dated folder, all PASS | Not started |
 | Build the PDFs and read them through | Everyone | All sections | No missing sections or broken tables; AI declaration on reports (i)–(iv) | Not started |
 | Check Moodle filenames, format and deadline (each late day costs 0.5) | Benedita | None | Written in this file | Not started |
 

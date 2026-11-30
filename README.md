@@ -19,9 +19,9 @@ A cloud file storage system with advanced sharing. Documentation is the main pri
 | Alessandra | Cryptography, key management, Shamir's Secret Sharing, cryptographic deletion, and attack analysis |
 | Matilde | Python/FastAPI backend, authentication, access control, and review |
 | Chloe | HTML/CSS/JavaScript frontend, API integration, and review |
-| Dani | Audit logging, security testing, and attack scenarios |
+| Daniel | Audit logging, security testing, and attack scenarios |
 
-AI users: Benedita and Fábio. Attackers: Alessandra and Dani. Reviewers: Matilde and Chloe. Roles remain fixed throughout the project.
+AI users: Benedita and Fábio. Attackers: Alessandra and Daniel. Reviewers: Matilde and Chloe. Roles remain fixed throughout the project.
 
 Only Fábio and Benedita may interact directly with AI tools for project tasks, including coding assistants. Other members may receive, implement, analyse, and critically review the outputs provided by these two members, without directly using AI for those tasks. Every pull request must include the AI usage declaration in the [PR template](.github/pull_request_template.md), identifying direct use, received outputs, the relevant interaction record, and human review. This is a team responsibility rule; the template does not automatically detect or block AI use.
 
@@ -48,7 +48,7 @@ Python/FastAPI, HTML/CSS/JavaScript (without React), PostgreSQL, MinIO, Docker C
 | `crypto/` | Alessandra |
 | `backend/` | Matilde |
 | `frontend/` | Chloe |
-| `security/` | Dani |
+| `security/` | Daniel |
 | `integration/` | The whole team |
 | `docs/deliverables/` | Owners of the five deliverables |
 | `docs/sprints/` | The whole team |

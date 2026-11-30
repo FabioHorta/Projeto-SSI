@@ -1,6 +1,6 @@
 # Infrastructure integration contract
 
-Status: proposed by Fábio; review with Matilde, Alessandra, and Dani before application integration.
+Status: proposed by Fábio; review with Matilde, Alessandra, and Daniel before application integration.
 
 ## Hosting model
 
@@ -24,7 +24,7 @@ Hostnames such as `postgres` and `minio` are for containers, not for the fronten
 - Fábio: services, volumes, service connectivity, local configuration, and deployment documentation.
 - Matilde: database schema/migrations, application authentication and authorisation, API, and database transactions.
 - Alessandra: encryption, decryption, keys, secret shares, and the conditions for cryptographic deletion.
-- Dani: audit event format, integrity verification, and security validation.
+- Daniel: audit event format, integrity verification, and security validation.
 - Chloe: browser interface and API integration. Browser code must never contain PostgreSQL or MinIO administrator credentials.
 
 The backend must use a dedicated restricted database role and restricted storage identity before integration. The existing `.env` identities are local infrastructure administrators and must not be copied into frontend configuration. Names and privileges of application identities are pending agreement; they have not been provisioned.

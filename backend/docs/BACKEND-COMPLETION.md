@@ -14,7 +14,7 @@ Date: 2026-11-27. Implemented by Codex at Fabio's request, on top of Matilde's b
 
 The server verifies the actual manifest signature, canonical bytes, hashes and registered key context. It cannot verify successful RSA decryption by the client or perform browser AES-GCM: private keys and the DEK remain client-side. Reads verify the complete stored bundle before returning protected bytes. This also means a metadata read fetches/verifies the bounded ciphertext; performance under concurrent load has not been measured.
 
-The backend stores only encrypted metadata/ciphertext, canonical signed context, key references and the Transit-protected RSA wrapper. Read audit actions mean **authorised release**, not proof that a browser received or decrypted bytes. The shared audit writer is used; external signed checkpoints and Dani's final independent verifier remain separate work.
+The backend stores only encrypted metadata/ciphertext, canonical signed context, key references and the Transit-protected RSA wrapper. Read audit actions mean **authorised release**, not proof that a browser received or decrypted bytes. The shared audit writer is used; external signed checkpoints and Daniel's final independent verifier remain separate work.
 
 ## Configuration and deployment gates
 
@@ -31,4 +31,4 @@ The container guard retains its reviewed localhost public origin and internal st
 
 The [validation record](../../docs/reviews/BACKEND-COMPLETION-VALIDATION-2026-11-27.md) distinguishes real disposable PostgreSQL and Linux image checks from cryptographic tests using storage/KMS doubles. No existing service/data/credential was changed. Tests use synthetic credentials and generated keys only.
 
-Chloe still needs the real session/CSRF/API UI and browser key management/encryption, working with Alessandra on interoperable bytes and test vectors. Matilde reviews migrations, OIDC deployment and session/key endpoints. Fabio integrates the restricted provisioning handoff and runtime configuration. Dani reviews audit semantics, concurrency/failure tests and external checkpoint evidence. Benedita checks contracts, diagrams and report consistency. Sharing, pseudonymous enrolment/login and cryptographic deletion remain outside this owner-only increment.
+Chloe still needs the real session/CSRF/API UI and browser key management/encryption, working with Alessandra on interoperable bytes and test vectors. Matilde reviews migrations, OIDC deployment and session/key endpoints. Fabio integrates the restricted provisioning handoff and runtime configuration. Daniel reviews audit semantics, concurrency/failure tests and external checkpoint evidence. Benedita checks contracts, diagrams and report consistency. Sharing, pseudonymous enrolment/login and cryptographic deletion remain outside this owner-only increment.

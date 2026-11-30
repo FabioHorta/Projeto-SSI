@@ -8,7 +8,7 @@ Owner: Fabio. Implemented against mandatory interfaces on 2026-11-26. No persist
 - app/files/upload_ports.py: typed internal records and mandatory repository/crypto/wrapping/storage interfaces. These are not ORM models or new normative wire schemas.
 - tests/upload_fakes.py: synthetic test doubles only; application code never imports them.
 
-The coordinator implements only the upload method, not the entire FileService. A future concrete request-scoped service must compose this coordinator with owner-scoped read/list/status/metadata methods and the existing router. No changes were made to Benedita's schemas, Matilde's models/config/main/migrations, Alessandra's crypto or Dani's audit implementation.
+The coordinator implements only the upload method, not the entire FileService. A future concrete request-scoped service must compose this coordinator with owner-scoped read/list/status/metadata methods and the existing router. No changes were made to Benedita's schemas, Matilde's models/config/main/migrations, Alessandra's crypto or Daniel's audit implementation.
 
 ## Flow and invariants
 
@@ -53,11 +53,11 @@ Implement UploadRepository with the existing SQLAlchemy engine/migration history
 
 In-memory test locking is not proof of database concurrency, process-crash durability or real lease expiration. Apply migrations/review the real adapter before binding the router.
 
-## Audit handover: Dani and Matilde
+## Audit handover: Daniel and Matilde
 
-complete must atomically persist the encrypted artifacts, append the shared durable success event, set the file ACTIVE and mark the operation completed. Use the same database transaction and Dani's existing/planned writer, not a second chain or a callback after commit. Bind event idempotency to the logical upload (owner, operation and file/revision), not a globally assumed unique client operation UUID. fail similarly records the required failure event and terminal/quarantine state; unavailable audit cannot be treated as successful durable failure logging.
+complete must atomically persist the encrypted artifacts, append the shared durable success event, set the file ACTIVE and mark the operation completed. Use the same database transaction and Daniel's existing/planned writer, not a second chain or a callback after commit. Bind event idempotency to the logical upload (owner, operation and file/revision), not a globally assumed unique client operation UUID. fail similarly records the required failure event and terminal/quarantine state; unavailable audit cannot be treated as successful durable failure logging.
 
-The coordinator deliberately does not prescribe Dani's canonical audit bytes or create his event schema. If audit cannot share the activation transaction, the team must first design/review an equivalent durable protocol; calling two independent writes is insufficient.
+The coordinator deliberately does not prescribe Daniel's canonical audit bytes or create his event schema. If audit cannot share the activation transaction, the team must first design/review an equivalent durable protocol; calling two independent writes is insufficient.
 
 ## Crypto/wrapping handover: Alessandra and Fabio
 

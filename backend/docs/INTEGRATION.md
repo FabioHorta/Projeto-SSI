@@ -10,7 +10,7 @@ Owner: Matilde. Status: draft for team review. It describes what exists in the
 | `app/main.py`, `app/auth/*` | Matilde | Deliver a router; Matilde includes it |
 | `app/models.py`, `alembic/versions/*` | Matilde | Request schema changes (fields, constraints) through a review; do not add models or migrations on your own branch |
 | `app/config.py`, `app/db.py` | Matilde (existing code) | Propose service-specific settings in a focused change; no second settings class and no second engine |
-| `app/audit/*` | Dani | Auth currently has a provisional writer in `app/auth/audit.py`; there must be one audit chain |
+| `app/audit/*` | Daniel | Auth currently has a provisional writer in `app/auth/audit.py`; there must be one audit chain |
 | `app/files/*` (router, storage) | Fábio | Schemas and policies come from Benedita |
 
 ## Adding a router

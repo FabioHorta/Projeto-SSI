@@ -57,6 +57,6 @@ Uvicorn will use one worker, four concurrent requests, no reload, disabled proxy
 
 - Matilde: integrate source/dependencies/settings, router registration, OIDC and agreed migrations; never replace her shared modules from infrastructure code.
 - Fabio: eventually build/test the actual image and runtime mounts after approval; concrete file service, durable retries and storage/KMS wiring.
-- Alessandra: cryptographic verification and trusted-key interface; Dani: durable audit; Benedita: normative contract/policy review; Chloe: real authenticated API/crypto UI.
+- Alessandra: cryptographic verification and trusted-key interface; Daniel: durable audit; Benedita: normative contract/policy review; Chloe: real authenticated API/crypto UI.
 
 No actual image startup, container secret readability, connectivity, proxy behavior, migrations or end-to-end upload has been verified by this preparation. The focused read-only AI source review found no critical/important defects; it was not a human review and could not independently execute tests in its environment.

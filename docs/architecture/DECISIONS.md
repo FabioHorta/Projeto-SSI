@@ -14,9 +14,9 @@ Purpose: make retries safe when storage succeeds but the response is lost. The o
 - Add GET `/uploads/{operation_id}`. Only its owner can query it. After completion it identifies the resource; failed/pending results have safe codes and no secrets.
 - Keep terminal idempotency results at least 24 hours; do not expire unresolved operations. Persistent unique file IDs/revisions prevent duplicate resources even after idempotency cache expiry. Clients must not reuse old keys for new uploads.
 - Automatically retry only transient transport/server failures, at most three retries with approximately 1, 2 and 4 seconds delay plus small jitter. Respect Retry-After for 429/503; do not retry validation/authorisation/conflict errors blindly. Poll status every 2 seconds for up to 30 seconds, then offer a manual status check rather than claiming failure/success prematurely.
-- Persist operation state before external effects; incomplete resources stay inaccessible. Fábio/Matilde define compensation and reconciliation, with Dani defining intent/result audit events. This does not promise exactly-once execution across independent services.
+- Persist operation state before external effects; incomplete resources stay inaccessible. Fábio/Matilde define compensation and reconciliation, with Daniel defining intent/result audit events. This does not promise exactly-once execution across independent services.
 
-Owners: Fábio and Matilde, with Chloe for retry UI and Dani for audit semantics. Tests: concurrent identical requests, changed payload, lost response, partial failure, status access by another user and recovery after restart.
+Owners: Fábio and Matilde, with Chloe for retry UI and Daniel for audit semantics. Tests: concurrent identical requests, changed payload, lost response, partial failure, status access by another user and recovery after restart.
 
 ## 2 Exact message representation
 
@@ -58,21 +58,21 @@ Purpose: reproduce the tested services and restrict the impact of compromised cr
 - Propose daily encrypted database/object backups while actively developing, with a documented isolated restore test. Do not assume this frequency or backup retention proves crypto-shredding. Separate KMS recovery policy is a blocking requirement before a deletion guarantee: no automatic KE snapshots/exports in ordinary app backups, no recoverable historical KE allowed within the claimed guarantee. If recoverable host/KMS snapshots cannot be ruled out, label deletion conditional.
 - Explain each concrete Compose/ACL parameter before applying it. No public tunnel, identity provider or KMS installation follows automatically from adopting this baseline.
 
-Owners: Fábio deploys, Matilde validates auth/DB compatibility, Alessandra reviews KMS/deletion, Dani reviews exposure and restore evidence.
+Owners: Fábio deploys, Matilde validates auth/DB compatibility, Alessandra reviews KMS/deletion, Daniel reviews exposure and restore evidence.
 
 ## 5 Supabase checkpoint configuration
 
 Purpose: keep an independently protected reference against which the application's audit history can be checked. Separate administration and insert-only credentials reduce what a compromised application host can rewrite. Signatures, trusted key history and sequence checks authenticate that reference; private storage or filenames alone do not. Frequent checkpoints reduce the final unanchored segment, but do not prove that an event was originally logged. Retention keeps evidence available for assessment; Supabase project-administrator control remains an explicit trust limitation.
 
-- Separate project administered by Dani; proposed private bucket `audit-checkpoints`. The application end-user authentication remains Authentik/ECDSA; Supabase authentication here is only for dedicated service access.
+- Separate project administered by Daniel; proposed private bucket `audit-checkpoints`. The application end-user authentication remains Authentik/ECDSA; Supabase authentication here is only for dedicated service access.
 - Proposed uploader: dedicated Supabase Auth service identity, restricted by RLS to INSERT under the approved bucket/chain prefix. Obtain renewable access through the reviewed service login mechanism. Never provision a service-role/admin key on the application host. Validate the exact policy/auth path before relying on it.
 - Object path: chain_id/zero-padded-sequence-checkpoint-digest.json, containing a signed canonical checkpoint. No upsert, UPDATE or DELETE for the uploader. Policies must reject replacement/duplicate paths; issuer/verifier check chain/sequence/signature and detect forks rather than assuming path naming proves truth.
 - Independent verifier has scoped read/list access and trusted audit public keys obtained separately from the backend. Do not use an unsigned `latest.json` as the source of truth. Require monotonic trusted references and report missing/stale/inconsistent evidence.
-- Proposed retention: until final assessment plus 30 days; Dani confirms the actual assessment date and any course retention obligations before scheduling cleanup. This is administrative retention, not proven WORM. Do not store document content or plaintext keys here.
+- Proposed retention: until final assessment plus 30 days; Daniel confirms the actual assessment date and any course retention obligations before scheduling cleanup. This is administrative retention, not proven WORM. Do not store document content or plaintext keys here.
 - Keep the consolidated checkpoint cadence of 20 confirmed events or 1 minute; retry pending submissions and use its proposed freshness/heartbeat alerts. Distinguish durable local audit from externally anchored audit, including during outages.
-- Before provisioning: confirm Dani's account/access, region, plan limits and budget. No paid plan or chargeable resource without a confirmed spending limit. Test upload, denied update/delete/upsert, independent read/verification, invalid signatures, missing checkpoints and external outage.
+- Before provisioning: confirm Daniel's account/access, region, plan limits and budget. No paid plan or chargeable resource without a confirmed spending limit. Test upload, denied update/delete/upsert, independent read/verification, invalid signatures, missing checkpoints and external outage.
 
-Owners: Dani administers/verifies; Fábio connects the restricted uploader; Matilde/Dani integrate durable event and pending-checkpoint behaviour. The administrator trust limitation remains explicit in the report.
+Owners: Daniel administers/verifies; Fábio connects the restricted uploader; Matilde/Daniel integrate durable event and pending-checkpoint behaviour. The administrator trust limitation remains explicit in the report.
 
 ## 6 Sprint commitment and integration checkpoints
 
@@ -81,7 +81,7 @@ Purpose: avoid individually working modules that fail when connected. The midpoi
 - Core deliverable: authenticated owner-only encrypted upload/download, another user's access denied, tampering rejected, durable basic audit and documented results. Institutional OIDC first; pseudonymous ECDSA preparation in parallel, not falsely reported complete.
 - Keep threshold/direct sharing, crypto-shredding and advanced monitoring as later phase work unless the team explicitly accepts additional capacity. No missing KMS/anchoring feature may be described as implemented.
 - Propose a mid-sprint integration checkpoint and an end-sprint review. Dates and available hours must come from the team, not be invented. At the midpoint, require one shared API/crypto fixture and successful calls across the real component boundary.
-- Pair reviews: Matilde/Benedita on contracts and access policy; Chloe/Alessandra on browser crypto; Matilde/Fábio on DB/storage; Matilde/Dani on audit integration. Fábio/Benedita maintain AI records; other members independently review without directly using AI for project tasks.
+- Pair reviews: Matilde/Benedita on contracts and access policy; Chloe/Alessandra on browser crypto; Matilde/Fábio on DB/storage; Matilde/Daniel on audit integration. Fábio/Benedita maintain AI records; other members independently review without directly using AI for project tasks.
 - Done requires code, documented interface, meaningful positive/negative test evidence, human review and relevant deliverable updates. A draft PR being unmergeable does not establish required-check protection; validate the actual repository rule separately.
 - Track owner, blocker and next action for incomplete items. Preserve completed work and avoid recreating config/db/auth modules already present in `backend/app/`.
 

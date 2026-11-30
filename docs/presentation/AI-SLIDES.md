@@ -18,7 +18,7 @@ Pending before use: Fábio and Benedita confirm the rows of report 5, sections 5
   - Fábio: OpenAI Codex and Claude Code (Anthropic, Claude Opus 5.5).
   - Benedita: OpenAI Codex.
 - **For:** infrastructure and integration code, tests, contracts, review support and drafting the reports.
-- **Not AI:** the attackers' and reviewers' sections (Alessandra, Dani, Matilde and Chloe), the role split and the final decisions.
+- **Not AI:** the attackers' and reviewers' sections (Alessandra, Daniel, Matilde and Chloe), the role split and the final decisions.
 - Declared in every deliverable except (v), and in this presentation.
 
 **Speaker notes**

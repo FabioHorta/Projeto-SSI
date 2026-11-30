@@ -1,6 +1,6 @@
 # 04 ? Validation Plan
 
-Owner: Dani, supported by Alessandra and Matilde.
+Owner: Daniel, supported by Alessandra and Matilde.
 
 [Read the report](REPORT.md). Status: substantive working draft dated 2026-11-27; human review, factual completion where marked and final submission formatting remain pending.
 

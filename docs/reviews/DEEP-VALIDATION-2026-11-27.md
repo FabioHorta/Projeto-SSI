@@ -26,7 +26,7 @@ Severity in this report: **P2** = meaningful correctness/security-control defect
 
 **Impact:** bursts exceed the intended limit and can amplify expensive password work. The already documented process-local/restart limitation is separate from this race.
 
-**Proposed correction:** atomically check and reserve/account an attempt before expensive work; define how successful/in-flight attempts are handled. Add concurrent route/limiter tests and preserve bounded storage and clear retry semantics. **Owner:** Matilde; Dani reviews adversarial coverage.
+**Proposed correction:** atomically check and reserve/account an attempt before expensive work; define how successful/in-flight attempts are handled. Add concurrent route/limiter tests and preserve bounded storage and clear retry semantics. **Owner:** Matilde; Daniel reviews adversarial coverage.
 
 ### DV-02 — P2: integer-only file fields accept booleans/floats
 

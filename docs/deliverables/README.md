@@ -7,9 +7,9 @@ These five English Markdown reports assemble existing team decisions and evidenc
 | Deliverable | Report | Coordinator / support |
 | --- | --- | --- |
 | 1. System technical description | [REPORT.md](01-technical-description/REPORT.md) | Benedita / Fabio, Chloe |
-| 2. Requirements and threat model | [REPORT.md](02-requirements-threat-model/REPORT.md) | Matilde / Alessandra, Dani |
-| 3. Security mechanisms and protocols | [REPORT.md](03-security-mechanisms/REPORT.md) | Alessandra / Fabio, Matilde, Dani |
-| 4. Validation plan and available evidence | [REPORT.md](04-validation-plan/REPORT.md) | Dani / Alessandra, Matilde; Fabio supplies infrastructure evidence |
+| 2. Requirements and threat model | [REPORT.md](02-requirements-threat-model/REPORT.md) | Matilde / Alessandra, Daniel |
+| 3. Security mechanisms and protocols | [REPORT.md](03-security-mechanisms/REPORT.md) | Alessandra / Fabio, Matilde, Daniel |
+| 4. Validation plan and available evidence | [REPORT.md](04-validation-plan/REPORT.md) | Daniel / Alessandra, Matilde; Fabio supplies infrastructure evidence |
 | 5. AI usage and critical analysis | [REPORT.md](05-ai-usage/REPORT.md) | Benedita and Fabio / independent criticism by the other members |
 
 ## Reading and source precedence
