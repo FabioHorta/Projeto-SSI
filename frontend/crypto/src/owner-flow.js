@@ -8,14 +8,16 @@
  * |            and docs/reviews/OWNER-FLOW-INTEGRATION-DESIGN.md):     |
  * |              - registerNewKeyPair   create + register keys         |
  * |              - unlockKeyVault       password -> usable keys        |
+ * |              - lockKeyVault         drop the keys held in memory   |
  * |              - prepareOwnerOnlyUpload   file -> the 5 upload parts |
  * |              - openOwnerOnlyDownload    verified bytes back        |
  * |                                                                    |
  * | Drafted, to review with others                                     |
  * |                                                                    |
  * | No new algorithm: everything here calls files.js, key-vault.js and |
- * | signatures.js. Network calls are NOT made here except through the  |
- * | small `api` adapter passed to registerNewKeyPair.                  |
+ * | signatures.js. No network access here: registerNewKeyPair only     |
+ * | calls the two api callbacks the caller injects (HTTP lives in      |
+ * | the frontend API client).                                          |
  * ======================================================================
 */
 
@@ -116,7 +118,8 @@ function checkChallenge(challenge, { userId, rsaJwk, signingJwk, now }) {
  * @param {string} p.userId    authenticated account UUID (from the session)
  * @param {string} p.password  local vault password (not the SSO password)
  * @param {object} p.store     createIndexedDbKeyStore() / createMemoryKeyStore()
- * @param {object} p.api       { requestKeyChallenge(body), submitKeyProof(body) }
+ * @param {object} p.api       injected by the API client, no HTTP in this module:
+ *                             { requestKeyChallenge(body), submitKeyProof(body) }
  * @param {() => number} [p.now] clock in ms (tests)
  * @returns {Promise<{userId:string, rsaKeyId:string, signingKeyId:string}>}
  */
@@ -180,29 +183,6 @@ export async function discardUnregisteredVault({ userId, store }) {
         throw new FormatError('this vault may already be registered; it cannot be discarded safely')
     await store.remove(userId)
     return true
-}
-
-/**
- * Minimal fetch-based adapter for the two key-registration endpoints. Cookie
- * session + X-CSRF-Token; the browser adds the Origin header itself.
- * Errors carry only the HTTP status (nothing from the response is echoed).
- */
-export function createKeyRegistrationApi({ csrfToken, baseUrl = '', fetchImpl = globalThis.fetch }) {
-    if (typeof csrfToken !== 'string' || csrfToken.length === 0) throw new FormatError('csrf token required')
-    const post = async (path, body) => {
-        const response = await fetchImpl(`${baseUrl}${path}`, {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
-            body: JSON.stringify(body)
-        })
-        if (!response.ok) throw new Error(`key registration request failed (HTTP ${response.status})`)
-        return response.json()
-    }
-    return {
-        requestKeyChallenge: (body) => post('/auth/keys/challenge', body),
-        submitKeyProof: (body) => post('/auth/keys', body)
-    }
 }
 
 // ---- 2. unlockKeyVault ------------------------------------------------------------
@@ -282,6 +262,19 @@ export async function unlockKeyVault({ userId, password, store }) {
         }
     }
     return vault
+}
+
+/**
+ * Invalidates an unlocked vault: drops all four key references and clears
+ * `registered`, so every later crypto call with it fails. Call it on logout,
+ * a 401, an account switch and page teardown, and drop your own reference.
+ * This is reference invalidation, not guaranteed zeroisation of JS memory.
+ * Safe to call on an already locked vault.
+ * @param {object} vault from unlockKeyVault
+ */
+export function lockKeyVault(vault) {
+    if (!vault || typeof vault.lock !== 'function') throw new FormatError('invalid vault')
+    vault.lock()
 }
 
 function requireUsableVault(vault) {

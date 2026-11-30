@@ -5,7 +5,7 @@ import { AuthenticationError, FormatError, LimitError } from '../crypto/src/erro
 import { createMemoryKeyStore } from '../crypto/src/key-store.js';
 import {
     buildUploadRequest, discardUnregisteredVault, hasKeyVault, openOwnerOnlyDownload,
-    prepareOwnerOnlyUpload, registerNewKeyPair, unlockKeyVault,
+    lockKeyVault, prepareOwnerOnlyUpload, registerNewKeyPair, unlockKeyVault,
 } from '../crypto/src/owner-flow.js';
 import { MAX_PLAINTEXT_BYTES } from '../crypto/src/params.js';
 import * as signatures from '../crypto/src/signatures.js';
@@ -146,6 +146,27 @@ test('lock() drops every key reference and blocks further use', async () => {
     vault.lock();
     assert.equal(vault.rsaPrivateKey, null);
     await assert.rejects(prepareOwnerOnlyUpload({ vault, bytes: textBytes('x'), filename: 'a', mime: 'a/b' }), FormatError);
+});
+
+test('lockKeyVault invalidates the vault and rejects non-vaults', async () => {
+    const vault = await unlockKeyVault({ userId: ownerA, password: PASSWORD, store });
+    lockKeyVault(vault);
+    assert.equal(vault.rsaPrivateKey, null);
+    assert.equal(vault.signingPrivateKey, null);
+    assert.equal(vault.rsaPublicKey, null);
+    assert.equal(vault.signingPublicKey, null);
+    assert.equal(vault.registered, false);
+    await assert.rejects(prepareOwnerOnlyUpload({ vault, bytes: textBytes('x'), filename: 'a', mime: 'a/b' }), FormatError);
+    assert.doesNotThrow(() => lockKeyVault(vault));
+    assert.throws(() => lockKeyVault(null), FormatError);
+});
+
+test('owner-flow.js makes no network calls and exports no fetch adapter', async () => {
+    const mod = await import('../crypto/src/owner-flow.js');
+    assert.equal('createKeyRegistrationApi' in mod, false);
+    const { readFile } = await import('node:fs/promises');
+    const src = await readFile(new URL('../crypto/src/owner-flow.js', import.meta.url), 'utf8');
+    assert.equal(/\bfetch\b/.test(src.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')), false);
 });
 
 // ---- upload / download --------------------------------------------------------
