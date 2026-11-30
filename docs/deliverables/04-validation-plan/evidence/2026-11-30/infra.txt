@@ -1,0 +1,12 @@
+# Infrastructure tests (unittest)
+# commit 63884db, 2026-11-30 01:38 UTC
+# command (from .): python.exe -m unittest discover -s infra -p test_*.py
+# exit code 0
+
+Already unsealed; no share requested.
+{"sealed": true, "progress": 1, "threshold": 2}
+..............................................................................
+----------------------------------------------------------------------
+Ran 78 tests in 12.481s
+
+OK

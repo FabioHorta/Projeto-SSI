@@ -93,15 +93,15 @@ sequenceDiagram
     participant D as PostgreSQL
     participant K as OpenBao
     participant S as MinIO
-    B->>B: Generate file ID, DEK, distinct nonces; encrypt content and metadata
-    B->>B: RSA-wrap DEK; hash parts; sign canonical manifest
+    B->>B: Generate file ID, DEK, distinct nonces, encrypt content and metadata
+    B->>B: RSA-wrap DEK, hash parts, sign canonical manifest
     B->>A: POST /files + session + CSRF + Idempotency-Key
     A->>A: Validate identity, policy, registered keys, signature, hashes and limits
     A->>D: Reserve operation/file revision in pending state
     A->>K: Apply per-file KE layer to RSA wrapper
     A->>S: Store ciphertext under opaque object reference
     A->>D: Persist references, required audit and activate transactionally
-    A-->>B: 201 only after completion; otherwise 202 pending or safe error
+    A-->>B: 201 only after completion, otherwise 202 pending or safe error
 ```
 
 The database, KMS and object store are not a single transaction. Reservations, persistent operation state, fencing and reconciliation must prevent duplicate activation, stale workers and false success after partial failures. The backend completion adds the persistent repository, registered-key cryptographic verification and shared transactional audit binding. Disposable PostgreSQL concurrency/rollback tests passed; actual restricted storage/KMS and the separate KE provisioning handoff remain live integration gates. See [completion evidence](../../reviews/BACKEND-COMPLETION-VALIDATION-2026-11-27.md).

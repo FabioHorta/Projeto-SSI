@@ -1,0 +1,7 @@
+# Isolated file demo: OIDC login, CSRF, logout, revoked-session replay
+# commit 63884db, 2026-11-30 01:38 UTC
+# command (from .): python.exe infra/file-demo.py login-test
+# exit code 0
+
+PASS ssi-file-demo-user: OIDC login, session, CSRF denial, logout, revoked replay (stages: ak-stage-identification, post:ak-stage-password, ak-stage-password, post:xak-flow-redirect)
+PASS ssi-file-demo-user-2: OIDC login, session, CSRF denial, logout, revoked replay (stages: ak-stage-identification, post:ak-stage-password, ak-stage-password, post:xak-flow-redirect)

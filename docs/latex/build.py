@@ -1,0 +1,258 @@
+"""Build the five deliverable PDFs from docs/deliverables/*/REPORT.md (single source of truth).
+
+    python docs/latex/build.py              # Markdown -> build/*.tex -> out/*.pdf
+    python docs/latex/build.py --tex-only   # only generate the .tex files (e.g. to upload to Overleaf)
+    python docs/latex/build.py --diagrams   # also re-render ```mermaid blocks to figures/*.pdf
+
+Compiles with a local latexmk when installed, otherwise inside the texlive/texlive Docker image.
+Only the Markdown subset used by the reports is supported: headings, paragraphs, bold/italic/code,
+links, pipe tables, nested lists, block quotes, code fences and <!-- author: X; reviewer: Y --> markers.
+"""
+
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+SOURCES = ROOT / "docs" / "deliverables"
+BUILD, OUT, FIGURES = HERE / "build", HERE / "out", HERE / "figures"
+TEX_IMAGE = "texlive/texlive:latest-medium"
+MERMAID_IMAGE = "minlag/mermaid-cli:11.4.2"
+
+SPECIAL = {"\\": r"\textbackslash{}", "&": r"\&", "%": r"\%", "$": r"\$", "#": r"\#", "_": r"\_",
+           "{": r"\{", "}": r"\}", "~": r"\textasciitilde{}", "^": r"\textasciicircum{}"}
+INLINE = re.compile(r"`([^`]+)`|\[([^\]]+)\]\(([^)\s]+)\)|\*\*(.+?)\*\*|(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])")
+LIST_ITEM = re.compile(r"^(\s*)([-*]|\d+\.)\s+(.*)$")
+NUMBERING = re.compile(r"^\d+(\.\d+)*\.?\s+")
+AUTHORS = re.compile(r"<!--\s*author:\s*(.*?);\s*reviewer:\s*(.*?)\s*-->")
+
+
+def escape(text):
+    return "".join(SPECIAL.get(ch, ch) for ch in text)
+
+
+def escape_code(text):
+    # Allow line breaks inside long paths and identifiers.
+    return re.sub(r"([/_.\-])", r"\1\\allowbreak{}", escape(text).replace(r"\_", "_")).replace("_", r"\_")
+
+
+def inline(text, source):
+    parts, last = [], 0
+    for match in INLINE.finditer(text):
+        parts.append(escape(text[last:match.start()]))
+        code, label, target, bold, italic = match.groups()
+        if code is not None:
+            parts.append(r"\texttt{" + escape_code(code) + "}")
+        elif label is not None:
+            parts.append(link(label, target, source))
+        elif bold is not None:
+            parts.append(r"\textbf{" + inline(bold, source) + "}")
+        else:
+            parts.append(r"\emph{" + inline(italic, source) + "}")
+        last = match.end()
+    parts.append(escape(text[last:]))
+    return "".join(parts)
+
+
+def link(label, target, source):
+    text = inline(label, source)
+    if re.match(r"https?://", target):
+        return r"\href{" + target.replace("%", r"\%").replace("#", r"\#") + "}{" + text + "}"
+    if target.startswith("#"):
+        return text
+    path = (source.parent / target.split("#")[0]).resolve()
+    try:
+        shown = path.relative_to(ROOT).as_posix()
+    except ValueError:
+        return text
+    return text + r"\footnote{Repository file: \texttt{" + escape_code(shown) + "}}"
+
+
+def split_row(line):
+    cells = re.split(r"(?<!\\)\|", line.strip().strip("|"))
+    return [cell.strip().replace(r"\|", "|") for cell in cells]
+
+
+def table(lines, source):
+    header, rows = split_row(lines[0]), [split_row(line) for line in lines[2:]]
+    count = len(header)
+    rows = [(row + [""] * count)[:count] for row in rows]
+    weights = [max(8, min(60, max(len(r[i]) for r in [header] + rows))) for i in range(count)]
+    total = sum(weights)
+    spec = "".join(r">{\raggedright\arraybackslash}p{%.3f\linewidth}" % (0.97 * w / total - 0.012 * 2 - 0.004)
+                   for w in weights)
+    head = r"\rowcolor{ssiaccent}" + " & ".join(r"\tableheader{" + inline(cell, source) + "}" for cell in header)
+    out = [r"{\small\rowcolors{2}{ssirow}{white}", r"\begin{longtable}{" + spec + "}", head + r" \\", r"\endhead"]
+    out += [" & ".join(inline(cell, source) for cell in row) + r" \\" for row in rows]
+    return out + [r"\arrayrulecolor{ssiaccent}\specialrule{0.8pt}{0pt}{0pt}", r"\end{longtable}}"]
+
+
+def lists(lines, source):
+    out, stack = [], []
+    for line in lines:
+        match = LIST_ITEM.match(line)
+        if not match:  # continuation of the previous item
+            out[-1] += " " + inline(line.strip(), source)
+            continue
+        indent, marker, text = len(match.group(1).expandtabs(4)), match.group(2), match.group(3)
+        kind = "enumerate" if marker[0].isdigit() else "itemize"
+        while stack and indent < stack[-1][0]:
+            out.append(r"\end{" + stack.pop()[1] + "}")
+        if not stack or indent > stack[-1][0]:
+            stack.append((indent, kind))
+            out.append(r"\begin{" + kind + "}")
+        out.append(r"\item " + inline(text, source))
+    while stack:
+        out.append(r"\end{" + stack.pop()[1] + "}")
+    return out
+
+
+def code_block(language, body, stem, counter):
+    if language == "mermaid":
+        counter[0] += 1
+        figure = FIGURES / f"{stem}-{counter[0]}.pdf"
+        if figure.exists():
+            return [r"\begin{center}", r"\includegraphics[width=\linewidth,height=0.45\textheight,keepaspectratio]"
+                    r"{" + figure.relative_to(HERE).as_posix() + "}", r"\end{center}"]
+        print(f"  note: {figure.name} missing; run with --diagrams to render it (source shown instead)")
+    return [r"\begin{lstlisting}"] + body + [r"\end{lstlisting}"]
+
+
+def convert(markdown, source, stem):
+    lines = markdown.splitlines()
+    title, meta, ai, body, counter, i = "", [], "", [], [0], 0
+    while i < len(lines) and not lines[i].startswith("## "):  # title block
+        line = lines[i].strip()
+        if line.startswith("# "):
+            title = re.sub(r"^Deliverable \d+\s*[—–-]\s*", "", line[2:])
+        elif m := re.match(r"^\*\*(.+?):\*\*\s*(.*)$", line):
+            if m.group(1).lower().startswith("ai usage declaration"):
+                ai = m.group(2)
+            else:
+                meta.append((m.group(1), m.group(2)))
+        elif line:
+            body.append(inline(line, source))
+        i += 1
+    while i < len(lines):
+        line = lines[i]
+        stripped = line.strip()
+        if not stripped:
+            i += 1
+        elif stripped.startswith("```"):
+            language, block = stripped[3:].strip(), []
+            i += 1
+            while i < len(lines) and not lines[i].strip().startswith("```"):
+                block.append(lines[i])
+                i += 1
+            body += code_block(language, block, stem, counter)
+            i += 1
+        elif m := re.match(r"^(#{2,4})\s+(.*)$", stripped):
+            command = {2: "section", 3: "subsection", 4: "subsubsection"}[len(m.group(1))]
+            body.append("\\" + command + "{" + inline(NUMBERING.sub("", m.group(2)), source) + "}")
+            i += 1
+        elif m := AUTHORS.match(stripped):
+            body.append(r"\sectionauthors{" + escape(m.group(1)) + "}{" + escape(m.group(2)) + "}")
+            i += 1
+        elif stripped.startswith("<!--"):
+            while i < len(lines) and "-->" not in lines[i]:
+                i += 1
+            i += 1
+        elif stripped.startswith("|"):
+            block = []
+            while i < len(lines) and lines[i].strip().startswith("|"):
+                block.append(lines[i])
+                i += 1
+            body += table(block, source)
+        elif LIST_ITEM.match(line):
+            block = []
+            while i < len(lines) and lines[i].strip() and (LIST_ITEM.match(lines[i]) or lines[i][:1].isspace()):
+                block.append(lines[i])
+                i += 1
+            body += lists(block, source)
+        elif stripped.startswith(">"):
+            block = []
+            while i < len(lines) and lines[i].strip().startswith(">"):
+                block.append(lines[i].strip()[1:].strip())
+                i += 1
+            body.append(r"\ssiquote{" + inline(" ".join(block), source) + "}")
+        elif re.fullmatch(r"-{3,}|\*{3,}", stripped):
+            body.append(r"\par\noindent\rule{\linewidth}{0.4pt}")
+            i += 1
+        else:
+            block = []
+            while i < len(lines) and lines[i].strip() and not re.match(r"^(#{1,4}\s|\||```|>|<!--)", lines[i].strip()) \
+                    and not LIST_ITEM.match(lines[i]):
+                text = inline(lines[i].strip(), source)
+                block.append(text + (r" \\" if lines[i].endswith("  ") else ""))
+                i += 1
+            if block and block[-1].endswith(r" \\"):
+                block[-1] = block[-1][:-3]
+            body.append("\n".join(block))
+        body.append("")
+    number = int(stem.split("-")[0])
+    head = [r"\documentclass{ssi-report}", r"\deliverable{%d}{%s}" % (number, inline(title, source))]
+    head += [r"\metaitem{%s}{%s}" % (inline(k, source), inline(v, source)) for k, v in meta]
+    if ai:
+        ai = re.sub(r"\s*\(\[[^\]]+\]\([^)]+\)\)|\[([^\]]+)\]\([^)]+\)", lambda m: m.group(1) or "", ai)
+        head.append(r"\aideclaration{" + inline(ai, source) + "}")  # plain text: no footnotes in the box
+    return "\n".join(head + [r"\begin{document}", r"\makereporttitle", ""] + body + [r"\end{document}", ""])
+
+
+def docker_path(path):
+    return str(path)
+
+
+def render_diagrams():
+    FIGURES.mkdir(exist_ok=True)
+    for report in sorted(SOURCES.glob("*/REPORT.md")):
+        blocks = re.findall(r"```mermaid\n(.*?)```", report.read_text(encoding="utf-8").replace("\r\n", "\n"), re.S)
+        for index, block in enumerate(blocks, start=1):
+            name = f"{report.parent.name}-{index}"
+            # ';' ends a Mermaid statement; keep it as text inside messages.
+            (FIGURES / f"{name}.mmd").write_text(block.replace(";", "#59;"), encoding="utf-8")
+            subprocess.run(["docker", "run", "--rm", "-v", f"{docker_path(FIGURES)}:/data", MERMAID_IMAGE,
+                            "-i", f"/data/{name}.mmd", "-o", f"/data/{name}.pdf", "--pdfFit"], check=True)
+            (FIGURES / f"{name}.mmd").unlink()
+            print(f"  rendered figures/{name}.pdf")
+
+
+def compile_all(stems):
+    OUT.mkdir(exist_ok=True)
+    latexmk = ["latexmk", "-pdf", "-interaction=nonstopmode", "-halt-on-error", "-quiet"]
+    for stem in stems:
+        if shutil.which("latexmk"):
+            command = latexmk + [f"{stem}.tex"]
+            result = subprocess.run(command, cwd=BUILD, env={**__import__("os").environ, "TEXINPUTS": f"{HERE}//:"},
+                                    capture_output=True, text=True)
+        else:
+            command = ["docker", "run", "--rm", "-v", f"{docker_path(HERE)}:/work", "-w", "/work/build",
+                       "-e", "TEXINPUTS=/work//:", TEX_IMAGE] + latexmk + [f"{stem}.tex"]
+            result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if result.returncode:
+            log = BUILD / f"{stem}.log"
+            errors = [l for l in log.read_text(errors="replace").splitlines() if l.startswith("!")] if log.exists() else []
+            raise SystemExit(f"FAILED {stem}: " + ("; ".join(errors[:3]) or result.stdout[-800:]))
+        shutil.copy(BUILD / f"{stem}.pdf", OUT / f"{stem}.pdf")
+        print(f"  out/{stem}.pdf")
+
+
+def main(argv):
+    if "--diagrams" in argv:
+        render_diagrams()
+    BUILD.mkdir(exist_ok=True)
+    stems = []
+    for report in sorted(SOURCES.glob("[0-9][0-9]-*/REPORT.md")):
+        stem = report.parent.name
+        tex = convert(report.read_text(encoding="utf-8"), report, stem)
+        (BUILD / f"{stem}.tex").write_text(tex.replace("figures/", "../figures/"), encoding="utf-8")
+        stems.append(stem)
+        print(f"  build/{stem}.tex")
+    if "--tex-only" not in argv:
+        compile_all(stems)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

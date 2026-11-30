@@ -1,0 +1,49 @@
+# Frontend and browser-crypto tests (node --test)
+# commit 63884db, 2026-11-30 01:38 UTC
+# command (from frontend): node --test
+# exit code 0
+
+✔ canonicalization rejects invalid Unicode in values and property names (2.5ms)
+✔ canonicalization rejects sparse arrays and non-JSON object types (0.3234ms)
+✔ metadata envelope uses the closed backend format_version schema (13.0708ms)
+✔ plaintext metadata and initial revision follow the owner-only contract (1.371ms)
+✔ manifest requires server UUID references, revision one and distinct nonces (0.8216ms)
+✔ registration exports closed public JWKs, separate from local fingerprints (221.8467ms)
+✔ experimental share recovery rejects forged thresholds and out-of-range indices (1.0486ms)
+✔ canonicalize: sorted keys, no whitespace, arrays keep order (0.9846ms)
+✔ canonicalize: rejects floats and undefined (0.6791ms)
+✔ base64url: known value and round trip (1.233ms)
+✔ base64url: rejects padding, bad characters, bad length, non-canonical tail (0.334ms)
+✔ content: round trip (8.1909ms)
+✔ content: tampered ciphertext / tag, wrong key, wrong id, wrong revision all fail (1.892ms)
+✔ content: nonce is fresh every time (0.7553ms)
+✔ content: limits and bad input (0.5174ms)
+✔ metadata: round trip and unknown version (2.3551ms)
+✔ metadata: size limits and extra fields (0.7167ms)
+✔ purpose binding: metadata ciphertext cannot be opened as content (0.7718ms)
+✔ rsa: wrap / unwrap gives a DEK that decrypts the content (203.8999ms)
+✔ rsa: another private key or tampered wrap fails (327.6892ms)
+✔ private key blob: right password works, wrong password / tampering fail (1122.4142ms)
+✔ public key export / import / fingerprint (142.3555ms)
+✔ manifest: sign / verify, signature is 86 chars (64 raw bytes) (356.0326ms)
+✔ manifest: key order does not matter (canonical bytes) (240.1535ms)
+✔ manifest: altered field, altered signature, other key all rejected (173.0771ms)
+✔ manifest: unknown / missing fields and bad digests are rejected (84.7193ms)
+✔ sha256Hex: known vector ("abc") (0.4008ms)
+✔ shamir: any 4 of 5 recover, all 5 recover, 3 do not (1.1366ms)
+✔ shamir: reordered shares recover; duplicates and incompatible headers fail (0.4745ms)
+✔ shamir: one share alone shows nothing about the secret (sanity) (0.1614ms)
+✔ shamir: parameter limits 2 <= k <= n <= 10 (0.3229ms)
+✔ shamir: split a real DEK, rebuild it and decrypt; wrong share fails at decryption (2.5264ms)
+✔ shamir: share string round trip (0.4102ms)
+✔ empty mock SSO identifier does not enter the file screen (6.1427ms)
+✔ untrusted uploaded filename stays literal text in the prototype (1.528ms)
+✔ mock logout clears local identity and returns to the login screen (1.6412ms)
+ℹ tests 36
+ℹ suites 0
+ℹ pass 36
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3032.1414
