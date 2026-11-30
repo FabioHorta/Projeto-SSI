@@ -6,6 +6,8 @@ from sqlalchemy.orm import Session
 from app.auth import sessions
 from app.auth.session_dependencies import get_csrf_protected_session, get_session_context
 from app.db import get_db
+from app.auth.audit import record_audit_event
+from app.models import AuditOutcome
 
 router = APIRouter(prefix="/auth", tags=["auth-session"])
 
@@ -24,6 +26,11 @@ def read_session(response: Response,
 def logout(loaded: sessions.LoadedSession = Depends(get_csrf_protected_session),
            db: Session = Depends(get_db)):
     try:
+        record_audit_event(
+            db, actor_id=loaded.user.id, actor_label=loaded.user.pseudonym,
+            action="auth.logout", resource_type="authentication", resource_id=loaded.user.id,
+            outcome=AuditOutcome.SUCCESS, event_metadata={"method": loaded.session.auth_method},
+        )
         sessions.revoke(db, loaded.session)
     except SQLAlchemyError:
         raise HTTPException(status_code=503,

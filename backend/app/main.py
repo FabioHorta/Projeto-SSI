@@ -9,7 +9,11 @@ from .db import get_db
 from .auth.session_router import router as auth_session_router, read_session
 from .auth.oidc_router import router as oidc_router
 from .auth.key_router import router as key_router
-from .auth.session_dependencies import get_session_context, get_csrf_protected_session
+from .auth.anonymous_router import router as anonymous_auth_router
+from .auth.session_dependencies import (
+    get_session_context, get_csrf_protected_session,
+    get_file_session_context, get_csrf_file_session_context,
+)
 from .config import settings
 from .db import SessionLocal
 from .files.interfaces import FileServiceError
@@ -45,12 +49,13 @@ def create_app():
     application.include_router(auth_session_router)
     application.include_router(oidc_router)
     application.include_router(key_router)
+    application.include_router(anonymous_auth_router)
     application.state.file_service_provider = FileServiceProvider(settings, SessionLocal)
     application.include_router(
         create_file_router(
             service_dependency=get_file_service,
-            session_dependency=get_session_context,
-            csrf_dependency=get_csrf_protected_session,
+            session_dependency=get_file_session_context,
+            csrf_dependency=get_csrf_file_session_context,
         )
     )
 

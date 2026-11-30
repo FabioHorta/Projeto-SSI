@@ -7,6 +7,27 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.models import Base
 
 
+class AnonymousInvitation(Base):
+    __tablename__ = "anonymous_invitations"
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    claimed_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+
+
+class AnonymousLoginChallenge(Base):
+    __tablename__ = "anonymous_login_challenges"
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    invitation_hash: Mapped[str | None] = mapped_column(ForeignKey("anonymous_invitations.token_hash"))
+    canonical_payload: Mapped[str] = mapped_column(Text)
+    state_payload: Mapped[dict] = mapped_column(JSON)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class RegisteredKey(Base):
     __tablename__ = "key_versions"
     __table_args__ = (
