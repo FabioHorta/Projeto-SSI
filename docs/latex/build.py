@@ -80,14 +80,24 @@ def table(lines, source):
     header, rows = split_row(lines[0]), [split_row(line) for line in lines[2:]]
     count = len(header)
     rows = [(row + [""] * count)[:count] for row in rows]
-    weights = [max(8, min(60, max(len(r[i]) for r in [header] + rows))) for i in range(count)]
-    total = sum(weights)
-    spec = "".join(r">{\raggedright\arraybackslash}p{%.3f\linewidth}" % (0.97 * w / total - 0.012 * 2 - 0.004)
-                   for w in weights)
-    head = r"\rowcolor{ssiaccent}" + " & ".join(r"\tableheader{" + inline(cell, source) + "}" for cell in header)
-    out = [r"{\small\rowcolors{2}{ssirow}{white}", r"\begin{longtable}{" + spec + "}", head + r" \\", r"\endhead"]
+    # Each column gets at least the width of its longest word (about 0.0135 of the line per character
+    # in \small), and the remaining width is shared in proportion to the amount of text.
+    usable = 0.97 - count * 0.028
+    floors, weights = [], []
+    for i in range(count):
+        cells = [re.sub(r"[`*]", "", r[i]) for r in [header] + rows]
+        longest_word = max((len(w) for c in cells for w in c.split()), default=1)
+        floors.append(min(0.3, 0.0135 * longest_word + 0.01))
+        weights.append(min(60, max(8, max(len(c) for c in cells))))
+    spare = max(0.0, usable - sum(floors))
+    shares = [spare * w / sum(weights) for w in weights]
+    widths = [floor + share for floor, share in zip(floors, shares)]
+    scale = usable / sum(widths)
+    spec = "".join(r">{\raggedright\arraybackslash}p{%.3f\linewidth}" % (w * scale) for w in widths)
+    head = " & ".join(r"\tableheader{" + inline(cell, source) + "}" for cell in header)
+    out = [r"{\small", r"\begin{longtable}{" + spec + "}", r"\tablestart", head + r" \\", r"\tablemid", r"\endhead"]
     out += [" & ".join(inline(cell, source) for cell in row) + r" \\" for row in rows]
-    return out + [r"\arrayrulecolor{ssiaccent}\specialrule{0.8pt}{0pt}{0pt}", r"\end{longtable}}"]
+    return out + [r"\tableend", r"\end{longtable}}"]
 
 
 def lists(lines, source):
