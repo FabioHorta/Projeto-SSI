@@ -4,7 +4,8 @@
  * | author:    alessandra                                              |
  * | license:   GPLv3                                                   |
  * | purpose:   Thin validated adapter over the reviewed                |
- * |            shamir-secret-sharing library (pinned 0.0.4, Apache-2.0)|
+ * |            shamir-secret-sharing library (0.0.4, Apache-2.0),     |
+ * |            copied to ../vendor/ (see VENDOR.md).                  |
  * |            for the file DEK. Production path for threshold files;  |
  * |            sharing.js stays as the teaching prototype.             |
  * |                                                                    |
@@ -26,7 +27,7 @@
  * ======================================================================
 */
 
-import { combine, split } from 'shamir-secret-sharing'
+import { combine, split } from '../vendor/shamir-secret-sharing/index.js'
 import { AES_GCM, AES_KEY_LENGTH_BITS, DEK_LENGTH_BYTES, SHAMIR_MAX_PARTICIPANTS } from './params.js'
 import { FormatError } from './errors.js'
 import { validateSharingParams } from './sharing.js'

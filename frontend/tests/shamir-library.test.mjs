@@ -1,4 +1,6 @@
 import test, { before } from 'node:test';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { AuthenticationError, FormatError } from '../crypto/src/errors.js';
 import * as files from '../crypto/src/files.js';
@@ -6,6 +8,7 @@ import * as vault from '../crypto/src/key-vault.js';
 import { SHAMIR_MAX_PARTICIPANTS } from '../crypto/src/params.js';
 import { LIB_SHARE_BYTES, combineDekLib, splitDekLib } from '../crypto/src/shamir-library.js';
 import { buildShareEnvelopesLib, openShareEnvelope } from '../crypto/src/share-envelopes.js';
+import { combineDek, splitDek } from '../crypto/src/sharing.js';
 
 const N = 5;
 const K = 3;
@@ -115,4 +118,24 @@ test('participant and parameter limits are enforced by the library builder', asy
     await assert.rejects(
         buildShareEnvelopesLib({ dek, k: 2, participants: [people[0], { ...people[1], participantId: people[0].participantId }], fileId, revision }),
         FormatError);
+});
+
+test('vendored library files match the hashes recorded in VENDOR.md', () => {
+    const dir = new URL('../crypto/vendor/shamir-secret-sharing/', import.meta.url);
+    const notes = readFileSync(new URL('VENDOR.md', dir), 'utf8');
+    const afterHeading = notes.slice(notes.indexOf('in this folder'));
+    for (const name of ['index.js', 'csprng.js']) {
+        const hash = createHash('sha256').update(readFileSync(new URL(name, dir))).digest('hex');
+        assert.ok(afterHeading.includes(`| ${name} | ${hash} |`), `${name} changed: update VENDOR.md after review`);
+    }
+});
+
+test('reference sharing.js and the library do the same job: k of n recover the DEK, fewer do not', async () => {
+    const mine = await splitDek(dek, K, N);
+    const lib = await splitDekLib(dek, K, N);
+    const hex = async (key) => Buffer.from(await rawOf(key)).toString('hex');
+    assert.equal(await hex(await combineDek([mine[4], mine[1], mine[2]])), await hex(dek));
+    assert.equal(await hex(await combineDekLib([lib[4], lib[1], lib[2]], K)), await hex(dek));
+    await assert.rejects(combineDek(mine.slice(0, K - 1)), FormatError);
+    await assert.rejects(combineDekLib(lib.slice(0, K - 1), K), FormatError);
 });
