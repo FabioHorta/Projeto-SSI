@@ -11,6 +11,13 @@ python docs/latex/build.py --diagrams   # re-render the ```mermaid blocks into f
 
 It compiles with a local `latexmk` when installed, otherwise inside the `texlive/texlive:latest-medium` Docker image.
 
+## Overleaf
+
+Every build also refreshes `overleaf/` and `overleaf.zip`: the five `.tex` files, `ssi-report.cls` and `figures/`,
+self-contained. In Overleaf: **New Project → Upload Project → `overleaf.zip`**, then **Menu → Settings**:
+Compiler = pdfLaTeX, Main document = the report to build. Edits made in Overleaf are not copied back; the
+Markdown stays the source, so regenerate after changing it.
+
 ## For whoever writes a section
 
 - Write in the Markdown report as usual: headings, paragraphs, **bold**, *italic*, `code`, links, tables, lists.
