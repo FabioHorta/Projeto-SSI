@@ -10,6 +10,7 @@ from __future__ import annotations
 import base64
 import re
 from collections import Counter
+from datetime import datetime, timezone
 from enum import Enum
 from typing import Annotated, Literal
 from uuid import UUID
@@ -210,6 +211,57 @@ class OwnerOnlyUploadParts(WireModel):
         if self.encrypted_metadata.nonce != self.manifest.metadata_nonce:
             raise ValueError("metadata_nonce_mismatch")
         return self
+
+
+class OwnerDeletionRequest(WireModel):
+    """Owner-signed, short-lived authorization for one owner-only deletion."""
+
+    domain: Literal["ssi-delete-request-v1"]
+    request_id: CanonicalUUID
+    action: Literal["delete"]
+    file_id: CanonicalUUID
+    revision: InitialRevision
+    owner_id: CanonicalUUID
+    signing_key_id: CanonicalUUID
+    file_manifest_sha256: Sha256Hex
+    nonce: str
+    expires_at: str
+
+    @field_validator("nonce")
+    @classmethod
+    def validate_deletion_nonce(cls, value: str) -> str:
+        if len(value) != 43:
+            raise ValueError("nonce_length_invalid")
+        _decode_canonical_base64url(value, decoded_length=32)
+        return value
+
+    @field_validator("expires_at")
+    @classmethod
+    def validate_deletion_expiry_format(cls, value: str) -> str:
+        try:
+            parsed = datetime.fromisoformat(value)
+        except ValueError:
+            raise ValueError("expiry_invalid") from None
+        if parsed.utcoffset() != timezone.utc.utcoffset(parsed) or not value.endswith("+00:00"):
+            raise ValueError("expiry_must_be_utc")
+        if parsed.isoformat() != value:
+            raise ValueError("expiry_format_invalid")
+        return value
+
+
+class SignedOwnerDeletion(WireModel):
+    """A closed signed object and its detached raw ECDSA signature."""
+
+    signed_request: OwnerDeletionRequest
+    signature: str
+
+    @field_validator("signature")
+    @classmethod
+    def validate_deletion_signature(cls, value: str) -> str:
+        if len(value) != SIGNATURE_ENCODED_LENGTH:
+            raise ValueError("signature_length_invalid")
+        _decode_canonical_base64url(value, decoded_length=SIGNATURE_DECODED_LENGTH)
+        return value
 
 
 class FileRef(WireModel):

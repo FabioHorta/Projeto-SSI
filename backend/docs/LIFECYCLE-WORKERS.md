@@ -28,10 +28,20 @@ The deletion worker advances one confirmed step at a time:
 
 Each transition writes its audit event in the same transaction (`file.delete.ke_destroyed`, `file.delete.completed`). If a step cannot be confirmed, the file stays blocked in its current state and is retried once the lease expires. A stale lease cannot advance a step.
 
+**Owner-only route:** `POST /files/{id}/deletion` now accepts an authenticated, CSRF-protected
+`SignedOwnerDeletion` body. The closed `signed_request` is canonicalised with RFC 8785 and must
+contain `domain: ssi-delete-request-v1`, `action: delete`, the file/revision/owner, the registered
+signing-key ID, a random 32-byte nonce, an expiry no more than five minutes ahead, and the SHA-256
+digest of the stored canonical owner manifest. The detached signature is base64url raw ECDSA
+P-256 `r || s` (64 bytes). The backend resolves the public key from that owner's active key
+registry, verifies the signature and context, then calls `request_owner_deletion` with audit
+metadata. A successful response is `202` with `KE_DESTRUCTION_PENDING`; the existing separate
+deleter worker performs the irreversible work asynchronously. This owner-only format follows the
+repository's signed-request proposal and still needs Alessandra's explicit confirmation.
+
 **Not covered yet:**
 
-- **Collective deletion** (owner + k−1 approvals, quorum deadline, invalidating stale approvals) needs the sharing tables, which do not exist yet.
-- **The HTTP route and the owner's ECDSA-signed deletion request** belong to Matilde (route) and Alessandra (signed request format). `request_owner_deletion` assumes the caller has already verified that signature.
+- **Collective deletion** (owner + k−1 approvals, quorum deadline, invalidating stale approvals) remains unsupported until sharing policy, request and approval tables exist.
 
 ## Checkpoint upload (DEC6) (`app/audit_checkpoints.py`)
 
