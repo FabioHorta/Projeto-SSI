@@ -1,14 +1,14 @@
 # Crypto contract gate tests
-# commit 63884db, 2026-11-30 01:38 UTC
+# commit 3b1cbca (uncommitted changes), 2026-11-30 16:47 UTC
 # command (from .): node --test security/test_crypto_gate.mjs
 # exit code 0
 
-✔ accepts a narrow passing fixture without claiming complete crypto (202.1665ms)
-✔ rejects the wrong nonce constant (196.031ms)
-✔ rejects a malformed regular expression before module import (176.6923ms)
-✔ rejects a broken Base64url accumulator (165.1846ms)
-✔ rejects incorrect concatenation (156.5146ms)
-✔ does not claim a crypto test when the modules are absent (168.5797ms)
+✔ accepts a narrow passing fixture without claiming complete crypto (228.5373ms)
+✔ rejects the wrong nonce constant (194.6521ms)
+✔ rejects a malformed regular expression before module import (201.7603ms)
+✔ rejects a broken Base64url accumulator (216.3463ms)
+✔ rejects incorrect concatenation (192.5616ms)
+✔ does not claim a crypto test when the modules are absent (179.7669ms)
 ℹ tests 6
 ℹ suites 0
 ℹ pass 6
@@ -16,4 +16,4 @@
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 1293.6885
+ℹ duration_ms 1448.4992

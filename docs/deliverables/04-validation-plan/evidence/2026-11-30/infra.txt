@@ -1,12 +1,14 @@
 # Infrastructure tests (unittest)
-# commit 63884db, 2026-11-30 01:38 UTC
+# commit 3b1cbca (uncommitted changes), 2026-11-30 16:47 UTC
 # command (from .): python.exe -m unittest discover -s infra -p test_*.py
 # exit code 0
 
 Already unsealed; no share requested.
 {"sealed": true, "progress": 1, "threshold": 2}
-..............................................................................
+............................................................................----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 55634)
+..
 ----------------------------------------------------------------------
-Ran 78 tests in 12.481s
+Ran 78 tests in 14.600s
 
 OK
