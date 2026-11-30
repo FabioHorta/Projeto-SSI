@@ -31,8 +31,8 @@
 import { canonicalBytes, toBase64Url } from './encoding.js'
 import { AuthenticationError, FormatError } from './errors.js'
 import {
-    FORMAT_VERSION, HEX64_RE, RSA_OAEP, RSA_WRAPPED_KEY_BYTES, SHA_256_LENGTH_BYTES,
-    SHAMIR_MAX_PARTICIPANTS, UUID_RE
+    HEX64_RE, RSA_OAEP, RSA_WRAPPED_KEY_BYTES, SHA_256_LENGTH_BYTES,
+    SHAMIR_MAX_PARTICIPANTS, SHARED_FILE_FORMAT_VERSION, UUID_RE
 } from './params.js'
 import { LIB_SHARE_BYTES, splitDekLib } from './shamir-library.js'
 import { splitDek, validateSharingParams } from './sharing.js'
@@ -62,7 +62,7 @@ function checkContext(ctx) {
  */
 function oaepLabel(ctx) {
     const label = {
-        format_version: FORMAT_VERSION,
+        format_version: SHARED_FILE_FORMAT_VERSION,
         purpose: ctx.requestId === undefined ? 'threshold-share' : 'forwarded-share',
         file_id: ctx.fileId,
         revision: ctx.revision,
