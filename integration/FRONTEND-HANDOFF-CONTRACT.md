@@ -2,7 +2,7 @@
 
 Status: version 1 candidate for joint sign-off before dependent coding. Scope: the Sprint 01 authenticated owner-only upload and download flow. Direct sharing, threshold sharing, pseudonymous authentication and cryptographic deletion are not part of this interface version.
 
-Reconciliation basis: Benedita aligned this candidate on 2026-11-30 with `origin/crypto` at `95b144e`. This documentation change does not approve the crypto branch. Before sign-off, Alessandra still needs to add the top-level `lockKeyVault`, remove the fetch adapter from `owner-flow.js` and confirm the boundary below; Chloe must implement/confirm the corresponding API-client adapter.
+Reconciliation basis: Benedita aligned this candidate on 2026-11-30 with `origin/crypto` at `95b144e`. The current `main` implementation includes the top-level `lockKeyVault`, keeps `fetch` and `createKeyRegistrationApi` out of `owner-flow.js`, and uses the two API callbacks defined below. Recording that implementation alignment does not replace Alessandra's review and sign-off of the boundary or Chloe's implementation/confirmation of the corresponding API-client adapter.
 
 This contract closes two integration boundaries:
 
@@ -22,7 +22,7 @@ After sign-off, exported names, field names, encodings, routes and public error 
 
 ### Public browser module
 
-Chloe imports the following reviewed boundary from `frontend/crypto/src/owner-flow.js`. The signatures below match the current crypto implementation; `lockKeyVault` is the one required export that Alessandra still needs to add. Alessandra may reorganise internal modules, but these public signatures must not change after sign-off without a reviewed version 2.
+Chloe imports the following reviewed boundary from `frontend/crypto/src/owner-flow.js`. The signatures below, including the top-level `lockKeyVault`, match the current crypto implementation. Alessandra may reorganise internal modules, but these public signatures must not change after sign-off without a reviewed version 2.
 
 ```js
 export async function registerNewKeyPair({ userId, password, store, api })
@@ -49,7 +49,7 @@ The crypto module uses the browser Web Crypto API and IndexedDB. It must not def
 }
 ```
 
-The callbacks may perform HTTP, but their implementation, CSRF/session handling and safe HTTP errors remain in Chloe's API client. `createKeyRegistrationApi` is therefore not part of the crypto boundary and must be removed from `owner-flow.js`.
+The callbacks may perform HTTP, but their implementation, CSRF/session handling and safe HTTP errors remain in Chloe's API client. `createKeyRegistrationApi` is therefore not part of the crypto boundary, is absent from the current `owner-flow.js` implementation and must remain outside that module.
 
 ### `registerNewKeyPair({ userId, password, store, api })`
 
