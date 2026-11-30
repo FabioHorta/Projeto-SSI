@@ -23,6 +23,13 @@ SECURE_TABLE_PRIVILEGES = {
     # Anonymous login: issue and consume (consumed_at/claimed_by) invitations and challenges; never delete.
     'anonymous_invitations': 'SELECT, INSERT, UPDATE',
     'anonymous_login_challenges': 'SELECT, INSERT, UPDATE',
+    'shared_files': 'SELECT, INSERT, UPDATE',
+    'shared_recipients': 'SELECT, INSERT',
+    'shared_open_requests': 'SELECT, INSERT, UPDATE',
+    'shared_open_approvals': 'SELECT, INSERT',
+    'shared_deletion_requests': 'SELECT, INSERT, UPDATE',
+    'shared_deletion_approvals': 'SELECT, INSERT',
+    'shared_file_deletions': 'SELECT, INSERT',
 }
 
 

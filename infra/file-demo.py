@@ -276,6 +276,12 @@ WORKER_GRANTS = [
     "GRANT SELECT, UPDATE ON TABLE public.encrypted_upload_operations TO cloud_file_worker",
     "GRANT SELECT, UPDATE ON TABLE public.encrypted_files TO cloud_file_worker",
     "GRANT SELECT, UPDATE ON TABLE public.file_deletions TO cloud_file_worker",
+    "GRANT SELECT, UPDATE ON TABLE public.shared_files TO cloud_file_worker",
+    "GRANT SELECT, UPDATE, DELETE ON TABLE public.shared_recipients TO cloud_file_worker",
+    "GRANT SELECT ON TABLE public.shared_deletion_requests TO cloud_file_worker",
+    "GRANT SELECT ON TABLE public.shared_deletion_approvals TO cloud_file_worker",
+    "GRANT SELECT, UPDATE ON TABLE public.shared_file_deletions TO cloud_file_worker",
+    "GRANT SELECT ON TABLE public.key_versions TO cloud_file_worker",
     "GRANT SELECT, INSERT ON TABLE public.audit_log TO cloud_file_worker",
     "GRANT USAGE ON SEQUENCE public.audit_log_id_seq TO cloud_file_worker",
 ]

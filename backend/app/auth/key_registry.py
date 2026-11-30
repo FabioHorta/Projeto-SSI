@@ -84,6 +84,29 @@ def resolve_public_key(db, owner_id, key_id, purpose):
         raise UploadDependencyUnavailable() from None
 
 
+def resolve_historical_public_key(db, owner_id, key_id, purpose):
+    """Resolve an active or revoked registered key for checking a past signature."""
+    try:
+        row = db.scalar(
+            select(RegisteredKey).where(
+                RegisteredKey.id == key_id,
+                RegisteredKey.owner_id == owner_id,
+                RegisteredKey.purpose == purpose,
+                RegisteredKey.status.in_(("active", "revoked")),
+            )
+        )
+        if row is None:
+            return None
+        key = validate_public_jwk(row.public_jwk, purpose)
+        if hashlib.sha256(rfc8785.dumps(row.public_jwk)).hexdigest() != row.fingerprint:
+            raise UploadDependencyUnavailable()
+        return key
+    except SQLAlchemyError:
+        raise UploadDependencyUnavailable() from None
+    except (ValueError, TypeError, KeyError):
+        raise UploadDependencyUnavailable() from None
+
+
 def _rollback(db):
     try:
         db.rollback()

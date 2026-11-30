@@ -70,19 +70,49 @@ class EnvelopeProtection:
     def __init__(self, *, repository, kms):
         self.repository, self.kms = repository, kms
 
-    def protect(self, lease, envelopes) -> dict[UUID, str]:
-        """Return {participant_id: Transit envelope}; nothing is returned unless the lease stayed live."""
+    def protect(self, lease, envelopes, *, assert_live=None) -> dict[UUID, str]:
+        """Return participant-bound Transit envelopes, optionally fenced by a live file lease."""
         items = validate_envelopes(envelopes)
-        file_id = lease.record.identity.file_id
-        self.repository.assert_live(lease)
+        if isinstance(lease, UUID):
+            file_id = lease
+            guard = assert_live
+        elif hasattr(lease, "record"):
+            file_id = lease.record.identity.file_id
+
+            def guard():
+                self.repository.assert_live(lease)
+        else:
+            file_id = lease.file_id
+
+            def guard():
+                self.repository.assert_shared_activation_live(lease)
+        if guard is not None:
+            guard()
         protected = {
             e.participant_id: self.kms.wrap(
                 file_id, e.rsa_ciphertext, envelope_context(file_id, e.participant_id, e.share_index)
             )
             for e in items
         }
-        self.repository.assert_live(lease)
+        if guard is not None:
+            guard()
         return protected
+
+    def protect_one(self, file_id: UUID, envelope: RecipientEnvelope) -> str:
+        """Protect a single envelope already bound to its participant and share index.
+
+        Used when one participant forwards their share during a collective approval: the set rules
+        of validate_envelopes (indices 1..n) do not apply to one member of an existing distribution.
+        """
+        if not isinstance(envelope.participant_id, UUID):
+            raise ValueError("A UUID participant identifier is required.")
+        if not isinstance(envelope.rsa_ciphertext, bytes) or len(envelope.rsa_ciphertext) != RSA_WRAPPER_BYTES:
+            raise ValueError("The envelope must be a 384-byte RSA-OAEP ciphertext.")
+        if envelope.share_index is not None and (type(envelope.share_index) is not int
+                                                 or not 1 <= envelope.share_index <= MAX_PARTICIPANTS):
+            raise ValueError("A share index must be between 1 and the participant limit.")
+        return self.kms.wrap(file_id, envelope.rsa_ciphertext,
+                             envelope_context(file_id, envelope.participant_id, envelope.share_index))
 
     def unwrap(self, file_id: UUID, participant_id: UUID, share_index: int | None, protected: str) -> bytes:
         """Remove the KE layer of one participant's envelope; the result is still RSA-encrypted."""

@@ -1,14 +1,18 @@
 """Transactional reservations and fenced progress using the database clock."""
 
 from contextlib import contextmanager
-from datetime import timedelta, timezone
+from datetime import datetime, timedelta, timezone
+import hashlib
 import re
 from uuid import UUID, uuid4
 
+import rfc8785
+from cryptography.exceptions import InvalidSignature
 from sqlalchemy import func, or_, select, tuple_
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.auth.audit import record_audit_event
+from app.auth.key_registry import resolve_historical_public_key, verify_raw_signature
 from app.kms import _ciphertext
 from app.models import User, AuditOutcome
 from app.storage import object_key
@@ -23,6 +27,15 @@ from .upload_ports import (
     UploadLease,
     UploadDependencyUnavailable,
     UploadReservationConflict,
+    SharedProvisioningLease,
+    SharedActivationLease,
+)
+from .sharing_models import (
+    CollectiveDeletionApproval, CollectiveDeletionRequest, SharedFile,
+    SharedFileDeletion, SharedRecipient,
+)
+from .sharing_schemas import (
+    CollectivePolicy, DeleteApprovalObject, DeleteRequestObject, DirectPolicy, SharedManifest,
 )
 
 
@@ -188,6 +201,65 @@ class SqlUploadRepository:
             op.updated_at = now
             return UploadLease(self._record(db, op), op.lease_token)
 
+    def claim_shared_for_provisioning(self):
+        """Lease one v2 shared upload reservation for the isolated key provisioner."""
+        with self._transaction() as db:
+            now = self._now(db)
+            row = db.scalar(
+                select(SharedFile)
+                .where(
+                    SharedFile.status == "PENDING_KEY",
+                    SharedFile.provisioning_token.is_(None)
+                    | (SharedFile.provisioning_expires_at <= now),
+                )
+                .order_by(SharedFile.created_at, SharedFile.file_id)
+                .limit(1)
+                .with_for_update(skip_locked=True)
+            )
+            if row is None:
+                return None
+            row.provisioning_token = uuid4()
+            row.provisioning_expires_at = now + timedelta(seconds=self.lease_seconds)
+            row.updated_at = now
+            return SharedProvisioningLease(row.file_id, row.provisioning_token)
+
+    def assert_shared_activation_live(self, lease: SharedActivationLease):
+        """Fence envelope protection to the currently live shared-upload activation."""
+        with self._transaction() as db:
+            row = db.get(SharedFile, lease.file_id, with_for_update=True)
+            now = self._now(db)
+            expiry = row.activation_expires_at if row is not None else None
+            expiry = self._utc(expiry) if expiry is not None else None
+            if (row is None or row.status != "ACTIVATING" or row.activation_token != lease.token
+                    or expiry is None or expiry <= now):
+                raise UploadDependencyUnavailable()
+
+    def assert_shared_provisioning_live(self, lease):
+        with self._transaction() as db:
+            row = db.get(SharedFile, lease.file_id, with_for_update=True)
+            now = self._now(db)
+            if (row is None or row.status != "PENDING_KEY" or row.provisioning_token != lease.token
+                    or row.provisioning_expires_at is None or row.provisioning_expires_at <= now):
+                raise UploadDependencyUnavailable()
+
+    def finish_shared_provisioning(self, lease):
+        with self._transaction() as db:
+            row = db.get(SharedFile, lease.file_id, with_for_update=True)
+            now = self._now(db)
+            if (row is None or row.status != "PENDING_KEY" or row.provisioning_token != lease.token
+                    or row.provisioning_expires_at is None or row.provisioning_expires_at <= now):
+                raise UploadDependencyUnavailable()
+            row.status = "KEY_READY"
+            row.provisioning_token = row.provisioning_expires_at = None
+            row.updated_at = now
+
+    def release_shared_provisioning(self, lease):
+        with self._transaction() as db:
+            row = db.get(SharedFile, lease.file_id, with_for_update=True)
+            if row is not None and row.status == "PENDING_KEY" and row.provisioning_token == lease.token:
+                row.provisioning_token = row.provisioning_expires_at = None
+                row.updated_at = self._now(db)
+
     def _live(self, db, lease):
         i = lease.record.identity
         op = self._operation(db, i.owner_id, i.operation_id, True)
@@ -335,6 +407,11 @@ class SqlUploadRepository:
     _DELETION_NEXT = {"KE_DESTRUCTION_PENDING": "CLEANUP_PENDING", "CLEANUP_PENDING": "DELETED"}
     _DELETION_AUDIT = {"KE_DESTRUCTION_PENDING": "file.delete.ke_destroyed", "CLEANUP_PENDING": "file.delete.completed"}
 
+    @staticmethod
+    def _utc(value):
+        """Normalize database timestamps before comparing signed UTC expiries."""
+        return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
+
     def request_owner_deletion(self, owner_id, file_id, *, authorization=None, request_expires_at=None):
         """Block access, record intent and fix the KE generation in one transaction; idempotent per file.
 
@@ -400,6 +477,154 @@ class SqlUploadRepository:
             row.updated_at = now
             return DeletionLease(row.file_id, row.owner_id, row.state, row.key_version, row.lease_token)
 
+    def claim_shared_deletion(self):
+        """Lease one quorum-authorized shared-file deletion step."""
+        with self._transaction() as db:
+            now = self._now(db)
+            row = db.scalar(
+                select(SharedFileDeletion)
+                .where(
+                    SharedFileDeletion.state.in_(tuple(self._DELETION_NEXT)),
+                    or_(SharedFileDeletion.lease_expires_at.is_(None),
+                        SharedFileDeletion.lease_expires_at <= now),
+                )
+                .order_by(SharedFileDeletion.updated_at, SharedFileDeletion.file_id)
+                .limit(1)
+                .with_for_update(skip_locked=True)
+            )
+            if row is None:
+                return None
+            row.lease_token = uuid4()
+            row.lease_expires_at = now + timedelta(seconds=self.lease_seconds)
+            row.updated_at = now
+            return DeletionLease(row.file_id, row.owner_id, row.state, row.key_version,
+                                 row.lease_token, source="shared")
+
+    def _live_shared_deletion(self, db, lease):
+        row = db.get(SharedFileDeletion, lease.file_id, with_for_update=True)
+        expires = row.lease_expires_at if row is not None else None
+        if expires is not None and expires.tzinfo is None:
+            expires = expires.replace(tzinfo=timezone.utc)
+        if (row is None or row.state != lease.state or row.lease_token != lease.token
+                or expires is None or expires <= self._now(db)):
+            raise UploadDependencyUnavailable()
+        file = db.get(SharedFile, lease.file_id, with_for_update=True)
+        if (file is None or file.status != "DELETE_PENDING" or file.tombstoned_at is None
+                or file.owner_id != row.owner_id or file.key_version != row.key_version):
+            raise UploadDependencyUnavailable()
+        return row, file
+
+    def shared_deletion_context(self, lease):
+        with self._transaction() as db:
+            row, file = self._live_shared_deletion(db, lease)
+            return DeletionContext(
+                file_id=row.file_id, requested_by=row.owner_id, file_owner=file.owner_id,
+                sharing_mode=file.sharing_mode, file_status="TOMBSTONED", state=row.state,
+            )
+
+    def verify_shared_deletion_quorum(self, context):
+        """Re-verify persisted owner authorization and distinct participant signatures in the worker."""
+        try:
+            with self._transaction() as db:
+                deletion = db.get(SharedFileDeletion, context.file_id)
+                file = db.get(SharedFile, context.file_id)
+                if (deletion is None or file is None or file.status != "DELETE_PENDING"
+                        or deletion.state not in self._DELETION_NEXT
+                        or deletion.owner_id != file.owner_id):
+                    return False
+                operation = db.get(CollectiveDeletionRequest, deletion.request_id)
+                if (operation is None or operation.state != "AUTHORIZED"
+                        or operation.file_id != file.file_id or operation.owner_id != file.owner_id):
+                    return False
+                if hashlib.sha256(rfc8785.dumps(file.policy_payload)).hexdigest() != file.policy_digest:
+                    return False
+                manifest = SharedManifest.model_validate(file.manifest_payload)
+                canonical_manifest = rfc8785.dumps(manifest.model_dump(mode="json"))
+                if (canonical_manifest.decode("utf-8") != file.canonical_manifest
+                        or manifest.file_id != file.file_id or manifest.owner_id != file.owner_id
+                        or manifest.revision != file.revision or manifest.sharing_mode != file.sharing_mode
+                        or manifest.policy_id != file.policy_id or manifest.policy_digest != file.policy_digest
+                        or hashlib.sha256(file.canonical_metadata).hexdigest() != manifest.metadata_sha256):
+                    return False
+                manifest_key = resolve_historical_public_key(
+                    db, file.owner_id, manifest.signing_key_id, "ecdsa-signing"
+                )
+                if manifest_key is None:
+                    return False
+                verify_raw_signature(manifest_key, file.manifest_signature, canonical_manifest)
+                if file.sharing_mode == "threshold":
+                    policy = CollectivePolicy.model_validate(file.policy_payload)
+                    required = policy.threshold_k - 1
+                elif file.sharing_mode == "direct":
+                    policy = DirectPolicy.model_validate(file.policy_payload)
+                    required = 0
+                else:
+                    return False
+                if (policy.file_id != manifest.file_id or policy.revision != manifest.revision
+                        or policy.owner_id != manifest.owner_id or policy.policy_id != manifest.policy_id
+                        or policy.sharing_mode != manifest.sharing_mode):
+                    return False
+                recipients = db.scalars(select(SharedRecipient).where(
+                    SharedRecipient.file_id == file.file_id
+                )).all()
+                stored_recipients = {row.participant_id: row for row in recipients}
+                if len(stored_recipients) != len(policy.recipients):
+                    return False
+                for declared in policy.recipients:
+                    stored = stored_recipients.get(declared.participant_id)
+                    if (stored is None or stored.rsa_key_id != declared.rsa_key_id
+                            or stored.envelope_sha256 != declared.envelope_sha256
+                            or getattr(declared, "share_index", stored.share_index) != stored.share_index
+                            or getattr(declared, "share_commitment", stored.share_commitment) != stored.share_commitment):
+                        return False
+                request = DeleteRequestObject.model_validate(operation.payload)
+                canonical = rfc8785.dumps(request.model_dump(mode="json"))
+                if (canonical.decode("utf-8") != operation.canonical_payload
+                        or request.request_id != operation.id or request.file_id != file.file_id
+                        or request.owner_id != file.owner_id or request.revision != file.revision
+                        or request.policy_digest != file.policy_digest or request.action != "delete"
+                        or request.domain != "ssi-delete-request-v1"):
+                    return False
+                request_expiry = datetime.fromisoformat(request.expires_at)
+                operation_created = operation.created_at
+                operation_created = self._utc(operation_created)
+                stored_expiry = self._utc(operation.expires_at)
+                if (request_expiry != stored_expiry or request_expiry <= operation_created
+                        or request_expiry > operation_created + timedelta(minutes=5)):
+                    return False
+                owner_key = resolve_historical_public_key(db, file.owner_id,
+                                                          request.owner_signing_key_id, "ecdsa-signing")
+                if owner_key is None:
+                    return False
+                verify_raw_signature(owner_key, operation.signature, canonical)
+                approvals = db.scalars(select(CollectiveDeletionApproval).where(
+                    CollectiveDeletionApproval.request_id == operation.id
+                )).all()
+                participants = set()
+                allowed = {row.participant_id for row in policy.recipients}
+                for approval in approvals:
+                    signed = DeleteApprovalObject.model_validate(approval.payload)
+                    data = rfc8785.dumps(signed.model_dump(mode="json"))
+                    if (approval.canonical_payload != data.decode("utf-8")
+                            or signed.request_id != operation.id or signed.file_id != file.file_id
+                            or signed.revision != file.revision or signed.policy_digest != file.policy_digest
+                            or signed.participant_id != approval.participant_id
+                            or signed.participant_id == file.owner_id
+                            or signed.participant_id not in allowed
+                            or signed.expires_at != request.expires_at
+                            or self._utc(approval.created_at) > request_expiry
+                            or signed.participant_id in participants):
+                        return False
+                    key = resolve_historical_public_key(db, signed.participant_id,
+                                                        signed.participant_signing_key_id, "ecdsa-signing")
+                    if key is None:
+                        return False
+                    verify_raw_signature(key, approval.signature, data)
+                    participants.add(signed.participant_id)
+                return len(participants) >= required
+        except (ValueError, TypeError, KeyError, InvalidSignature, UploadDependencyUnavailable):
+            return False
+
     def _live_deletion(self, db, lease):
         row = db.get(FileDeletion, lease.file_id, with_for_update=True)
         expiry = row.lease_expires_at if row is not None else None
@@ -417,6 +642,8 @@ class SqlUploadRepository:
 
     def deletion_context(self, lease):
         """Facts the deletion authoriser re-checks before any irreversible KMS step."""
+        if lease.source == "shared":
+            return self.shared_deletion_context(lease)
         with self._transaction() as db:
             row = self._live_deletion(db, lease)
             file = db.get(EncryptedFile, row.file_id)
@@ -446,14 +673,25 @@ class SqlUploadRepository:
                     or_(UploadOperation.lease_expires_at > horizon, UploadOperation.updated_at > horizon),
                 )
             )
-            return busy == 0
+            shared_busy = db.scalar(select(func.count()).select_from(SharedFile).where(
+                SharedFile.file_id == file_id,
+                or_(SharedFile.provisioning_expires_at > horizon,
+                    SharedFile.activation_expires_at > horizon,
+                    SharedFile.updated_at > horizon),
+            ))
+            return busy == 0 and shared_busy == 0
 
     def assert_deletion_live(self, lease):
         with self._transaction() as db:
-            self._live_deletion(db, lease)
+            if lease.source == "shared":
+                self._live_shared_deletion(db, lease)
+            else:
+                self._live_deletion(db, lease)
 
     def advance_deletion(self, lease):
         """Record the confirmed step and move to the next state; DELETED also drops the stored artifacts."""
+        if lease.source == "shared":
+            return self.advance_shared_deletion(lease)
         with self._transaction() as db:
             row = self._live_deletion(db, lease)
             self._audit_file_event(
@@ -468,4 +706,32 @@ class SqlUploadRepository:
                 row.completed_at = now
                 file = db.get(EncryptedFile, row.file_id, with_for_update=True)
                 file.protected_envelope = file.canonical_manifest = file.canonical_metadata = file.signature = None
+            return row.state
+
+    def advance_shared_deletion(self, lease):
+        with self._transaction() as db:
+            row, file = self._live_shared_deletion(db, lease)
+            now = self._now(db)
+            owner = db.get(User, row.owner_id)
+            if row.state == "KE_DESTRUCTION_PENDING":
+                row.state = "CLEANUP_PENDING"
+                action = "file.delete.ke_destroyed"
+            elif row.state == "CLEANUP_PENDING":
+                row.state = "DELETED"
+                row.completed_at = now
+                file.status = "DELETED"
+                from sqlalchemy import delete
+                db.execute(delete(SharedRecipient).where(SharedRecipient.file_id == file.file_id))
+                action = "file.delete.completed"
+            else:
+                raise UploadDependencyUnavailable()
+            row.lease_token = row.lease_expires_at = None
+            row.updated_at = now
+            record_audit_event(
+                db, actor_id=row.owner_id, actor_label=owner.pseudonym if owner else None,
+                action=action, resource_type="shared_file", resource_id=file.file_id,
+                outcome=AuditOutcome.SUCCESS,
+                event_metadata={"request_id": str(row.request_id), "state": row.state},
+                commit=False,
+            )
             return row.state

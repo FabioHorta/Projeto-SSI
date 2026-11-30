@@ -2,12 +2,16 @@
 
 import threading
 import uuid
+import hashlib
+import secrets
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 import jwt
 import pytest
 from argon2 import PasswordHasher
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import ec, rsa, utils
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, func, inspect, select, text
 from sqlalchemy.engine import make_url
@@ -15,6 +19,8 @@ from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.auth.rate_limit import login_rate_limiter, registration_rate_limiter
+from app.auth.key_models import AnonymousInvitation, AnonymousLoginChallenge, RegisteredKey
+from app.auth.key_registry import encode64
 from app.auth.tokens import JWT_ALGORITHM, JWT_ISSUER, create_access_token
 from app.config import settings
 from app.db import get_db
@@ -130,6 +136,74 @@ def bearer(token):
 def audit_count(session_factory):
     with session_factory() as session:
         return session.scalar(select(func.count()).select_from(AuditLog))
+
+
+def _anonymous_key_material():
+    rsa_private = rsa.generate_private_key(public_exponent=65537, key_size=3072)
+    rsa_numbers = rsa_private.public_key().public_numbers()
+    signing_private = ec.generate_private_key(ec.SECP256R1())
+    signing_numbers = signing_private.public_key().public_numbers()
+    rsa_jwk = {"kty": "RSA", "n": encode64(rsa_numbers.n.to_bytes(384, "big")), "e": "AQAB"}
+    signing_jwk = {"kty": "EC", "crv": "P-256",
+                   "x": encode64(signing_numbers.x.to_bytes(32, "big")),
+                   "y": encode64(signing_numbers.y.to_bytes(32, "big"))}
+    return rsa_jwk, signing_jwk, signing_private
+
+
+def _anonymous_challenge(client, session_factory, rsa_jwk, signing_jwk):
+    token = secrets.token_urlsafe(32)
+    with session_factory() as session:
+        now = datetime.now(timezone.utc)
+        session.add(AnonymousInvitation(
+            token_hash=hashlib.sha256(token.encode()).hexdigest(),
+            expires_at=now + timedelta(hours=24), created_at=now,
+        ))
+        session.commit()
+    response = client.post("/auth/anonymous/challenge", json={
+        "invitation": token, "rsa_jwk": rsa_jwk, "signing_jwk": signing_jwk,
+    })
+    assert response.status_code == 200
+    return response.json()
+
+
+def test_anonymous_login_returns_registered_key_ids_and_does_not_store_ip(
+    client, session_factory,
+):
+    from app.files.schemas import _decode_canonical_base64url
+
+    rsa_jwk, signing_jwk, signing_private = _anonymous_key_material()
+    challenge = _anonymous_challenge(client, session_factory, rsa_jwk, signing_jwk)
+    canonical = _decode_canonical_base64url(challenge["challenge"])
+    r, s = utils.decode_dss_signature(signing_private.sign(canonical, ec.ECDSA(hashes.SHA256())))
+    proof = encode64(r.to_bytes(32, "big") + s.to_bytes(32, "big"))
+    response = client.post("/auth/anonymous/login", json={
+        "challenge_id": challenge["challenge_id"], "proof": proof,
+    })
+    assert response.status_code == 200
+    key_ids = response.json()["key_ids"]
+    assert key_ids["rsa_key_id"] and key_ids["signing_key_id"]
+    with session_factory() as session:
+        keys = session.scalars(select(RegisteredKey).where(
+            RegisteredKey.owner_id == uuid.UUID(response.json()["id"]),
+        )).all()
+        assert {str(key.id) for key in keys} == set(key_ids.values())
+        event = session.scalar(select(AuditLog).where(AuditLog.action == "auth.anonymous.login"))
+        assert event is not None and event.ip_address is None
+
+
+def test_anonymous_login_challenge_is_consumed_after_five_bad_proofs(
+    client, session_factory,
+):
+    rsa_jwk, signing_jwk, _ = _anonymous_key_material()
+    challenge = _anonymous_challenge(client, session_factory, rsa_jwk, signing_jwk)
+    for _ in range(5):
+        response = client.post("/auth/anonymous/login", json={
+            "challenge_id": challenge["challenge_id"], "proof": "A" * 86,
+        })
+        assert response.status_code == 401
+    with session_factory() as session:
+        row = session.get(AnonymousLoginChallenge, uuid.UUID(challenge["challenge_id"]))
+        assert row.attempt_count == 5 and row.consumed_at is not None
 
 
 def test_me_without_header(client):

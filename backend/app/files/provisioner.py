@@ -15,6 +15,17 @@ class KeyProvisioningWorker:
 
     def run_once(self):
         """Process at most one candidate. Returns True when a key was prepared, False when idle or deferred."""
+        shared_lease = self.repository.claim_shared_for_provisioning()
+        if shared_lease is not None:
+            try:
+                self.repository.assert_shared_provisioning_live(shared_lease)
+                self.provisioner.ensure_key(shared_lease.file_id)
+                self.repository.assert_shared_provisioning_live(shared_lease)
+                self.repository.finish_shared_provisioning(shared_lease)
+                return True
+            except (KmsUnavailable, UploadDependencyUnavailable):
+                self.repository.release_shared_provisioning(shared_lease)
+                return False
         lease = self.repository.claim_for_provisioning()
         if lease is None:
             return False

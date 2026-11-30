@@ -5,7 +5,7 @@ import secrets
 from uuid import UUID, uuid4
 
 import rfc8785
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic import model_validator
 from sqlalchemy import select
@@ -25,6 +25,7 @@ from cryptography.exceptions import InvalidSignature
 router = APIRouter(prefix="/auth/anonymous", tags=["anonymous-auth"])
 INVITE_TTL = timedelta(hours=24)
 CHALLENGE_TTL = timedelta(minutes=2)
+MAX_CHALLENGE_ATTEMPTS = 5
 
 
 class LoginChallengeRequest(BaseModel):
@@ -129,13 +130,14 @@ def create_login_challenge(body: LoginChallengeRequest, db: Session = Depends(ge
 
 
 @router.post("/login")
-def complete_login(body: LoginProofRequest, request: Request, response: Response,
+def complete_login(body: LoginProofRequest, response: Response,
                    db: Session = Depends(get_db)):
     try:
         now = _now()
         challenge = db.scalar(select(AnonymousLoginChallenge).where(
             AnonymousLoginChallenge.id == body.challenge_id).with_for_update())
         if (challenge is None or challenge.consumed_at is not None or challenge.expires_at <= now
+                or challenge.attempt_count >= MAX_CHALLENGE_ATTEMPTS
                 or not isinstance(challenge.state_payload, dict)
                 or rfc8785.dumps(challenge.state_payload).decode() != challenge.canonical_payload):
             raise _invalid()
@@ -149,8 +151,15 @@ def complete_login(body: LoginProofRequest, request: Request, response: Response
         elif payload.get("mode") != "login":
             raise _invalid()
         signing_key = validate_public_jwk(payload["signing_jwk"], "ecdsa-signing")
-        verify_raw_signature(signing_key, _decode_canonical_base64url(body.proof, decoded_length=64),
-                             challenge.canonical_payload.encode())
+        try:
+            verify_raw_signature(signing_key, _decode_canonical_base64url(body.proof, decoded_length=64),
+                                 challenge.canonical_payload.encode())
+        except (ValueError, InvalidSignature):
+            challenge.attempt_count += 1
+            if challenge.attempt_count >= MAX_CHALLENGE_ATTEMPTS:
+                challenge.consumed_at = now
+            db.commit()
+            raise _invalid() from None
         challenge.consumed_at = now
         if payload["mode"] == "enrol":
             invitation.consumed_at = now
@@ -160,9 +169,10 @@ def complete_login(body: LoginProofRequest, request: Request, response: Response
             db.add(user)
             db.flush()
             invitation.claimed_by = user.id
-            for purpose, jwk in (("rsa-oaep", payload["rsa_jwk"]),
-                                 ("ecdsa-signing", payload["signing_jwk"])):
-                db.add(RegisteredKey(id=uuid4(), owner_id=user.id, purpose=purpose, public_jwk=jwk,
+            rsa_key_id, signing_key_id = uuid4(), uuid4()
+            for key_id, purpose, jwk in ((rsa_key_id, "rsa-oaep", payload["rsa_jwk"]),
+                                         (signing_key_id, "ecdsa-signing", payload["signing_jwk"])):
+                db.add(RegisteredKey(id=key_id, owner_id=user.id, purpose=purpose, public_jwk=jwk,
                                      fingerprint=hashlib.sha256(rfc8785.dumps(jwk)).hexdigest(),
                                      status="active", created_at=now))
         else:
@@ -177,16 +187,26 @@ def complete_login(body: LoginProofRequest, request: Request, response: Response
             if active_key is None or rfc8785.dumps(active_key.public_jwk) != rfc8785.dumps(payload["signing_jwk"]):
                 raise _invalid()
             pseudonym = user.pseudonym
+            active_keys = db.scalars(select(RegisteredKey).where(
+                RegisteredKey.owner_id == user.id, RegisteredKey.status == "active"
+            ).order_by(RegisteredKey.created_at.desc())).all()
+            key_ids = {}
+            for key in active_keys:
+                key_ids.setdefault(key.purpose, str(key.id))
+            rsa_key_id = key_ids.get("rsa-oaep")
+            signing_key_id = str(active_key.id)
         record_audit_event(db, actor_id=user.id, actor_label=user.pseudonym,
                            action="auth.anonymous.login", resource_type="authentication",
                            resource_id=user.id, outcome=AuditOutcome.SUCCESS,
                            event_metadata={"method": "signed_challenge"},
-                           ip_address=(request.client.host if request.client else None), commit=False)
+                           commit=False)
         db.commit()
         raw_session, session = create_session(db, user, auth_method="pseudonym")
         set_session_cookie(response, raw_session)
         response.headers["Cache-Control"] = "no-store"
-        return {"id": str(user.id), "pseudonym": pseudonym, "csrf_token": session.csrf_token}
+        return {"id": str(user.id), "pseudonym": pseudonym, "csrf_token": session.csrf_token,
+                "key_ids": {"rsa_key_id": str(rsa_key_id) if rsa_key_id else None,
+                            "signing_key_id": str(signing_key_id) if signing_key_id else None}}
     except HTTPException:
         db.rollback()
         raise
