@@ -130,6 +130,18 @@ Deleting an object is not the deletion guarantee. The proposal destroys the corr
 
 Deletion is conditional: it cannot revoke previously copied plaintext, DEKs, unwrapped RSA ciphertext or recoverable historical KE snapshots. Physical cleanup, tombstones, recovery-worker fencing and a tested KMS recovery policy are necessary. **Implementation status:** owner-only deletion is implemented as a separate worker with a `file_deletions` state machine and was exercised against real disposable OpenBao/MinIO; collective deletion, the signed deletion request and its HTTP route are not implemented.
 
+The implemented owner-only states are shown below. Every transition is performed by the separate deletion worker under a fenced lease. The web role can only insert the request.
+
+```mermaid
+stateDiagram-v2
+    [*] --> KE_DESTRUCTION_PENDING: owner request (access blocked, intent recorded)
+    KE_DESTRUCTION_PENDING --> KE_DESTRUCTION_PENDING: KE absence not confirmed (stays blocked, retried)
+    KE_DESTRUCTION_PENDING --> CLEANUP_PENDING: no provisioning for 30 s, KE destroyed, absence confirmed
+    CLEANUP_PENDING --> CLEANUP_PENDING: object removal incomplete (retried)
+    CLEANUP_PENDING --> DELETED: KE absence re-confirmed, ciphertext object removed
+    DELETED --> [*]
+```
+
 The deletion workflow has explicit fail-safe states. If a collective quorum is not valid before its deadline, the request closes **without destroying or blocking** the file. If the revision or policy changed after approvals were collected, those approvals are invalidated and new confirmations are required. Otherwise, one transaction blocks access and records the intent, fixes the tombstone and KE generation, and prevents a late upload from recreating the key. If KE destruction cannot be confirmed, the file stays blocked and is reconciled. If S3 cleanup is incomplete, the file is marked **`LIMPEZA_PENDENTE`** (cleanup pending) and retried; `ELIMINADO` (deleted) is confirmed only after completion is recorded. *(Added from the corrected DEC4 diagram, 2026-11-27, pending review by the DEC owner. The owner-only states — access blocked with the intent, fixed KE generation, unconfirmed destruction kept blocked, `CLEANUP_PENDING`/`LIMPEZA_PENDENTE`, `DELETED` — are implemented; quorum expiry and stale-approval invalidation need collective sharing and are not.)*
 
 ### 5.7 Audit and checkpoints
@@ -154,6 +166,24 @@ The first API includes authentication/session routes, `POST /files`, `GET /files
 ## 7. Deployment and operations
 
 The shared demonstration runs on Fábio's PC with Docker Compose. Each member can run an independent local test deployment with separately generated credentials. Database, S3, KMS and administration interfaces stay internal or explicitly loopback-bound. Public API and IdP reachability must be reviewed separately; an isolated ngrok hello-world page is not a deployed application or working callback.
+
+The isolated file demonstration, used for the validation evidence, deploys the following services. Only the ingress is reachable from the browser. Each arrow uses a separate least-privilege identity.
+
+```mermaid
+flowchart LR
+    B[Browser] -->|HTTPS localhost:18443| N[Nginx ingress]
+    N -->|exact identity paths| I[Authentik OIDC]
+    N --> A[FastAPI backend]
+    A -->|runtime DB role| D[(PostgreSQL)]
+    A -->|TLS, ciphertext bucket only| S[(MinIO)]
+    A -->|TLS, runtime AppRole: wrap and unwrap| K[OpenBao Transit]
+    P[KE provisioner worker] -->|provisioner AppRole: create key| K
+    X[Deletion worker] -->|deleter AppRole: read and delete key| K
+    X -->|Get and Delete only| S
+    P -->|worker DB role| D
+    X -->|worker DB role| D
+    W[Checkpoint anchor writer] -->|put only| L[(Object Lock bucket, COMPLIANCE)]
+```
 
 Runtime database/storage/KMS identities have no infrastructure-administrator fallback. Migrations and key provisioning use separate reviewed contexts. Protected ignored local files supply credentials; examples and reports contain no operational secrets. TLS certificates require hostname validation, trusted CA handling and reviewed renewal; prepared candidates are not active merely because files were generated.
 

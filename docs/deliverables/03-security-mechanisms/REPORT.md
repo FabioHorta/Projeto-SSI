@@ -75,6 +75,22 @@ Provisioning, runtime, deletion and recovery are distinct operational contexts. 
 
 **Envelope binding (implemented 2026-11-29):** each direct or share envelope is Transit-encrypted under the file KE with AES-GCM associated data `file | participant | share index`. OpenBao therefore refuses to unwrap an envelope presented for another participant or file, and destroying the KE invalidates all envelopes at once. The deletion worker re-checks authorisation, waits until no key provisioning can still land (30 s), and re-confirms the KE's absence before cleanup. Audit checkpoints can be anchored in an Object Lock (COMPLIANCE) bucket that even its administrator cannot modify.
 
+The layers protecting one file key are shown below. The browser applies the inner RSA layer, and the backend can only add or remove the outer KE layer through OpenBao. Destroying the KE removes the outer layer's key for every envelope at once.
+
+```mermaid
+flowchart TB
+    DEK[File DEK, AES-256-GCM, browser only] --> R1[RSA-OAEP-3072 for participant 1]
+    DEK --> R2[RSA-OAEP-3072 for participant 2]
+    DEK -. threshold sharing .-> SH[Shamir shares, each RSA-wrapped per participant]
+    R1 --> T1[Transit encrypt under per-file KE, AD = file, participant 1, index]
+    R2 --> T2[Transit encrypt under per-file KE, AD = file, participant 2, index]
+    SH --> T3[Transit encrypt under per-file KE, AD per share]
+    T1 --> DB[(Stored envelopes)]
+    T2 --> DB
+    T3 --> DB
+    DEL[Deletion worker destroys KE] -. all envelopes unreadable .-> DB
+```
+
 **Read path (proposed 2026-11-27, pending Alessandra and Dani):** metadata reads remove the KE layer and verify the stored manifest, metadata and wrapper digests and the ECDSA signature without fetching the ciphertext; `content_sha256` is verified on every content read and again by the browser.
 
 Deletion destroys all relevant versions of the per-file KE, then maintains a tombstone and consistent audit/result state and cleans retained objects/shares as appropriate. Setting a flag, revoking a session, rotating a key or deleting only the S3 object is not proof of cryptographic erasure. Ordinary database/object backups must not carry recoverable KE snapshots within the claimed deletion boundary.
@@ -106,6 +122,17 @@ File authorisation derives identity from a validated session and checks policy/s
 The design chains canonical event records with SHA-256 and authenticates checkpoints with a dedicated signing identity. Events include opaque actor/file identifiers, action/outcome and sequence context without plaintext keys or file content. Serialisation and transactional sequence allocation must avoid forks under concurrent writers; the exact durable writer/verifier interface remains a Dani/Matilde integration task.
 
 Supabase is selected for separately administered signed checkpoints, with a private bucket and restricted insert-only uploader, no service-role/admin credential on the application host, no upsert and an independent read verifier. Proposed cadence is 20 confirmed events or 1 minute. Retention until assessment plus 30 days is a baseline subject to confirmed course dates/account limits, not WORM enforcement.
+
+**Write-once anchor (implemented 2026-11-29):** as an alternative or complement to Supabase, checkpoints can be written to a MinIO bucket with Object Lock in COMPLIANCE mode. The anchor writer can only put objects, named `chain/sequence-sha256.json`. In the demonstration, rewriting the checkpoint, deleting the locked version (also with the governance bypass) and shortening the retention were all refused, including for the MinIO administrator, and the original bytes stayed intact (evidence `demo-worm.txt`). This protects against the storage administrator, not against someone who controls the host disks. The writer that produces the signed checkpoints is part of Dani's audit work.
+
+```mermaid
+flowchart LR
+    E[Audit events, SHA-256 chain] --> C[Signed checkpoint]
+    C -->|put only, no overwrite| L[(Object Lock bucket, COMPLIANCE)]
+    C -.->|insert only| SB[(Supabase)]
+    ADM[Storage administrator] -. delete, overwrite, shorten retention: refused .-> L
+    V[Independent verifier] -->|read and verify signature and chain| L
+```
 
 Verify signature, chain/sequence, trusted key history and monotonic checkpoints rather than trusting an unsigned latest pointer. A hash chain detects inconsistent history relative to an authentic commitment, but cannot prevent rewriting if the attacker controls every copy and trust anchor. Missing events, the unanchored tail, external administrator control and service outages must be reported explicitly.
 
