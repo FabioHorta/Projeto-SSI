@@ -104,11 +104,11 @@ Time: 60 seconds.
 Action:
 
 - Chloe navigates through `GET /auth/oidc/login` and authenticates as `ssi-file-demo-user` (`Owner`).
-- The browser returns to the application and calls `GET /auth/me`.
+- The browser returns to the application and calls `GET /auth/session`.
 
 Expected result:
 
-- `/auth/me` returns the authenticated `id`, nullable `pseudonym`, `role` and session-bound `csrf_token` fields.
+- `/auth/session` returns the authenticated `id`, nullable `pseudonym`, `role` and session-bound `csrf_token` fields.
 - The UI treats `id` as the account/owner identifier and does not infer file permission from `role`.
 - The application uses its server-managed session cookie; no bearer token is shown or stored in localStorage.
 - The initial owner file list loads with `GET /files?limit=50`; a non-null opaque `next_cursor` is passed unchanged for the next page.

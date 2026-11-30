@@ -37,7 +37,7 @@ export async function openOwnerOnlyDownload({
 })
 ```
 
-`store` is the IndexedDB implementation returned by `createIndexedDbKeyStore()` from `frontend/crypto/src/key-store.js`; tests may inject its in-memory equivalent. The authenticated `id` returned by `GET /auth/me` is named `userId` at this crypto boundary and is stored as `ownerId` inside an unlocked vault and as `owner_id` on the wire.
+`store` is the IndexedDB implementation returned by `createIndexedDbKeyStore()` from `frontend/crypto/src/key-store.js`; tests may inject its in-memory equivalent. The authenticated `id` returned by `GET /auth/session` is named `userId` at this crypto boundary and is stored as `ownerId` inside an unlocked vault and as `owner_id` on the wire.
 
 The crypto module uses the browser Web Crypto API and IndexedDB. It must not define or call `fetch`, construct endpoint URLs, update the DOM, display notifications or decide HTTP retry behaviour. For first-use registration, Chloe supplies the `api` object from `frontend/api/client.js` with exactly these two callbacks:
 
@@ -70,7 +70,7 @@ The function selects the IndexedDB record bound to `userId` and returns the unlo
 
 ```js
 {
-  ownerId,            // equals userId from GET /auth/me
+  ownerId,            // equals userId from GET /auth/session
   registered,
   rsaKeyId,
   signingKeyId,
@@ -187,10 +187,10 @@ An unknown failure becomes a generic crypto-operation failure at the UI boundary
 | --- | --- | --- |
 | `GET /auth/oidc/login` | `302` to Authentik | Chloe navigates the browser; do not call as JSON `fetch` |
 | `GET /auth/callback` | `303` back to `/` | Backend validates state, nonce, PKCE and tokens |
-| `GET /auth/me` | `200` JSON below | `401 AUTH_REQUIRED` when no valid application session exists |
+| `GET /auth/session` | `200` JSON below, `Cache-Control: no-store` | `401` with body `{"detail":"Not authenticated."}` when no valid application session exists (authentication routes do not use the file API `code` format) |
 | `POST /auth/logout` | `204`, empty body | Requires allowed Origin and `X-CSRF-Token`; invalidates the server session and clears the cookie |
 
-Locked `GET /auth/me` response:
+Locked `GET /auth/session` response:
 
 ```json
 {
@@ -201,7 +201,7 @@ Locked `GET /auth/me` response:
 }
 ```
 
-`id` is the authenticated account UUID. Chloe passes it as `userId` to the crypto boundary; the unlocked vault exposes the same value as `ownerId`, and the wire manifest uses `owner_id`. `pseudonym` may be `null` for the institutional demonstration account. The frontend must not infer file permission from `role`; every file route still enforces ownership and active state on the backend.
+`GET /auth/me` is not part of this interface: it belongs to the earlier password/JWT prototype and does not read the OIDC application session. `id` is the authenticated account UUID. Chloe passes it as `userId` to the crypto boundary; the unlocked vault exposes the same value as `ownerId`, and the wire manifest uses `owner_id`. `pseudonym` may be `null` for the institutional demonstration account. The frontend must not infer file permission from `role`; every file route still enforces ownership and active state on the backend.
 
 The session cookie is `Secure`, `HttpOnly` and unavailable to JavaScript. Chloe keeps `csrf_token` only in current page memory, sends credentials with same-origin requests and clears all user-scoped UI state on logout or `401`.
 
@@ -324,7 +324,7 @@ export async function getFileContent(fileId)
 
 The interface is ready for integration only when the same synthetic fixture passes across the real boundary:
 
-1. The real OIDC entry route returns through `/auth/callback`, and `/auth/me` returns the locked `id`, `pseudonym`, `role` and `csrf_token` shape.
+1. The real OIDC entry route returns through `/auth/callback`, and `/auth/session` returns the locked `id`, `pseudonym`, `role` and `csrf_token` shape.
 2. A first-use account registers its browser-generated RSA/ECDSA public keys through the challenge/proof routes without sending private keys.
 3. Alessandra's helper prepares one small file and publishes the exact expected canonical bytes, hashes and signature.
 4. Backend/Python verifies the manifest signature and all three digests.
