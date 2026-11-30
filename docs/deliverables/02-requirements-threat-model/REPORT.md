@@ -38,7 +38,7 @@ Threat assumptions:
 
 ## 3. Security requirements
 
-SR-17 to SR-19 and AT-15/AT-16 were added on 2026-11-27 from the corrected DEC4–DEC6 diagrams; they are design requirements, not implemented, pending DEC-owner review.
+SR-17 to SR-19 and AT-15/AT-16 were added on 2026-11-27 from the corrected DEC4–DEC6 diagrams; they are design requirements pending DEC-owner review. Implementation status: SR-18 is implemented for owner-only files (collective parts pending); SR-17 and SR-19 are not implemented.
 
 | ID | Requirement and measurable criterion | Principal mechanism |
 | --- | --- | --- |

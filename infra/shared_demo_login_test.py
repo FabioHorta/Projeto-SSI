@@ -6,12 +6,13 @@ from urllib.parse import urljoin, urlsplit
 import httpx
 
 
-def login_test(directory):
-    origin = json.loads((directory / "prepared.json").read_text())["origin"]
-    account = json.loads((directory / "account.json").read_text())
+def login_test(directory, *, origin=None, account=None, verify=True):
+    """Defaults read the shared demo's prepared files; the isolated file demo passes its own values."""
+    origin = origin or json.loads((directory / "prepared.json").read_text())["origin"]
+    account = account or json.loads((directory / "account.json").read_text())
     headers = {"ngrok-skip-browser-warning": "true", "Origin": origin, "Referer": origin + "/"}
     observed = []
-    with httpx.Client(trust_env=False, timeout=15, follow_redirects=False, headers=headers) as client:
+    with httpx.Client(trust_env=False, timeout=15, follow_redirects=False, headers=headers, verify=verify) as client:
         if client.get(origin + "/auth/session").status_code != 401:
             raise RuntimeError("Expected no initial application session.")
         response = client.get(origin + "/auth/oidc/login")

@@ -215,6 +215,108 @@ Within Fábio's assigned areas, it then implemented:
 
 **Human review — pending:** Fábio (worker design), Dani (deletion and checkpoint audit events), Matilde (repository changes and future deletion route), Alessandra (signed deletion request).
 
+## 09 — Merge into main, CI repair and isolated file demo
+
+**Human prompts — verbatim**
+
+> "the frontend is now updated check the commit and update the main and check is all currect"
+
+> "podes fazer os 2"
+
+> "1" (open a pull request instead of merging directly)
+
+> "podes remover entao e podes fazer o 3 e o 4"
+
+Options selected: "Isolated file-demo (Recommended)" and "Prepare review guide (Recommended)".
+
+**AI response and changes — summary**
+
+- Merged Chloe's `origin/frontend` into `main` and fixed:
+  - an undeclared variable (ESLint failure);
+  - a threshold check comparing against an `<input>` element;
+  - a duplicated title;
+  - the missing stylesheet link;
+  - three prototype tests broken by the new UI labels.
+
+  Pushed `main`.
+- Wrote `infra/e2e-owner-flow.py` (real disposable PostgreSQL/MinIO/OpenBao, 21/21 checks). It found a real privilege bug, which was fixed.
+- Prepared the PR text, and later diagnosed the red CI: unresolved merge conflict markers committed in `repository.py`. Restored the E2E-verified version.
+- Built the isolated persistent file demo (`compose.file-demo.yaml`, `infra/file-demo.py`):
+  - own raft OpenBao with the real workload policies;
+  - `cloud_file_worker` database role;
+  - `cloud_file_deleter` MinIO user;
+  - same-origin nginx on `https://localhost:18443`.
+
+  `container_guard.py` now allows exactly that extra origin, and the backend image includes the worker entrypoint.
+
+**AI errors corrected during the work**
+
+- Unsupported OpenBao `file` storage.
+- A wrong init-response key, which lost the first demo instance's unseal key. That instance was recreated, and the script now persists the full response first.
+- The worker module path inside the image.
+- A smoke-test parsing error.
+
+**Validation**
+
+- Through the real ingress: upload 202 → provisioner → 201, byte-identical download, `tests/` and `package.json` not served.
+- A deletion requested as `cloud_app` was completed to `DELETED` by the deleter container.
+- Backend 382, infra 81 (unittest), `check_quality.py`, Ruff and Bandit pass.
+
+**Not done:** the OIDC staging client in Authentik, because adding it changes shared identity configuration.
+
+## 10 — Shamir removal reversed
+
+**Human prompts — verbatim**
+
+> "Mas é pa ter shamir ou nao"
+
+> "mas se e para ter shamir pq e que removemos"
+
+> "certo mas estas me a baralhar nao estas a implementar corretamente entao"
+
+**AI response — summary**
+
+The AI acknowledged that its recommendation to remove `sharing.js` was a mistake. It had treated the module as unused code without weighing that threshold sharing is an assignment requirement, and without Alessandra's review. It restored the corrected integration version (from `4973ecf`, with share-count, threshold and index validation), the three constants, the 7 tests and the two gate entries, and updated the documents that described the module as removed.
+
+**Lesson for the critical analysis:** "unused" is not a sufficient reason to delete a teammate's work on a required feature. The owner should decide.
+
+## 11 — Fábio's infrastructure share for the full scope
+
+**Human prompts — verbatim**
+
+> "vamos implementar isto corretamente conforme o pedido nao so a demonstracao basica"
+
+> "entao faz so as divisoes corretas para eu enviar ja o que cada um tem que fazer"
+
+> "entao podes fazer a minha parte"
+
+> "podes fazer isso mas depois tens que me mandar o que preciso enviar para eles usarem"
+
+**AI response — summary**
+
+After a plan was approved, the AI implemented only infrastructure pieces, each ready for the other owners to connect:
+
+- **Multi-recipient Transit envelopes:** bound per participant with AES-GCM associated data.
+- **Deletion safety:**
+  - an authorisation hook that refuses collective files until a quorum verifier exists;
+  - a provisioning grace window;
+  - KE re-confirmation during cleanup.
+- **A common write-once checkpoint store:** Supabase, or an Object Lock (COMPLIANCE) MinIO bucket in the file demo.
+- **Two live demo scenarios:** `envelopes` and `worm`.
+
+**AI errors corrected during the work**
+
+- **Too-narrow race gate:** the first version only considered pending operations, but a delayed key creation can land just after activation.
+- **Port clash:** the AI picked a MinIO demo port (19000) that Authentik already used.
+- **Misleading demo output:** one line of the `envelopes` scenario was worded backwards.
+- **Retention refusal misread:** the AI first reported a malformed retention request as a WORM refusal. It only accepted the scenario as evidence after reading the full "Object is WORM protected" messages.
+
+**Validation**
+
+- Backend: 404 passed on disposable PostgreSQL.
+- Both scenarios pass against the live OpenBao 2.7.3 and MinIO.
+- The automated E2E was blocked on this PC by Norton Web Shield intercepting random localhost TLS ports. Confirmed by the certificate issuer "Norton Web/Mail Shield Untrusted Root".
+
 ## Results and limits
 
 - **Implemented and verified here:**

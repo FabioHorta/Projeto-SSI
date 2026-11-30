@@ -17,25 +17,25 @@ Owner: Fabio. Consolidated on 2026-11-26. Run commands from the repository root 
 
 These are recorded implementation states, not a claim that every service is running right now. Real application uploads/login remain team integration work for the sprint.
 
-## Compose selection: preserve the TLS profile
+## Compose selection
 
-Define this argument array in the current PowerShell terminal. It writes no profile or configuration file:
+The main stack is one file, `compose.yaml`, with profiles for optional services. Use the helper, which always
+adds `.env`, adds `.env.auth` with the `auth` profile when `infra/setup-auth.py` prepared it, and the `kms`
+profile when OpenBao TLS material exists:
 
 ```powershell
-$projectComposeArgs = @(
-    'compose',
-    '--env-file', '.env',
-    '--env-file', '.env.auth',
-    '-f', 'compose.yaml',
-    '-f', 'compose.storage-tls.yaml',
-    '-f', 'compose.auth.yaml',
-    '-f', 'compose.kms.yaml'
-)
+.venv/Scripts/python.exe infra/stack.py up        # start or update the stack
+.venv/Scripts/python.exe infra/stack.py ps
+.venv/Scripts/python.exe infra/stack.py stop minio openbao
 ```
 
-Use docker @projectComposeArgs for the deployed stack below. The array requires the existing .env and .env.auth; do not regenerate/overwrite them to repair an initialized database. Administrator values are used by Compose only where each service explicitly requires them; they must not become backend runtime credentials. Do not publish resolved configuration or raw environment output.
+Any other arguments are passed to `docker compose` unchanged. Do not regenerate or overwrite `.env`/`.env.auth`
+to repair an initialized database, and do not publish resolved configuration or raw environment output.
 
-The TLS override is mandatory whenever recreating MinIO. Base-only docker compose up can replace the current TLS settings with the separate HTTP development profile. The prepared compose.backend.yaml is intentionally excluded from normal operations; do not enable its profile as a shortcut around missing integration inputs. The separate compose.remote.yaml is not the currently used isolated ngrok helper.
+MinIO always mounts `secrets/minio/tls`: with certificates it serves HTTPS, with an empty directory (simple
+local setup) HTTP, so TLS can no longer be dropped by forgetting an override file. The backend container stays
+behind the `backend` profile and is not part of normal operations. The isolated demonstrations are separate
+projects in `deploy/` ([FILE-DEMO.md](FILE-DEMO.md), shared login demo via `infra/shared-demo.py`).
 
 ## Routine diagnostic sequence
 
@@ -43,13 +43,12 @@ These commands do not start/restart application services or write application te
 
 ```powershell
 docker info --format '{{.OSType}}'
-docker @projectComposeArgs config --quiet
-docker @projectComposeArgs ps --all
+.venv/Scripts/python.exe infra/stack.py config --quiet
+.venv/Scripts/python.exe infra/stack.py ps --all
 .venv/Scripts/python.exe infra/check-environment.py
 .venv/Scripts/python.exe infra/check-certificates.py
 .venv/Scripts/python.exe infra/check-certificates.py --live
 .venv/Scripts/python.exe infra/openbao.py status
-.venv/Scripts/python.exe infra/ngrok-demo.py status
 ```
 
 | Check | Meaning and limit |
@@ -74,9 +73,9 @@ Run only when that operational action has been explicitly approved. Stop ngrok p
 ### Resume already-created containers
 
 ```powershell
-docker @projectComposeArgs start postgres minio authentik-db authentik-server authentik-worker
-docker @projectComposeArgs start openbao
-docker @projectComposeArgs ps --all
+.venv/Scripts/python.exe infra/stack.py start postgres minio authentik-db authentik-server authentik-worker
+.venv/Scripts/python.exe infra/stack.py start openbao
+.venv/Scripts/python.exe infra/stack.py ps --all
 .venv/Scripts/python.exe infra/openbao.py status
 ```
 
@@ -85,10 +84,9 @@ If containers do not exist, start is not an installation procedure. Review the c
 ### Stop existing containers without removing volumes
 
 ```powershell
-.venv/Scripts/python.exe infra/ngrok-demo.py stop
-docker @projectComposeArgs stop authentik-server authentik-worker
-docker @projectComposeArgs stop minio openbao
-docker @projectComposeArgs stop authentik-db postgres
+.venv/Scripts/python.exe infra/stack.py stop authentik-server authentik-worker
+.venv/Scripts/python.exe infra/stack.py stop minio openbao
+.venv/Scripts/python.exe infra/stack.py stop authentik-db postgres
 ```
 
 These deliberately interrupt services. They do not delete named volumes. Coordinate with users before a maintenance stop. The ngrok helper stops only its own worker/agent, not every ngrok process on the PC. If it reports that no owned demo is running, do not terminate unrelated tunnels.
@@ -98,13 +96,13 @@ These deliberately interrupt services. They do not delete named volumes. Coordin
 Configuration recreation is a separate approved operation, not a routine health command. For a reviewed MinIO configuration change only:
 
 ```powershell
-docker @projectComposeArgs up -d --no-deps --no-build --pull never --wait minio
+.venv/Scripts/python.exe infra/stack.py up -d --no-deps --no-build --pull never --wait minio
 ```
 
 For a reviewed existing OpenBao service change, --no-deps avoids rerunning its one-shot permissions helper. Do not wait for unsealed readiness before the separately authorized manual-unseal step:
 
 ```powershell
-docker @projectComposeArgs up -d --no-deps --no-build --pull never openbao
+.venv/Scripts/python.exe infra/stack.py up -d --no-deps --no-build --pull never openbao
 .venv/Scripts/python.exe infra/openbao.py status
 ```
 
@@ -155,7 +153,6 @@ Inspect logs locally when necessary; redact credentials, session values, shares 
 | OpenBao deployment/history | [OPENBAO.md](OPENBAO.md) |
 | Administrative recovery and custody | [OPENBAO-RECOVERY.md](OPENBAO-RECOVERY.md), [custody record](../docs/operations/OPENBAO-CUSTODY-RECORD.md) |
 | Authentik deployment/OIDC handover | [AUTHENTIK.md](AUTHENTIK.md) |
-| Isolated ngrok helper | [NGROK-DEMO.md](NGROK-DEMO.md) |
 | Restricted identities/history | [RESTRICTED-ACCESS.md](RESTRICTED-ACCESS.md); HTTP-only live CLI currently refuses TLS |
 | Backend container prerequisites | [backend/CONTAINER.md](../backend/CONTAINER.md) |
 | Upload recovery interfaces | [backend/UPLOAD-RECOVERY.md](../backend/UPLOAD-RECOVERY.md) |

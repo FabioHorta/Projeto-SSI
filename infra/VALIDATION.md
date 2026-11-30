@@ -23,7 +23,7 @@ Reproduce with `python infra/check-persistence.py`. This verifies local storage 
 
 ## Remote access preparation
 
-- Official ngrok image downloaded and pinned by digest in `compose.remote.yaml`.
+- Official ngrok image was pinned by digest in `compose.remote.yaml` (removed 2026-11-30; see Git history before `chore/compose-consolidation`).
 - Agent version 3.39.13 verified in a temporary container with networking disabled.
 - Separate remote Compose configuration passed `config --quiet` with a temporary dummy token. No real account token was provided or recorded.
 - No ngrok agent remains running and no public tunnel was started.

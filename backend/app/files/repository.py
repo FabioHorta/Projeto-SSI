@@ -16,6 +16,7 @@ from .interfaces import FileListItem, FileListPage
 from .permissions import ResourceNotAccessible
 from .persistence_models import EncryptedFile, FileDeletion, UploadOperation
 from .upload_ports import (
+    DeletionContext,
     DeletionLease,
     UploadIdentity,
     UploadRecord,
@@ -404,6 +405,39 @@ class SqlUploadRepository:
         ):
             raise UploadDependencyUnavailable()
         return row
+
+    def deletion_context(self, lease):
+        """Facts the deletion authoriser re-checks before any irreversible KMS step."""
+        with self._transaction() as db:
+            row = self._live_deletion(db, lease)
+            file = db.get(EncryptedFile, row.file_id)
+            return DeletionContext(
+                file_id=row.file_id,
+                requested_by=row.owner_id,
+                file_owner=file.owner_id if file else None,
+                sharing_mode=file.sharing_mode if file else None,
+                file_status=file.status if file else None,
+                state=row.state,
+            )
+
+    def provisioning_quiet(self, file_id, grace_seconds):
+        """True when no KE provisioning lease for this file is live or ended less than `grace_seconds` ago.
+
+        A provisioning call already sent to OpenBao could otherwise land after the KE was destroyed
+        and recreate it. The grace must exceed the provisioner's KMS request timeout.
+        """
+        with self._transaction() as db:
+            horizon = self._now(db) - timedelta(seconds=grace_seconds)
+            busy = db.scalar(
+                select(func.count())
+                .select_from(UploadOperation)
+                .where(
+                    UploadOperation.file_id == file_id,
+                    # Any recent activity counts: a delayed create can land just after activation.
+                    or_(UploadOperation.lease_expires_at > horizon, UploadOperation.updated_at > horizon),
+                )
+            )
+            return busy == 0
 
     def assert_deletion_live(self, lease):
         with self._transaction() as db:

@@ -218,3 +218,52 @@ def test_audit_failure_on_request_leaves_file_active_and_no_deletion_row(env):
         repo.request_owner_deletion(owner, file_id)
     assert repo.get_file(owner, file_id) is not None
     assert repo.deletion_state(owner, file_id) is None
+
+
+# ---- Deletion safety: provisioning race and KE re-confirmation --------------------------------
+
+def recent_operation(sessions, owner, file_id):
+    """A completed upload whose last activity was just now, as after a late browser retry."""
+    with sessions.begin() as db:
+        db.add(UploadOperation(owner_id=owner, operation_id=uuid4(), file_id=file_id, revision=1,
+                               fingerprint="f" * 64, status="completed", completed_at=datetime.now(timezone.utc)))
+
+
+def test_ke_is_not_destroyed_while_a_provisioning_call_could_still_land(env):
+    repo, sessions, owner, _ = env
+    storage, keys = FakeStorage(), FakeTransitKeys()
+    file_id = active_file(sessions, owner, storage, keys)
+    recent_operation(sessions, owner, file_id)
+    repo.request_owner_deletion(owner, file_id)
+    worker = DeletionWorker(repository=repo, destroyer=keys, storage=storage)
+    assert worker.run_once() is None and file_id in keys.keys, "deferred inside the grace window"
+    with sessions.begin() as db:
+        db.execute(update(UploadOperation).where(UploadOperation.file_id == file_id)
+                   .values(updated_at=text("now() - interval '5 minutes'")))
+    expire_deletion_lease(sessions, file_id)
+    assert worker.run_once() == "CLEANUP_PENDING" and file_id not in keys.keys
+
+
+def test_cleanup_destroys_a_key_that_reappeared_after_destruction(env):
+    repo, sessions, owner, _ = env
+    storage, keys = FakeStorage(), FakeTransitKeys()
+    file_id = active_file(sessions, owner, storage, keys)
+    repo.request_owner_deletion(owner, file_id)
+    worker = DeletionWorker(repository=repo, destroyer=keys, storage=storage)
+    assert worker.run_once() == "CLEANUP_PENDING"
+    keys.keys.add(file_id)  # a delayed create landed after the first destruction
+    assert worker.run_once() == "DELETED" and file_id not in keys.keys
+
+
+def test_deletion_is_refused_when_authorisation_fails(env):
+    repo, sessions, owner, _ = env
+    storage, keys = FakeStorage(), FakeTransitKeys()
+    file_id = active_file(sessions, owner, storage, keys)
+    repo.request_owner_deletion(owner, file_id)
+
+    class Deny:
+        def authorize(self, context):
+            return False
+
+    worker = DeletionWorker(repository=repo, destroyer=keys, storage=storage, authorizer=Deny())
+    assert worker.run_once() is None and file_id in keys.keys and file_id in storage.objects

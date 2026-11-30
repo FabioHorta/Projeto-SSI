@@ -78,7 +78,7 @@ def container(label, image, port, *args, env=None, mounts=()):
     return int(info["NetworkSettings"]["Ports"][f"{port}/tcp"][0]["HostPort"])
 
 
-def wait(label, probe, seconds=60):
+def wait(label, probe, seconds=240):  # generous: local antivirus may intercept new TLS ports at first
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
         try:
@@ -90,7 +90,7 @@ def wait(label, probe, seconds=60):
     raise RuntimeError(f"{label} did not become ready")
 
 
-def tls_material(directory):
+def tls_material(directory, days=1):
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes, serialization
     from cryptography.hazmat.primitives.asymmetric import rsa
@@ -102,13 +102,13 @@ def tls_material(directory):
     ca_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "SSI synthetic e2e CA")])
     ca = (x509.CertificateBuilder().subject_name(ca_name).issuer_name(ca_name).public_key(ca_key.public_key())
           .serial_number(x509.random_serial_number()).not_valid_before(now - timedelta(minutes=5))
-          .not_valid_after(now + timedelta(days=1))
+          .not_valid_after(now + timedelta(days=days))
           .add_extension(x509.BasicConstraints(ca=True, path_length=0), critical=True)
           .sign(ca_key, hashes.SHA256()))
     key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
     cert = (x509.CertificateBuilder().subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "localhost")]))
             .issuer_name(ca_name).public_key(key.public_key()).serial_number(x509.random_serial_number())
-            .not_valid_before(now - timedelta(minutes=5)).not_valid_after(now + timedelta(days=1))
+            .not_valid_before(now - timedelta(minutes=5)).not_valid_after(now + timedelta(days=days))
             .add_extension(x509.SubjectAlternativeName([
                 x509.DNSName("localhost"), x509.DNSName("minio"), x509.DNSName("openbao"),
                 x509.IPAddress(ip_address("127.0.0.1"))]), critical=False)
@@ -382,8 +382,16 @@ def flow(env):
     ok("web runtime role cannot advance deletion states", not runtime_can_advance)
     deleter_storage = create_storage(endpoint=os.environ["MINIO_ENDPOINT"], access_key="cloud_app_storage",
                                      secret_key=SECRETS["minio_app"], bucket=env["bucket"], ca_bundle=str(ca))
+    # Short grace for the test; production waits 30 s, longer than the provisioner's KMS timeout.
     deleter = DeletionWorker(repository=worker_repo, storage=deleter_storage, destroyer=KeyDestroyer(
-        endpoint=kms_endpoint, ca_file=ca, token_provider=session_for("deleter").get_token))
+        endpoint=kms_endpoint, ca_file=ca, token_provider=session_for("deleter").get_token),
+        provisioning_grace_seconds=2)
+    ok("deletion waits while a just-finished upload's provisioning could still land",
+       deleter.run_once() is None
+       and bao(env["bao_port"], ca, "GET", f"transit/keys/file-{file_id}", expected=(200, 404))[0] == 200)
+    time.sleep(3)
+    with worker_repo.sessions.begin() as db:  # let the deferred step's lease lapse, as the 120 s lease would
+        db.execute(text("UPDATE file_deletions SET lease_expires_at = requested_at WHERE lease_token IS NOT NULL"))
     ok("deleter destroyed the KE", deleter.run_once() == "CLEANUP_PENDING")
     ok("KE no longer exists in OpenBao",
        bao(env["bao_port"], ca, "GET", f"transit/keys/file-{file_id}", expected=(200, 404))[0] == 404)
@@ -395,6 +403,36 @@ def flow(env):
         gone = True
     ok("object no longer exists in MinIO", gone)
     ok("deleted file stays inaccessible", client.get(f"/files/{file_id}/content", headers=headers).status_code == 404)
+
+    # Multi-recipient envelopes for sharing: per-participant binding and deletion of all at once.
+    from types import SimpleNamespace
+    from app.files.envelopes import EnvelopeProtection, RecipientEnvelope
+    from app.kms import KmsUnavailable, TransitKms
+
+    shared_id = uuid4()
+    provisioner.ensure_key(shared_id)
+    runtime = TransitKms(endpoint=kms_endpoint, ca_file=ca, token_provider=session_for("runtime").get_token)
+    protection = EnvelopeProtection(repository=SimpleNamespace(assert_live=lambda lease: None), kms=runtime)
+    shares = [RecipientEnvelope(uuid4(), os.urandom(384), index) for index in (1, 2, 3)]
+    protected = protection.protect(SimpleNamespace(record=SimpleNamespace(identity=SimpleNamespace(file_id=shared_id))),
+                                   shares)
+    ok("each participant unwraps only their own envelope",
+       all(protection.unwrap(shared_id, s.participant_id, s.share_index, protected[s.participant_id]) == s.rsa_ciphertext
+           for s in shares))
+    try:
+        protection.unwrap(shared_id, shares[1].participant_id, shares[1].share_index, protected[shares[0].participant_id])
+        swapped = True
+    except KmsUnavailable:
+        swapped = False
+    ok("an envelope presented as another participant's is refused by OpenBao", not swapped)
+    KeyDestroyer(endpoint=kms_endpoint, ca_file=ca, token_provider=session_for("deleter").get_token).destroy(shared_id)
+    unreadable = 0
+    for s in shares:
+        try:
+            protection.unwrap(shared_id, s.participant_id, s.share_index, protected[s.participant_id])
+        except KmsUnavailable:
+            unreadable += 1
+    ok("destroying the KE makes every participant's envelope unreadable", unreadable == len(shares))
 
 
 def main():

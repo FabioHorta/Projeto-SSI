@@ -6,7 +6,7 @@ Owner: Fabio. Prepared on 2026-11-26; image not built and backend not started. T
 
 - Dockerfile: pinned Python 3.12 base, Matilde's requirements plus requirements-storage.txt, root-owned non-writable application files and UID/GID 10001.
 - .dockerignore: deny-by-default context; only requirements, Python application source and the startup guard are included. No tests, local environments, private certificates or repository-root secrets are copied.
-- ../compose.backend.yaml: explicit backend profile, localhost port 8000, read-only filesystem, limited /tmp, dropped capabilities, no-new-privileges, 512 MiB/one CPU/128 PID limits.
+- ../compose.yaml, service `backend`: explicit `backend` profile, localhost port 8000, read-only filesystem, limited /tmp, dropped capabilities, no-new-privileges, 512 MiB/one CPU/128 PID limits.
 - scripts/container_guard.py: source/runtime/Settings prerequisites; no new FastAPI app, Settings class, DB engine, migrations or development sessions.
 - container.env.example: template only, not actual credentials. No runtime file was generated in this stage.
 
@@ -49,7 +49,7 @@ python scripts/container_guard.py --source-only
 
 The second command currently exits 1 with a generic BLOCKED message because combined source is missing. That is expected, not a completed startup test.
 
-Compose includes compose.yaml, compose.storage-tls.yaml, compose.kms.yaml and compose.backend.yaml, with --profile backend. Configuration was validated using .env.example placeholders, without image builds or service operations. Do not start/build until the source, Settings and runtime credentials/mounts have been reviewed. Do not use --remove-orphans or down -v.
+Compose uses compose.yaml with --profile kms --profile backend (formerly four layered files). Configuration was validated using .env.example placeholders, without image builds or service operations. Do not start/build until the source, Settings and runtime credentials/mounts have been reviewed. Do not use --remove-orphans or down -v.
 
 Uvicorn will use one worker, four concurrent requests, no reload, disabled proxy-header interpretation and no access log. The / healthcheck establishes liveness only, not database/storage/KMS readiness. Limits require measurement when a real image can run. Generic redaction covers guard/config-import failures; after exec, application import/lifespan/error logs belong to Uvicorn/the app and still require secret-leak review.
 

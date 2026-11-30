@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 spec = importlib.util.spec_from_file_location('kms_recovery', Path(__file__).with_name('openbao-recovery.py'))
 recovery = importlib.util.module_from_spec(spec)
@@ -72,7 +72,7 @@ def bootstrap(api, root):
         if status != 404:
             raise RuntimeError('Workload policy already exists; review before changing it.')
     bao.protect_directory(DIRECTORY)
-    bao.write_secret(DIRECTORY / 'setup-progress.json', b'{"status":"started"}')
+    bao.write_exclusive(DIRECTORY / 'setup-progress.json', b'{"status":"started"}')
     api.call('POST', 'sys/auth/' + MOUNT, {'type': 'approle',
              'description': 'Separate application runtime and trusted provisioning identities'}, root)
     for role in ('runtime', 'provisioner'):
@@ -81,7 +81,7 @@ def bootstrap(api, root):
         api.call('POST', path, role_config(role), root)
         _, identity = api.call('GET', path + '/role-id', token=root)
         target = DIRECTORY / (role + '.json')
-        bao.write_secret(target, b'{}')
+        bao.write_exclusive(target, b'{}')
         _, credential = api.call('POST', path + '/secret-id', {}, root)
         recovery.save(target, {'role_id': identity['data']['role_id'],
                                'secret_id': credential['data']['secret_id'],
@@ -102,46 +102,13 @@ def login(api, role):
     return auth['client_token']
 
 
-def repair(api, root):
-    """Migrate only our known initial policy and clean the recorded synthetic key."""
-    desired = json.loads(policy('provisioner'))
-    previous = json.loads(policy('provisioner'))
-    previous['path']['transit/keys/file-*'] = previous['path'].pop('transit/keys/+')
-    _, current = api.call('GET', 'sys/policies/acl/cloud-kms-provisioner', token=root)
-    stored = json.loads(current['data']['policy'])
-    if stored not in (desired, previous):
-        raise RuntimeError('Provisioner policy differs from our known versions; refusing overwrite.')
-    if stored != desired:
-        api.call('PUT', 'sys/policies/acl/cloud-kms-provisioner', {'policy': json.dumps(desired)}, root)
-    record = DIRECTORY / 'synthetic-test.json'
-    if record.exists():
-        marker = json.loads(record.read_text())
-        if set(marker) != {'file_id'} or str(UUID(marker['file_id'])) != marker['file_id']:
-            raise RuntimeError('Unexpected test marker; refusing cleanup.')
-        path = 'transit/keys/file-' + marker['file_id']
-        status, existing = api.call('GET', path, token=root, expected=(200, 404))
-        if status == 200:
-            data = existing['data']
-            if data['type'] != 'aes256-gcm96' or data['exportable'] or data['allow_plaintext_backup']:
-                raise RuntimeError('Unexpected test-key configuration; refusing cleanup.')
-            provisioner = login(api, 'provisioner')
-            try:
-                api.call('POST', path + '/config', {'deletion_allowed': True}, provisioner)
-            finally:
-                api.call('POST', 'auth/token/revoke-self', {}, provisioner)
-            api.call('DELETE', path, token=root)
-            api.call('GET', path, token=root, expected=(404,))
-        record.unlink()
-    print('PASS: single-segment provisioning policy applied; recorded interrupted synthetic test cleaned')
-
-
 def exercise(api, root):
     """Test real adapters and denied capabilities, then clean only recorded synthetic resources."""
     identifier = uuid4()
     name = 'file-' + str(identifier)
     runtime, provisioner = login(api, 'runtime'), login(api, 'provisioner')
     record = DIRECTORY / 'synthetic-test.json'
-    bao.write_secret(record, json.dumps({'file_id': str(identifier)}).encode())
+    bao.write_exclusive(record, json.dumps({'file_id': str(identifier)}).encode())
     try:
         # Test actual AppRoleSession/KeyProvisioner/TransitKms code in isolation.
         mounts = [(bao.SECRETS / 'tls/ca.pem', '/ca.pem'),
@@ -186,11 +153,11 @@ def exercise(api, root):
 def main():
     """Dispatch an explicitly selected maintenance action through bounded administrative recovery."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=['bootstrap', 'exercise', 'repair'])
+    parser.add_argument('action', choices=['bootstrap', 'exercise'])
     parser.add_argument('--local-demo', action='store_true', help='Use the explicitly labelled local-share ceremony.')
     args = parser.parse_args()
     recovery.verify(bao.Api(), local=args.local_demo,
-                    action={'bootstrap': bootstrap, 'exercise': exercise, 'repair': repair}[args.action])
+                    action={'bootstrap': bootstrap, 'exercise': exercise}[args.action])
 
 
 if __name__ == '__main__':

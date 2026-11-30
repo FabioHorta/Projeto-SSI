@@ -12,8 +12,8 @@ Use the repository's selected Python virtual environment. Install operator-only 
 python -m pip install -r infra/requirements-kms.txt
 python -m unittest discover -s infra -p test_openbao.py
 python infra/openbao.py prepare
-docker compose -f compose.yaml -f compose.kms.yaml config --quiet
-docker compose -f compose.yaml -f compose.kms.yaml up -d openbao
+docker compose --profile kms -f compose.yaml config --quiet
+docker compose --profile kms -f compose.yaml up -d openbao
 ```
 
 `prepare` exclusively creates secrets/openbao, with a restricted current-user Windows ACL (or mode 0700 on Unix). It refuses any existing directory and never rotates/overwrites secrets implicitly. It generates a 90-day RSA-3072 local CA/server certificate with SANs localhost, openbao and 127.0.0.1. CA private key stays under operator/; only server key/certificate and public CA are mounted read-only at tls/. Never mount or commit the entire operator directory. Local account, Docker administrators, host snapshots and malware remain in the trust model.
@@ -43,14 +43,7 @@ Initialization first confirms initialized=false and reserves an exclusive protec
 
 ## Synthetic policy/deletion/persistence checks
 
-```powershell
-python infra/openbao.py exercise
-docker compose -f compose.yaml -f compose.kms.yaml up -d --force-recreate openbao
-python infra/openbao.py status
-python infra/openbao.py unseal-local
-python infra/openbao.py verify-persistence
-python infra/openbao.py cleanup
-```
+The bootstrap-root synthetic harness (`openbao.py exercise|verify-persistence|cleanup`, `infra/check-kms.py`) was removed on 2026-11-30 after bootstrap-root retirement; see Git history. Current synthetic checks: `python infra/file-demo.py scenario envelopes` (isolated demo OpenBao).
 
 After recreation, wait for the HTTPS listener before querying status; expect initialized=true, sealed=true, HTTP 503. Unseal manually; expect HTTP 200. Never run down -v or remove volumes.
 

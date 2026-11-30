@@ -26,6 +26,7 @@ async function check(root) {
     RSA_WRAPPED_KEY_BYTES: 384, MAX_PLAINTEXT_BYTES: 10485760, MAX_CONTENT_BYTES: 10485776,
     MAX_METADATA_BYTES: 16384, MAX_FILENAME_BYTES: 255, MAX_MIME_BYTES: 127,
     ECDSA_CURVE: 'P-256', ECDSA_SIGNATURE_LENGTH_BYTES: 64, SHA_256_LENGTH_BYTES: 32,
+    SHAMIR_MIN_THRESHOLD: 2, SHAMIR_MAX_PARTICIPANTS: 10,
   };
   for (const [name, value] of Object.entries(expected)) {
     requireCheck(params[name] === value, `Parameter ${name} differs from the approved contract.`);

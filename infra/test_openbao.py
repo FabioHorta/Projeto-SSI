@@ -5,7 +5,6 @@ import tempfile
 import unittest
 from unittest.mock import patch
 import subprocess
-import json
 from unittest.mock import Mock
 from uuid import uuid4
 
@@ -35,9 +34,9 @@ class OpenBaoTests(unittest.TestCase):
     def test_secret_writes_are_exclusive(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / 'secret'
-            kms.write_secret(path, b'original')
+            kms.write_exclusive(path, b'original')
             with self.assertRaises(FileExistsError):
-                kms.write_secret(path, b'changed')
+                kms.write_exclusive(path, b'changed')
             self.assertEqual(path.read_bytes(), b'original')
 
     def test_deletion_policy_is_exact_and_does_not_cover_subpaths(self):
@@ -80,19 +79,6 @@ class OpenBaoTests(unittest.TestCase):
         self.assertNotIn('server.key', ' '.join(args))
         self.assertIn(b'synthetic-token', run.call_args.kwargs['input'])
 
-    def test_cleanup_skips_an_already_deleted_key(self):
-        victim, control = 'file-' + str(uuid4()), 'file-' + str(uuid4())
-        fixture = dict(victim=victim, control=control, policies=[],
-                       runtime_token='synthetic-runtime', deletion_token='synthetic-deletion')
-        api = Mock()
-        api.call.side_effect = lambda method, path, *a, **kw: (404 if path.endswith(victim) else 200, {})
-        with tempfile.TemporaryDirectory() as folder:
-            directory = Path(folder)
-            (directory / 'synthetic-test.json').write_text(json.dumps(fixture))
-            with patch.object(kms, 'OPERATOR', directory), patch.object(kms, 'root_token', return_value='synthetic-root'):
-                kms.cleanup(api)
-        operations = [(call.args[0], call.args[1]) for call in api.call.call_args_list]
-        self.assertNotIn(('DELETE', 'transit/keys/' + victim), operations)
 
     def test_interactive_unseal_submits_only_the_hidden_share(self):
         api = Mock()

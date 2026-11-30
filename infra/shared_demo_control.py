@@ -37,7 +37,7 @@ def compose(directory, *arguments, timeout=180):
             "--env-file",
             str(directory / "compose.env"),
             "-f",
-            str(SOURCE / "compose.shared-demo.yaml"),
+            str(SOURCE / "deploy/shared-demo.yaml"),
             *arguments,
         ],
         timeout=timeout,
@@ -115,8 +115,7 @@ def enable_identity_prefix(workspace, directory, proxy_ip=None):
         "--env-file",
         str(workspace / ".env.auth"),
     ]
-    for filename in ("compose.yaml", "compose.storage-tls.yaml", "compose.auth.yaml", "compose.kms.yaml"):
-        command += ["-f", str(workspace / filename)]
+    command += ["--profile", "auth", "--profile", "kms", "-f", str(workspace / "compose.yaml")]
     command += ["-f", str(override), "up", "-d", "--no-deps", "--wait", "authentik-server", "authentik-worker"]
     run(command, cwd=workspace, timeout=180)
 
@@ -158,8 +157,7 @@ print('SSI_DEMO_ROLLBACK_OK')
         "--env-file",
         str(workspace / ".env.auth"),
     ]
-    for filename in ("compose.yaml", "compose.storage-tls.yaml", "compose.auth.yaml", "compose.kms.yaml"):
-        command += ["-f", str(workspace / filename)]
+    command += ["--profile", "auth", "--profile", "kms", "-f", str(workspace / "compose.yaml")]
     run(
         command + ["up", "-d", "--no-deps", "--wait", "authentik-server", "authentik-worker"],
         cwd=workspace,

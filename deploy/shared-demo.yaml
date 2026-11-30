@@ -12,7 +12,7 @@ services:
       retries: 20
   demo-backend:
     image: perdeu-se-na-cloud/backend:shared-auth-demo
-    build: {context: ./backend, dockerfile: Dockerfile.shared-demo}
+    build: {context: ../backend, dockerfile: Dockerfile.shared-demo}
     entrypoint: [python, scripts/shared_demo_guard.py]
     user: '10001:10001'
     read_only: true
@@ -45,7 +45,7 @@ services:
     volumes:
       - ${SHARED_DEMO_SECRETS_DIR}/nginx.conf:/etc/nginx/nginx.conf:ro
       - ${SHARED_DEMO_SECRETS_DIR}/tls/ca.pem:/run/ca/authentik.pem:ro
-      - ./infra/shared-demo/public:/usr/share/nginx/demo:ro
+      - ../infra/shared-demo/public:/usr/share/nginx/demo:ro
     networks: [web, identity]
     depends_on:
       demo-backend: {condition: service_healthy}

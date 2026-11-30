@@ -19,25 +19,7 @@ PostgreSQL port 55432, MinIO API port 9000, MinIO console port 9001, and the Doc
 
 ## Prepared agent
 
-The optional `compose.remote.yaml` file defines only the ngrok agent; the normal `docker compose up -d` does not start it. It forwards to `host.docker.internal`, which refers to the Windows host from Docker Desktop containers. Confirm that the integrated app is reachable on that address before enabling the tunnel; a host application listening only on loopback may need a different container/network arrangement.
-
-After the application is ready, set `NGROK_AUTHTOKEN` in the local `.env` and set `DEMO_HTTP_PORT` to its agreed port. Then run from the repository root:
-
-```powershell
-docker compose -f compose.remote.yaml config --quiet
-docker compose -f compose.remote.yaml up -d
-docker compose -f compose.remote.yaml logs --tail 30 ngrok
-```
-
-Use the HTTPS forwarding address reported by the agent. Access and URL availability depend on the account's current plan. Share the address with the team only for the intended demo session.
-
-Stop remote access after the session:
-
-```powershell
-docker compose -f compose.remote.yaml down
-```
-
-This separate Compose project does not stop the storage services. No autostart or Windows service is configured for ngrok. The agent's local inspection interface is not published to the host.
+The earlier standalone ngrok agent (`compose.remote.yaml`, `infra/ngrok-demo.py`) was removed 2026-11-30; see Git history before `chore/compose-consolidation`. Remote access for the demonstration is the scoped tunnel managed by `infra/shared-demo.py` (login only); the file demonstration is local at `https://localhost:18443`.
 
 ## Validation before a demonstration
 

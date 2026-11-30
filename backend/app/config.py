@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     oidc_client_id: str | None = None
     oidc_client_secret: SecretStr | None = None
     oidc_allow_insecure_loopback: bool = False
+    oidc_ca_file: Path | None = None
     file_service_enabled: bool = False
     minio_endpoint: str | None = None
     minio_bucket: str | None = None

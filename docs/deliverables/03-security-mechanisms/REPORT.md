@@ -67,7 +67,11 @@ In a collective opening, each share is re-encapsulated for the requesting browse
 
 OpenBao Transit applies a second encryption layer with a per-file KE to RSA ciphertext wrappers or protected shares. The normal backend can request approved wrap/unwrap operations but has no key-export or key-deletion capability. The backend receives only RSA ciphertext after removing this layer; it does not receive the DEK through this design. Transit performs cryptographic operations while application storage retains the protected payload. [OpenBao Transit](https://openbao.org/docs/secrets/transit/)
 
-Provisioning, runtime, deletion and recovery are distinct operational contexts. A permitted creation path must not become wildcard KMS administration. Real policies, explicit UUID-derived names, token renewal and denied-operation tests are recorded in infrastructure documentation.
+Provisioning, runtime, deletion and recovery are distinct operational contexts. A permitted creation path must not become wildcard KMS administration. Real policies, explicit UUID-derived names, token renewal and denied-operation tests are recorded in infrastructure documentation. A third AppRole, `cloud-kms-deleter`, can only read and delete per-file keys (no create, configure, rotate, export or encrypt/decrypt); a separate worker database role and a MinIO identity limited to Get/Delete complete the deletion path, while the web role may only insert a deletion request.
+
+**Envelope binding (implemented 2026-11-29):** each direct or share envelope is Transit-encrypted under the file KE with AES-GCM associated data `file | participant | share index`. OpenBao therefore refuses to unwrap an envelope presented for another participant or file, and destroying the KE invalidates all envelopes at once. The deletion worker re-checks authorisation, waits until no key provisioning can still land (30 s), and re-confirms the KE's absence before cleanup. Audit checkpoints can be anchored in an Object Lock (COMPLIANCE) bucket that even its administrator cannot modify.
+
+**Read path (proposed 2026-11-27, pending Alessandra and Dani):** metadata reads remove the KE layer and verify the stored manifest, metadata and wrapper digests and the ECDSA signature without fetching the ciphertext; `content_sha256` is verified on every content read and again by the browser.
 
 Deletion destroys all relevant versions of the per-file KE, then maintains a tombstone and consistent audit/result state and cleans retained objects/shares as appropriate. Setting a flag, revoking a session, rotating a key or deleting only the S3 object is not proof of cryptographic erasure. Ordinary database/object backups must not carry recoverable KE snapshots within the claimed deletion boundary.
 
@@ -77,7 +81,7 @@ The deletion state machine is fail-safe:
 - approvals become invalid if the revision or policy changed;
 - access blocking, the intent record, the tombstone and the KE generation are fixed in one transaction, and a late upload cannot recreate the key;
 - unconfirmed KE destruction keeps the file blocked for reconciliation;
-- incomplete S3 cleanup is marked `LIMPEZA_PENDENTE` and retried before `ELIMINADO` is confirmed. *(Added from the corrected DEC4 diagram, 2026-11-27; design only, not implemented; pending review by the DEC owner.)*
+- incomplete S3 cleanup is marked `LIMPEZA_PENDENTE` and retried before `ELIMINADO` is confirmed. *(Added from the corrected DEC4 diagram, 2026-11-27, pending review by the DEC owner. The owner-only state machine is implemented and was exercised against real OpenBao/MinIO; the collective quorum rules are not.)*
 
 The guarantee fails for material already copied outside that boundary: plaintext, DEKs, RSA wrappers returned after removal of the KE layer, private keys combined with those wrappers, and recoverable historical KMS state. Full host administrators can retain material; this academic deployment cannot promise unconditional erasure against them.
 

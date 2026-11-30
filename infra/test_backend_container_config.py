@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class BackendContainerConfigTests(unittest.TestCase):
     def setUp(self):
-        self.backend = yaml.safe_load((ROOT / 'compose.backend.yaml').read_text())['services']['backend']
+        self.backend = yaml.safe_load((ROOT / 'compose.yaml').read_text())['services']['backend']
 
     def test_local_opt_in_and_runtime_limits(self):
         self.assertEqual(self.backend['profiles'], ['backend'])
@@ -44,7 +44,7 @@ class BackendContainerConfigTests(unittest.TestCase):
         copies = [line for line in dockerfile.splitlines() if line.startswith('COPY ')]
         self.assertEqual(copies, ['COPY requirements.txt requirements-storage.txt ./',
                                   'COPY app/ ./app/',
-                                  'COPY scripts/container_guard.py ./scripts/container_guard.py'])
+                                  'COPY scripts/container_guard.py scripts/run_lifecycle_worker.py ./scripts/'])
         self.assertNotIn('!app/**\n', (ROOT / 'backend/.dockerignore').read_text())
         self.assertIn('!app/**/*.py', (ROOT / 'backend/.dockerignore').read_text())
 

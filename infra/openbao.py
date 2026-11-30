@@ -1,6 +1,5 @@
 """Local OpenBao operator tooling. Never print tokens, shares or API diagnostics."""
 import argparse
-import base64
 import getpass
 from datetime import datetime, timedelta, timezone
 from ipaddress import ip_address
@@ -11,7 +10,6 @@ import re
 import subprocess
 import sys
 import warnings
-from uuid import uuid4
 
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
@@ -25,26 +23,7 @@ ADDRESS = 'https://openbao:8200'
 CLIENT_IMAGE = 'curlimages/curl@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93'
 
 
-def protect_directory(path):
-    """Apply operator ACLs or Unix owner permissions to the local material directory."""
-    path.mkdir(parents=True, exist_ok=True, mode=0o700)
-    if os.name == 'nt':
-        identity = subprocess.check_output(['whoami'], text=True).strip()
-        result = subprocess.run(['icacls', str(path), '/inheritance:r', '/grant:r',
-                                 identity + ':(OI)(CI)F'], capture_output=True)
-        if result.returncode:
-            raise RuntimeError('Unable to restrict local directory ACLs.')
-    else:
-        path.chmod(0o700)
-
-
-def write_secret(path, content):
-    """Create and flush one new protected file without replacing existing material."""
-    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(descriptor, 'wb') as stream:
-        stream.write(content)
-        stream.flush()
-        os.fsync(stream.fileno())
+from local_secrets import protect_directory, write_exclusive  # noqa: E402  (shared helpers)
 
 
 def create_tls(target):
@@ -77,10 +56,10 @@ def create_tls(target):
             .add_extension(x509.KeyUsage(True, False, True, False, False, False, False, False, False), critical=True)
             .sign(ca_key, hashes.SHA256()))
     for path, key in [(operator / 'ca.key', ca_key), (tls / 'server.key', server_key)]:
-        write_secret(path, key.private_bytes(serialization.Encoding.PEM,
+        write_exclusive(path, key.private_bytes(serialization.Encoding.PEM,
                     serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
-    write_secret(tls / 'ca.pem', ca.public_bytes(serialization.Encoding.PEM))
-    write_secret(tls / 'server.pem', cert.public_bytes(serialization.Encoding.PEM))
+    write_exclusive(tls / 'ca.pem', ca.public_bytes(serialization.Encoding.PEM))
+    write_exclusive(tls / 'server.pem', cert.public_bytes(serialization.Encoding.PEM))
 
 
 def key_name(name):
@@ -160,8 +139,8 @@ def initialize(api):
         stream.flush()
         os.fsync(stream.fileno())
     for index, share in enumerate(result['keys_base64'], 1):
-        write_secret(OPERATOR / f'unseal-{index}.share', share.encode())
-    write_secret(OPERATOR / 'bootstrap-root.token', result['root_token'].encode())
+        write_exclusive(OPERATOR / f'unseal-{index}.share', share.encode())
+    write_exclusive(OPERATOR / 'bootstrap-root.token', result['root_token'].encode())
     recovery.unlink()  # Separate verified files now contain the material.
     print('PASS: initialized 3 shares, threshold 2; separate protected local files created, values not displayed')
     print('CUSTODY PENDING: all shares are initially local; distribute to agreed custodians outside Git.')
@@ -211,118 +190,10 @@ def unseal_interactive(api):
                       'threshold': state.get('t')}))
 
 
-def token(api, root, policy, ttl):
-    """Issue a scoped synthetic token for an explicitly authorized operator test."""
-    _, result = api.call('POST', 'auth/token/create', {'policies': [policy], 'ttl': ttl,
-                         'explicit_max_ttl': ttl, 'renewable': False,
-                         'no_default_policy': True, 'no_parent': True}, root)
-    if 'default' in result['auth']['policies']:
-        raise RuntimeError('Unexpected default policy on test token.')
-    return result['auth']['client_token']
-
-
-def exercise(api):
-    """Exercise isolated synthetic Transit policies/keys and retain controlled persistence evidence."""
-    fixture_path = OPERATOR / 'synthetic-test.json'
-    if fixture_path.exists():
-        raise RuntimeError('Synthetic test already recorded; use verify-persistence or inspect before retrying.')
-    root = root_token()
-    _, mounts = api.call('GET', 'sys/mounts', token=root)
-    if 'transit/' not in mounts['data']:
-        api.call('POST', 'sys/mounts/transit', {'type': 'transit'}, root)
-    elif mounts['data']['transit/']['type'] != 'transit':
-        raise RuntimeError('Existing transit mount has an unexpected type.')
-    victim, control = 'file-' + str(uuid4()), 'file-' + str(uuid4())
-    suffix = uuid4().hex
-    runtime_name, delete_name = 'synthetic-runtime-' + suffix, 'synthetic-delete-' + suffix
-    fixture = {'victim': victim, 'control': control, 'policies': [runtime_name, delete_name]}
-    # Save an exclusive progress record before creating synthetic resources.
-    write_secret(fixture_path, json.dumps(fixture).encode())
-    for name in [victim, control]:
-        api.call('POST', 'transit/keys/' + name, {'type': 'aes256-gcm96', 'exportable': False,
-                 'allow_plaintext_backup': False}, root)
-        api.call('POST', 'transit/keys/' + name + '/config', {'deletion_allowed': True}, root)
-        _, config = api.call('GET', 'transit/keys/' + name, token=root)
-        if config['data']['exportable'] or config['data']['allow_plaintext_backup']:
-            raise RuntimeError('Unsafe key export settings.')
-    api.call('PUT', 'sys/policies/acl/' + runtime_name,
-             {'policy': runtime_policy(victim) + '\n' + runtime_policy(control)}, root)
-    api.call('PUT', 'sys/policies/acl/' + delete_name, {'policy': deletion_policy(victim)}, root)
-    runtime = token(api, root, runtime_name, '1h')
-    deletion = token(api, root, delete_name, '15m')
-    fixture.update(runtime_token=runtime, deletion_token=deletion)
-    plaintext = base64.b64encode(os.urandom(384)).decode()  # Synthetic RSA-sized blob only.
-    fixture['synthetic_material'] = plaintext
-    for name, field in [(victim, 'victim_ciphertext'), (control, 'control_ciphertext')]:
-        _, result = api.call('POST', 'transit/encrypt/' + name, {'plaintext': plaintext}, runtime)
-        fixture[field] = result['data']['ciphertext']
-        _, opened = api.call('POST', 'transit/decrypt/' + name, {'ciphertext': fixture[field]}, runtime)
-        if opened['data']['plaintext'] != plaintext:
-            raise RuntimeError('Synthetic round trip failed.')
-    # All material stays in the protected operator record, never in backend settings.
-    fixture_path.write_text(json.dumps(fixture), encoding='utf-8')
-    checks = [
-        ('DELETE', 'transit/keys/' + victim, None),
-        ('DELETE', 'transit/keys/' + victim + '/soft-delete', None),
-        ('POST', 'transit/keys/' + victim + '/config', {'exportable': True}),
-        ('POST', 'transit/keys/file-' + str(uuid4()), {'type': 'aes256-gcm96'}),
-        ('POST', 'transit/keys/' + victim + '/rotate', {}),
-        ('GET', 'transit/export/encryption-key/' + victim, None),
-        ('GET', 'transit/backup/' + victim, None),
-    ]
-    for method, path, body in checks:
-        api.call(method, path, body, runtime, expected=(403,))
-    for method, path, body in [
-        ('DELETE', 'transit/keys/' + control, None),
-        ('DELETE', 'transit/keys/' + victim + '/soft-delete', None),
-        ('POST', 'transit/keys/' + victim + '/config', {'exportable': True}),
-        ('POST', 'transit/decrypt/' + victim, {'ciphertext': fixture['victim_ciphertext']}),
-    ]:
-        api.call(method, path, body, deletion, expected=(403,))
-    api.call('DELETE', 'transit/keys/' + victim, token=deletion)
-    api.call('GET', 'transit/keys/' + victim, token=root, expected=(404,))
-    api.call('POST', 'transit/decrypt/' + victim, {'ciphertext': fixture['victim_ciphertext']}, runtime,
-             expected=(400, 404))
-    print('PASS: synthetic round trip, restricted identities and definitive deletion; ciphertext retained for restart verification')
-
-
-def verify_persistence(api):
-    """Check retained synthetic control/deletion evidence after a planned restart."""
-    fixture = json.loads((OPERATOR / 'synthetic-test.json').read_text())
-    _, opened = api.call('POST', 'transit/decrypt/' + fixture['control'],
-                         {'ciphertext': fixture['control_ciphertext']}, fixture['runtime_token'])
-    if opened['data']['plaintext'] != fixture['synthetic_material']:
-        raise RuntimeError('Persisted control key failed to decrypt.')
-    api.call('POST', 'transit/decrypt/' + fixture['victim'], {'ciphertext': fixture['victim_ciphertext']},
-             fixture['runtime_token'], expected=(400, 404))
-    print('PASS: control key persisted; deleted key still cannot decrypt retained synthetic ciphertext')
-
-
-def cleanup(api):
-    """Remove only recorded synthetic resources through the historical bootstrap context."""
-    path = OPERATOR / 'synthetic-test.json'
-    fixture = json.loads(path.read_text())
-    root = root_token()
-    for name in (fixture['victim'], fixture['control']):
-        key_name(name)
-        status, _ = api.call('GET', 'transit/keys/' + name, token=root, expected=(200, 404))
-        if status == 200:
-            api.call('DELETE', 'transit/keys/' + name, token=root)
-    for name in fixture['policies']:
-        if not re.fullmatch(r'synthetic-(runtime|delete)-[0-9a-f]{32}', name):
-            raise RuntimeError('Refusing to clean a non-test policy.')
-        api.call('DELETE', 'sys/policies/acl/' + name, token=root)
-    for key in ('runtime_token', 'deletion_token'):
-        api.call('POST', 'auth/token/revoke', {'token': fixture[key]}, root)
-    path.unlink()
-    print('PASS: synthetic keys, policies and tokens removed; bootstrap root remains operator-only pending recovery review')
-
-
 def main():
     """Dispatch an explicitly chosen operator action; default health checks do not read credentials."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=['prepare', 'status', 'initialize', 'unseal', 'unseal-local',
-                                         'exercise', 'verify-persistence', 'cleanup'])
+    parser.add_argument('action', choices=['prepare', 'status', 'initialize', 'unseal', 'unseal-local'])
     action = parser.parse_args().action
     if action == 'prepare':
         create_tls(SECRETS)
@@ -333,8 +204,7 @@ def main():
         status, state = api.call('GET', 'sys/health', expected=(200, 501, 503))
         print(json.dumps({'http_status': status, 'initialized': state['initialized'], 'sealed': state['sealed']}))
     else:
-        {'initialize': initialize, 'unseal': unseal_interactive, 'unseal-local': unseal_local, 'exercise': exercise,
-         'verify-persistence': verify_persistence, 'cleanup': cleanup}[action](api)
+        {'initialize': initialize, 'unseal': unseal_interactive, 'unseal-local': unseal_local}[action](api)
 
 
 if __name__ == '__main__':

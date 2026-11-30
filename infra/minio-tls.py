@@ -4,7 +4,6 @@ from datetime import datetime, timedelta, timezone
 from ipaddress import ip_address
 import os
 from pathlib import Path
-import subprocess
 import sys
 
 from cryptography import x509
@@ -16,26 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT / 'secrets/minio'
 
 
-def protect_directory(path):
-    """Restrict the local operator directory using Windows ACLs or Unix owner permissions."""
-    path.mkdir(parents=True, mode=0o700, exist_ok=True)
-    if os.name == 'nt':
-        identity = subprocess.check_output(['whoami'], text=True).strip()
-        result = subprocess.run(['icacls', str(path), '/inheritance:r', '/grant:r',
-                                 identity + ':(OI)(CI)F'], capture_output=True)
-        if result.returncode:
-            raise RuntimeError('Cannot restrict local TLS directory ACLs.')
-    else:
-        path.chmod(0o700)
-
-
-def write_exclusive(path, content):
-    """Persist new protected material without replacing an existing file."""
-    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(descriptor, 'wb') as stream:
-        stream.write(content)
-        stream.flush()
-        os.fsync(stream.fileno())
+from local_secrets import protect_directory, write_exclusive  # noqa: E402  (shared helpers)
 
 
 def create_tls(target):

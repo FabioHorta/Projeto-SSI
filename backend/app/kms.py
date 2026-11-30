@@ -112,6 +112,14 @@ class _JsonHttps:
             raise KmsUnavailable('Key protection could not be completed.') from None
 
 
+def _associated(value):
+    if value is None:
+        return {}
+    if not isinstance(value, bytes) or not 0 < len(value) <= 512:
+        raise ValueError('Bounded associated data bytes are required.')
+    return {'associated_data': base64.b64encode(value).decode('ascii')}
+
+
 class TransitKms(_JsonHttps):
     """Encrypt/decrypt only; authorize callers before use. No administrative methods."""
 
@@ -134,22 +142,28 @@ class TransitKms(_JsonHttps):
             raise KmsUnavailable('Key protection could not be completed.')
         return result['data']
 
-    def wrap(self, file_id: UUID, rsa_wrapped_key: bytes) -> str:
-        """Apply Transit protection to a 384-byte RSA wrapper, never a plaintext file key."""
+    def wrap(self, file_id: UUID, rsa_wrapped_key: bytes, associated_data: bytes | None = None) -> str:
+        """Apply Transit protection to a 384-byte RSA wrapper, never a plaintext file key.
+
+        `associated_data` (AES-GCM AAD) binds the envelope to a context such as its recipient;
+        the same bytes are required to unwrap it. None keeps the owner-only v1 behaviour.
+        """
         name = _key_name(file_id)
         if not isinstance(rsa_wrapped_key, bytes) or len(rsa_wrapped_key) != RSA_WRAPPER_BYTES:
             raise ValueError('A decoded 384-byte RSA wrapper is required; plaintext DEKs are not accepted.')
-        data = self._post('encrypt', name, {'plaintext': base64.b64encode(rsa_wrapped_key).decode('ascii')})
+        payload = {'plaintext': base64.b64encode(rsa_wrapped_key).decode('ascii')}
+        payload.update(_associated(associated_data))
+        data = self._post('encrypt', name, payload)
         try:
             return _ciphertext(data.get('ciphertext'))
         except ValueError:
             raise KmsUnavailable('Key protection could not be completed.') from None
 
-    def unwrap(self, file_id: UUID, ciphertext: str) -> bytes:
+    def unwrap(self, file_id: UUID, ciphertext: str, associated_data: bytes | None = None) -> bytes:
         """Remove the Transit layer and require the original 384-byte RSA wrapper."""
         name = _key_name(file_id)
         ciphertext = _ciphertext(ciphertext)
-        data = self._post('decrypt', name, {'ciphertext': ciphertext})
+        data = self._post('decrypt', name, {'ciphertext': ciphertext, **_associated(associated_data)})
         try:
             value = data.get('plaintext')
             if not isinstance(value, str):

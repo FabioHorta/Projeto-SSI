@@ -37,7 +37,51 @@ Each transition writes its audit event in the same transaction (`file.delete.ke_
 
 `SupabaseCheckpointStore.put(sequence, bytes)` POSTs to `storage/v1/object/<bucket>/checkpoints/<sequence>.json` with `x-upsert: false`, over HTTPS only and without following redirects. An existing object raises `CheckpointAlreadyStored`; it is never overwritten, and the verifier must compare it. Any unconfirmed outcome raises `CheckpointUnavailable`, and the checkpoint stays `PENDENTE`. Creating and signing checkpoints, and the `PENDENTE`/`ANCORADO` bookkeeping, belong to Dani's audit writer.
 
-## Credentials and deployment (pending)
+## Sharing envelopes (`app/files/envelopes.py`)
+
+`EnvelopeProtection.protect(lease, envelopes)` Transit-encrypts each participant's 384-byte RSA
+ciphertext under the file's KE while the upload reservation is live.
+
+- **Direct sharing:** the ciphertext is one DEK wrapper per recipient.
+- **Threshold sharing:** the ciphertext is one Shamir share per participant, with `share_index` 1..n.
+- **Binding:** each envelope is bound through AES-GCM associated data to `file | participant | share index`.
+  Presenting one participant's envelope as another's, or under another file, fails in OpenBao.
+- **Unwrapping:** `unwrap(file_id, participant_id, share_index, protected)` removes only that layer.
+  The caller must check membership first.
+- **Deletion:** destroying the KE makes every envelope of the file unrecoverable.
+- **Requires:** `TransitKms.wrap/unwrap(..., associated_data)`.
+  Verified on OpenBao 2.7.3 (`infra/file-demo.py scenario envelopes`).
+
+## Deletion safety
+
+- **Authorisation:** before destroying a KE, the worker calls `DeletionAuthorization`.
+  - Owner-only files: requester must equal owner, and the file must be `TOMBSTONED`.
+  - `direct`/`threshold` files: refused until a `quorum_verifier(context)` is supplied.
+    It must re-verify the stored signed request and the owner + k−1 approvals.
+- **Provisioning grace:** the worker waits until no upload operation of the file had activity in the
+  last 30 s, which is longer than the provisioner's 10 s KMS timeout. A delayed key creation therefore
+  cannot land after destruction.
+- **Re-confirmation:** the cleanup step re-confirms that the KE is absent, destroying it again if needed.
+
+## Write-once checkpoint anchor (`app/audit_checkpoints.py`)
+
+Both stores implement `put(chain_id, sequence, document) -> object name`:
+
+- `SupabaseCheckpointStore`: insert-only key.
+- `ObjectLockCheckpointStore`: S3/MinIO with Object Lock in COMPLIANCE mode.
+
+Objects are named `<chain_id>/<12-digit sequence>-<sha256>.json`. Re-sending a stored checkpoint
+raises `CheckpointAlreadyStored`. Because the digest is in the name, a *different* document for the
+same sequence is kept alongside the first one, never replacing it. The verifier must report two
+objects for one sequence as a fork.
+
+The file demo provides bucket `audit-anchor`. Its writer identity `cloud_audit_anchor` has only
+put, put-retention and get. In `scenario worm`, even the MinIO administrator cannot delete the object,
+bypass governance or shorten retention.
+
+## Credentials and deployment
+
+Realised in the isolated file demo ([infra/FILE-DEMO.md](../../infra/FILE-DEMO.md)), where both workers run with these identities. The project's own OpenBao/MinIO/PostgreSQL were not changed.
 
 | Worker | KMS policy | Database | Storage |
 | --- | --- | --- | --- |
@@ -46,4 +90,4 @@ Each transition writes its audit event in the same transaction (`file.delete.ke_
 
 The web runtime role (`cloud_app`) receives only `SELECT, INSERT` on `file_deletions`.
 
-Start a worker with `python scripts/run_lifecycle_worker.py provisioner|deleter`. It reads only the explicit variables listed in that script. Creating the deleter AppRole, the two database roles and the storage deleter credential are operational steps that still need to be performed and reviewed.
+Start a worker with `python -m scripts.run_lifecycle_worker provisioner|deleter` (from `backend/`). It reads only the explicit variables listed in that script. Creating the deleter AppRole, the two database roles and the storage deleter credential are operational steps that still need to be performed and reviewed.
