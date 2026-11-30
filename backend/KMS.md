@@ -54,10 +54,7 @@ python -m unittest discover -s tests -p test_kms.py
 
 The initial opt-in integration harness was run from the repository root before bootstrap retirement. Bootstrap root is now revoked; do not run this bootstrap-dependent harness unchanged. It needs a reviewed temporary administrative recovery session for synthetic setup/cleanup:
 
-```powershell
-docker pull python:3.12-slim@sha256:191083cdf6c7bda8c76158983163ead5d5cf7b77cf3033e805bb0f5296f51b4b
-python infra/check-kms.py
-```
+The bootstrap-root synthetic harness (`openbao.py exercise|verify-persistence|cleanup`, `infra/check-kms.py`) was removed on 2026-11-30 after bootstrap-root retirement; see Git history. Current synthetic checks: `python infra/file-demo.py scenario envelopes` (isolated demo OpenBao).
 
 This initial harness uses the currently protected bootstrap root solely for administrative synthetic-key setup/cleanup. It never passes that credential to the adapter. Do not interpret it as a runtime key-provisioning solution. After bootstrap retirement, adapt administrative test execution through an explicitly reviewed temporary recovery session; never put a permanent root back on disk to make this harness work.
 

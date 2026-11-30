@@ -5,7 +5,7 @@ Date: 2026-11-27. AI user: Fabio. Source/docs generated with AI assistance; huma
 ## User requests and decisions
 
 - "podes fazer o que falta entao"; scope clarified as "Ambas, come?ando pelo HTTPS".
-- Approved the concrete plan in `docs/reviews/SHARED-HTTPS-DEMO-DESIGN.md`: "Aprovo este plano".
+- Approved the concrete plan in `docs/history/reviews/SHARED-HTTPS-DEMO-DESIGN.md` (moved there on 2026-11-30): "Aprovo este plano".
 - Reported the login spinner and subsequent administrator permission denial with screenshots.
 - Confirmed successful dedicated-user login and logout: "esta".
 

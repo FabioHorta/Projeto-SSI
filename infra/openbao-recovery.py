@@ -79,7 +79,7 @@ def provision(api):
     status, _ = api.call('GET', 'sys/policies/acl/' + POLICY, token=root, expected=(200, 404))
     if status != 404:
         raise RuntimeError('Recovery policy already exists; refusing to replace it.')
-    bao.write_secret(PROFILE, b'{}')
+    bao.write_exclusive(PROFILE, b'{}')
     progress = {'status': 'provisioning', 'bootstrap_fingerprint': hashlib.sha256(root.encode()).hexdigest()}
     save(PROFILE, progress)
     api.call('POST', 'sys/auth/' + MOUNT, {'type': 'approle',
@@ -132,7 +132,7 @@ def verify(api, local=False, action=None):
         attempt = generation_data(attempt)
         if attempt.get('started'):
             raise RuntimeError('A recovery ceremony is already in progress; do not interfere.')
-        bao.write_secret(JOURNAL, b'{}')
+        bao.write_exclusive(JOURNAL, b'{}')
         _, attempt = api.call('POST', 'sys/generate-root-token/attempt', {}, session)
         attempt = generation_data(attempt)
         own_nonce = attempt['nonce']
@@ -145,7 +145,7 @@ def verify(api, local=False, action=None):
         if first['complete']:
             raise RuntimeError('One share unexpectedly completed recovery.')
         # Reserve the sensitive output before submitting the final share.
-        bao.write_secret(TEMP_ROOT, b'')
+        bao.write_exclusive(TEMP_ROOT, b'')
         _, result = api.call('POST', 'sys/generate-root-token/update',
                              {'nonce': own_nonce, 'key': share(2, local)}, session)
         result = generation_data(result)

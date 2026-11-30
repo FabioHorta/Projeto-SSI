@@ -43,14 +43,7 @@ Initialization first confirms initialized=false and reserves an exclusive protec
 
 ## Synthetic policy/deletion/persistence checks
 
-```powershell
-python infra/openbao.py exercise
-docker compose --profile kms -f compose.yaml up -d --force-recreate openbao
-python infra/openbao.py status
-python infra/openbao.py unseal-local
-python infra/openbao.py verify-persistence
-python infra/openbao.py cleanup
-```
+The bootstrap-root synthetic harness (`openbao.py exercise|verify-persistence|cleanup`, `infra/check-kms.py`) was removed on 2026-11-30 after bootstrap-root retirement; see Git history. Current synthetic checks: `python infra/file-demo.py scenario envelopes` (isolated demo OpenBao).
 
 After recreation, wait for the HTTPS listener before querying status; expect initialized=true, sealed=true, HTTP 503. Unseal manually; expect HTTP 200. Never run down -v or remove volumes.
 
