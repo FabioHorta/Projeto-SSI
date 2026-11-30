@@ -8,7 +8,7 @@ Run from the repository root with Python 3 and Docker Compose v2:
 
 ```powershell
 python infra/setup-auth.py
-docker compose --env-file .env --env-file .env.auth -f compose.yaml -f compose.auth.yaml config --quiet
+docker compose --env-file .env --env-file .env.auth --profile auth -f compose.yaml config --quiet
 ```
 
 The generator uses exclusive file creation and preserves an existing `.env.auth`. Each member generates independent secrets. `.env.auth` is ignored by Git. Protect it with your local account permissions: Unix chmod is not a complete Windows ACL configuration. Never paste resolved Compose configuration, secrets or live sessions into issues or AI logs.
@@ -16,8 +16,8 @@ The generator uses exclusive file creation and preserves an existing `.env.auth`
 ## Start the identity services
 
 ```powershell
-docker compose --env-file .env --env-file .env.auth -f compose.yaml -f compose.auth.yaml up -d --wait authentik-db authentik-server authentik-worker
-docker compose --env-file .env --env-file .env.auth -f compose.yaml -f compose.auth.yaml ps
+docker compose --env-file .env --env-file .env.auth --profile auth -f compose.yaml up -d --wait authentik-db authentik-server authentik-worker
+docker compose --env-file .env --env-file .env.auth --profile auth -f compose.yaml ps
 ```
 
 Open `http://localhost:19000/if/flow/initial-setup/` locally, including the trailing slash. Set a unique administrator password; no bootstrap password is committed. This is local bootstrap, not the final HTTPS OIDC deployment. Port 19443 exposes Authentik TLS locally, but certificate trust still needs configuration and testing. Do not disable TLS verification to integrate the backend.
@@ -47,7 +47,7 @@ Update 2026-11-26: shared origin is https://extraterritorial-pseudoaristocratic-
 
 Check database and Authentik readiness, initial setup, and persistence after recreating the identity services without removing volumes. `--wait` is not proof of OIDC correctness. Agree with Matilde on trusted HTTPS issuer, discovery URL, exact redirect URI, client configuration and PKCE before testing the application. Institutional federation requires configuring an actual upstream identity source; local accounts alone do not satisfy that objective.
 
-Stop only the added services with `docker compose --env-file .env --env-file .env.auth -f compose.yaml -f compose.auth.yaml stop authentik-server authentik-worker authentik-db`. Do not use `down -v`: that deletes persistent volumes, including application volumes in the combined project. Changing the password file does not change credentials inside an already initialized PostgreSQL volume.
+Stop only the added services with `docker compose --env-file .env --env-file .env.auth --profile auth -f compose.yaml stop authentik-server authentik-worker authentik-db`. Do not use `down -v`: that deletes persistent volumes, including application volumes in the combined project. Changing the password file does not change credentials inside an already initialized PostgreSQL volume.
 
 Official sources: [Compose installation](https://docs.goauthentik.io/install-config/install/docker-compose/), [vendor template](https://docs.goauthentik.io/compose.yml). Differences from the template: dedicated names/network, loopback ports, explicit environment mapping, named data volume, no socket/root override, and image digests. Custom templates/certificate import directories are not provisioned in this increment.
 

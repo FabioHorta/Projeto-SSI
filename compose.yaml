@@ -1,6 +1,32 @@
+# Main project stack: one file, profiles for optional services. Run it with:
+#   python infra/stack.py up        (adds .env.auth and the auth/kms profiles when they are prepared)
+# or directly:
+#   docker compose up -d                                              PostgreSQL + MinIO
+#   docker compose --env-file .env --env-file .env.auth --profile auth --profile kms up -d
+# The isolated demonstrations are separate projects in deploy/ (own volumes and credentials).
 name: perdeu-se-na-cloud
 
+x-authentik: &authentik
+  image: ghcr.io/goauthentik/server:2026.8.6@sha256:da89d8338a3b1889800eb033fd61f8d43f7aa9a1c5a042cb5e03d891b1f0c56c
+  profiles: [auth]
+  restart: unless-stopped
+  shm_size: 512mb
+  environment:
+    AUTHENTIK_POSTGRESQL__HOST: authentik-db
+    AUTHENTIK_POSTGRESQL__NAME: authentik
+    AUTHENTIK_POSTGRESQL__USER: authentik
+    # Empty without .env.auth (from infra/setup-auth.py): Authentik and its database then refuse to start.
+    AUTHENTIK_POSTGRESQL__PASSWORD: ${AUTHENTIK_DB_PASSWORD:-}
+    AUTHENTIK_SECRET_KEY: ${AUTHENTIK_SECRET_KEY:-}
+  depends_on:
+    authentik-db:
+      condition: service_healthy
+  networks: [identity]
+  volumes:
+    - authentik_data:/data
+
 services:
+  # ---- Storage (always) ----------------------------------------------------------------------
   postgres:
     image: postgres:17-bookworm
     restart: unless-stopped
@@ -24,7 +50,9 @@ services:
     image: perdeu-se-na-cloud/minio:RELEASE.2025-09-07T16-13-09Z
     build:
       context: ./infra/minio
-    command: server /data --console-address ":9001"
+    # TLS whenever infra/minio-tls.py prepared certificates in secrets/minio/tls; plain HTTP for the
+    # simple local setup (empty directory). There is no longer a separate override to forget.
+    command: ["server", "/data", "--console-address", ":9001", "--certs-dir", "/run/minio-tls"]
     restart: unless-stopped
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER in .env}
@@ -34,18 +62,174 @@ services:
       - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
     volumes:
       - minio_data:/data
+      - type: bind
+        source: ./secrets/minio/tls
+        target: /run/minio-tls
+        read_only: true
+        bind:
+          create_host_path: true
     networks: [storage]
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      test: ["CMD-SHELL", "if [ -f /run/minio-tls/public.crt ]; then curl --fail --silent --show-error --cacert /run/minio-tls/ca.pem https://localhost:9000/minio/health/live; else curl -f http://localhost:9000/minio/health/live; fi"]
       interval: 10s
       timeout: 5s
       retries: 12
       start_period: 20s
 
+  # ---- Identity (profile: auth) — see infra/AUTHENTIK.md --------------------------------------
+  authentik-db:
+    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    profiles: [auth]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: authentik
+      POSTGRES_USER: authentik
+      POSTGRES_PASSWORD: ${AUTHENTIK_DB_PASSWORD:-}
+    volumes:
+      - authentik_database:/var/lib/postgresql/data
+    networks: [identity]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -d "$$POSTGRES_DB" -U "$$POSTGRES_USER"']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  authentik-server:
+    <<: *authentik
+    command: server
+    ports:
+      - "127.0.0.1:19000:9000"
+      - "127.0.0.1:19443:9443"
+
+  authentik-worker:
+    <<: *authentik
+    command: worker
+
+  # ---- Key management (profile: kms) — see infra/OPENBAO.md; never dev mode -------------------
+  openbao-volume-init:
+    image: quay.io/openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9
+    profiles: [kms]
+    user: "0:0"
+    entrypoint: [sh, -ec]
+    command: ["chmod 700 /openbao/data; chown 100:1000 /openbao/data"]
+    network_mode: none
+    restart: "no"
+    cap_drop: [ALL]
+    cap_add: [CHOWN, FOWNER]
+    volumes:
+      - openbao_data:/openbao/data
+
+  openbao:
+    image: quay.io/openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9
+    profiles: [kms]
+    command: [bao, server, -config=/openbao/config/project.hcl]
+    restart: unless-stopped
+    # No host ports. Operator and future authorized backend use the internal KMS network.
+    environment:
+      BAO_ADDR: https://127.0.0.1:8200
+      BAO_CACERT: /openbao/tls/ca.pem
+      SKIP_SETCAP: "true"
+      SKIP_CHOWN: "true"
+    depends_on:
+      openbao-volume-init:
+        condition: service_completed_successfully
+    volumes:
+      - openbao_data:/openbao/data
+      - type: bind
+        source: ./infra/openbao/config.hcl
+        target: /openbao/config/project.hcl
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./secrets/openbao/tls
+        target: /openbao/tls
+        read_only: true
+        bind:
+          create_host_path: false
+    networks: [kms]
+    healthcheck:
+      test: [CMD, bao, status]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+  # ---- Backend container (profile: backend) — preparation only, see backend/CONTAINER.md ------
+  backend:
+    profiles: [backend]
+    image: perdeu-se-na-cloud/backend:local
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    mem_limit: 512m
+    cpus: 1.0
+    restart: "no"
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      PUBLIC_ORIGIN: http://localhost:8000
+      MINIO_ENDPOINT: https://minio:9000
+      MINIO_BUCKET: cloud-ciphertext
+      MINIO_CA_BUNDLE: /run/ca/minio.pem
+      KMS_ENDPOINT: https://openbao:8200
+      KMS_CA_FILE: /run/ca/openbao.pem
+      KMS_RUNTIME_PROFILE: /run/secrets/kms-runtime.json
+    volumes:
+      - type: bind
+        source: ./secrets/backend/runtime.env
+        target: /run/secrets/backend.env
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./secrets/minio/tls/ca.pem
+        target: /run/ca/minio.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./secrets/openbao/tls/ca.pem
+        target: /run/ca/openbao.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./secrets/openbao/workloads/runtime.json
+        target: /run/secrets/kms-runtime.json
+        read_only: true
+        bind:
+          create_host_path: false
+    networks: [storage, kms]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; r=urllib.request.urlopen('http://127.0.0.1:8000/', timeout=2); assert r.status == 200"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
 networks:
   storage:
     driver: bridge
+  identity:
+    driver: bridge
+  kms:
+    driver: bridge
+    internal: true
 
 volumes:
   postgres_data:
   minio_data:
+  authentik_database:
+  authentik_data:
+  openbao_data:

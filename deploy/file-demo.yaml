@@ -65,7 +65,7 @@ services:
   files-backend:
     <<: *hardened
     image: perdeu-se-na-cloud/backend:file-demo
-    build: {context: ./backend, dockerfile: Dockerfile}
+    build: {context: ../backend, dockerfile: Dockerfile}
     user: '10001:10001'
     mem_limit: 512m
     environment:
@@ -135,8 +135,8 @@ services:
       - ${FILE_DEMO_SECRETS_DIR}/nginx.conf:/etc/nginx/nginx.conf:ro
       - ${FILE_DEMO_SECRETS_DIR}/tls/server:/run/tls:ro
       # Trust anchor for Authentik's served certificate (prepared by the shared authentication demo).
-      - ./secrets/shared-demo/tls/ca.pem:/run/ca/authentik.pem:ro
-      - ./frontend:/usr/share/nginx/frontend:ro
+      - ../secrets/shared-demo/tls/ca.pem:/run/ca/authentik.pem:ro
+      - ../frontend:/usr/share/nginx/frontend:ro
     depends_on:
       files-backend: {condition: service_healthy}
 
@@ -144,7 +144,7 @@ networks:
   internal: {internal: true}
   web: {}
   admin: {}
-  # The project's Authentik (compose.auth.yaml) must be running.
+  # The project Authentik (compose.yaml, profile auth) must be running.
   identity: {external: true, name: perdeu-se-na-cloud_identity}
 
 volumes:

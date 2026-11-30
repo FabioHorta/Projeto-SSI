@@ -4,7 +4,7 @@ Owner: Fábio. Status, 2026-11-27: running locally and verified through `https:/
 
 ## What it is
 
-A separate Compose project (`perdeu-se-file-demo`, [compose.file-demo.yaml](../compose.file-demo.yaml)) with its own volumes, bucket and OpenBao. It does **not** use or change the project PostgreSQL/MinIO/OpenBao, their unseal shares or the shared authentication demo.
+A separate Compose project (`perdeu-se-file-demo`, [deploy/file-demo.yaml](../deploy/file-demo.yaml)) with its own volumes, bucket and OpenBao. It does **not** use or change the project PostgreSQL/MinIO/OpenBao, their unseal shares or the shared authentication demo.
 
 | Service | Role | Exposure |
 | --- | --- | --- |
@@ -51,7 +51,7 @@ The browser must trust `secrets/file-demo/tls/ca.pem` for `localhost`. Use a sep
 
 The callback is `https://localhost:18443/auth/callback` (strict match). `files-ingress` shares the backend's network namespace and proxies only the Authentik routes needed for login, verifying Authentik's certificate. This means the backend reaches the issuer `https://localhost:18443/identity/application/o/ssi-file-demo/` through the same nginx as the browser, trusting the demo CA via `OIDC_CA_FILE`.
 
-Browser login: open `https://localhost:18443/auth/oidc/login`. Requires the project Authentik (`compose.auth.yaml`) to be running.
+Browser login: open `https://localhost:18443/auth/oidc/login`. Requires the project Authentik (`compose.yaml`, profile `auth`) to be running.
 
 **Verified 2026-11-29:** `login-test` passed for both users (identification → password → redirect → session; invalid CSRF denied; logout; revoked cookie replay denied). The project's two Authentik applications coexist, and the brand certificate is unchanged.
 

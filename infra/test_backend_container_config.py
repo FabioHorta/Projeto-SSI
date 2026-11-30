@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class BackendContainerConfigTests(unittest.TestCase):
     def setUp(self):
-        self.backend = yaml.safe_load((ROOT / 'compose.backend.yaml').read_text())['services']['backend']
+        self.backend = yaml.safe_load((ROOT / 'compose.yaml').read_text())['services']['backend']
 
     def test_local_opt_in_and_runtime_limits(self):
         self.assertEqual(self.backend['profiles'], ['backend'])

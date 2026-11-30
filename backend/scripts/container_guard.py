@@ -19,7 +19,7 @@ SECRET_FIELDS = {'POSTGRES_DB', 'POSTGRES_USER', 'POSTGRES_PASSWORD', 'JWT_SECRE
 OPTIONAL_FIELDS = {'OIDC_ENABLED', 'OIDC_ISSUER', 'OIDC_CLIENT_ID', 'OIDC_CLIENT_SECRET',
                    'FILE_SERVICE_ENABLED', 'UPLOAD_LEASE_SECONDS', 'UPLOAD_MAX_PENDING',
                    'UPLOAD_MAX_ACTIVE', 'ALLOW_PASSWORD_PROTOTYPE'}
-# Local backend profile and the isolated HTTPS file demo (compose.file-demo.yaml); nothing public.
+# Local backend profile and the isolated HTTPS file demo (deploy/file-demo.yaml); nothing public.
 ALLOWED_ORIGINS = frozenset({'http://localhost:8000', 'https://localhost:18443'})
 FIXED_FIELDS = {
     'POSTGRES_HOST': 'postgres', 'POSTGRES_PORT': '5432',

@@ -7,7 +7,7 @@ Owner: Fabio. Activated and tested on Windows Docker Desktop on 2026-11-26. This
 Use the explicit TLS override for every operation that can recreate MinIO:
 
 ```powershell
-docker compose -f compose.yaml -f compose.storage-tls.yaml up -d --no-deps --no-build --pull never --wait minio
+docker compose -f compose.yaml up -d --no-deps --no-build --pull never --wait minio
 ```
 
 The base compose.yaml remains a loopback development HTTP profile. Running its `up` command alone can replace the TLS configuration: it is not an automatic fallback and must not be used to recreate the active TLS deployment. Do not use --remove-orphans: Authentik/OpenBao are other services in the same project. Do not use down -v.

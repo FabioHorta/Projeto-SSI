@@ -32,7 +32,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DIRECTORY = ROOT / "secrets/file-demo"
-COMPOSE = ["docker", "compose", "--env-file", str(DIRECTORY / "compose.env"), "-f", str(ROOT / "compose.file-demo.yaml")]
+COMPOSE = ["docker", "compose", "--env-file", str(DIRECTORY / "compose.env"), "-f", str(ROOT / "deploy/file-demo.yaml")]
 ORIGIN = "https://localhost:18443"
 DATABASE = "cloud_file_demo"
 MC_IMAGE = "perdeu-se-na-cloud/mc:RELEASE.2025-08-13T08-35-41Z"

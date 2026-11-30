@@ -22,7 +22,7 @@ Prepared by AI (Claude Code) on 2026-11-27 as a checklist only. **It is not a re
 | --- | --- | --- | --- |
 | B1 | `cloud-kms-deleter` can only read and delete keys | `infra/kms-workloads.py::policy("deleter")` | |
 | B2 | `cloud_app` has only `SELECT, INSERT` on `file_deletions`; `cloud_file_worker` grants are minimal | `infra/restricted-access.py`, `infra/file-demo.py::WORKER_GRANTS` | |
-| B3 | File demo exposes only loopback ports; nginx serves only app files | `compose.file-demo.yaml`, the nginx config in `file-demo.py` | |
+| B3 | File demo exposes only loopback ports; nginx serves only app files | `deploy/file-demo.yaml`, the nginx config in `file-demo.py` | |
 | B4 | `container_guard` allows exactly one extra origin | `backend/scripts/container_guard.py::ALLOWED_ORIGINS` | |
 | B5 | Accept or reject: the demo OpenBao uses one unseal share (local demo only) | `infra/FILE-DEMO.md` | |
 
