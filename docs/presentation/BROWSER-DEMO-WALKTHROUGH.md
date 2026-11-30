@@ -34,7 +34,7 @@ Only one person drives the browser. Other speakers do not take control mid-step 
 
 - One small synthetic file below 1 MiB, for example `demo-evidence.txt` or a non-sensitive generated image.
 - Record its SHA-256 digest before the demonstration.
-- Two Authentik demonstration accounts: `Owner` and `Other user`. Store their real usernames/passwords outside Git and outside these notes.
+- Two non-admin Authentik demonstration accounts: `ssi-file-demo-user` (`Owner`) and `ssi-file-demo-user-2` (`Other user`). Store their passwords only in the protected local demo secrets, never in Git or these notes.
 - A clean application state or a known unique synthetic filename for the rehearsal.
 - One reviewed tampering method that changes a copy of ciphertext, never a real user's stored object.
 
@@ -55,21 +55,23 @@ Never use personal documents, real credentials, private keys, access tokens or p
 | Verify retry | Same operation ID and bytes create one resource | Pending |
 | Verify tampering | Modified ciphertext is rejected | Pending |
 | Verify audit evidence | Success and denial events exist without secrets | Pending |
-| Verify remote and local URLs | ngrok route works; local fallback is known | Pending |
+| Verify file-demo URL | `https://localhost:18443` serves the application, OIDC and file routes in the trusted demo browser profile | Pending |
+| Verify scope of ngrok demo | The ngrok deployment remains login-only and is not used for file operations | Pending |
 
 If a row remains pending, either finish and record it or remove the corresponding claim from the live demonstration.
 
 ## Preflight thirty minutes before
 
-1. Start only the reviewed services required by the demo.
+1. Start the isolated file-demo services and the project Authentik required by the reviewed local deployment.
 2. Confirm PostgreSQL, object storage, FastAPI, Nginx and Authentik health without showing secret values.
-3. Confirm the public ngrok URL routes only the intended application and Authentik login endpoints.
-4. Keep PostgreSQL, object-storage administration, KMS administration and service consoles off the public tunnel.
-5. Open a clean browser profile for `Owner` and a separate private window or profile for `Other user`.
-6. Clear stale application sessions and UI state. Do not delete material evidence needed by the test plan.
-7. Close password managers, notifications, personal tabs and terminals containing secrets.
-8. Set browser zoom and window size, then rehearse without changing them.
-9. Keep the local URL available as a fallback if the public tunnel fails.
+3. Confirm that `https://localhost:18443` serves the local application and routes `/auth`, `/files` and `/uploads` through the file-demo ingress.
+4. Confirm that the ngrok deployment is used only for the separate login demonstration and does not expose the file-demo routes.
+5. Keep PostgreSQL, object-storage administration, KMS administration and service consoles private or loopback-only.
+6. Open a clean browser profile for `ssi-file-demo-user` and a separate private window or profile for `ssi-file-demo-user-2`.
+7. Clear stale application sessions and UI state. Do not delete material evidence needed by the test plan.
+8. Close password managers, notifications, personal tabs and terminals containing secrets.
+9. Set browser zoom and window size, then rehearse without changing them.
+10. Confirm that the dedicated browser profile trusts the file-demo CA for `localhost`; never bypass a certificate warning during the presentation.
 
 ## Live walkthrough
 
@@ -81,8 +83,8 @@ Time: 30 seconds.
 
 Action:
 
-- Chloe opens the application URL.
-- Benedita states that the public route is `browser -> ngrok -> Nginx -> FastAPI/Authentik` and that storage services are not public tunnel targets.
+- Chloe opens `https://localhost:18443` in the dedicated demo browser profile.
+- Benedita states that the file path is `browser -> local file-demo Nginx -> FastAPI`, while the same local origin proxies the required Authentik login path. PostgreSQL, MinIO and OpenBao are not browser targets.
 
 Expected result:
 
@@ -91,8 +93,9 @@ Expected result:
 
 Do not claim:
 
-- That TLS continues unchanged from the browser to FastAPI. Public TLS terminates at the ngrok edge in the documented topology.
-- That a public HTTPS URL by itself provides application authorisation.
+- That ngrok exposes the file application. The ngrok deployment is login-only; the file demonstration is local at `https://localhost:18443`.
+- That local browser TLS continues unchanged to every internal service. TLS for the browser connection terminates at the local file-demo Nginx ingress.
+- That HTTPS by itself provides application authorisation.
 
 ### Step 2 Authenticate the owner
 
@@ -100,7 +103,7 @@ Time: 60 seconds.
 
 Action:
 
-- Chloe navigates through `GET /auth/oidc/login` and authenticates using the `Owner` demonstration account.
+- Chloe navigates through `GET /auth/oidc/login` and authenticates as `ssi-file-demo-user` (`Owner`).
 - The browser returns to the application and calls `GET /auth/me`.
 
 Expected result:
@@ -198,7 +201,7 @@ Time: 60 seconds.
 Action:
 
 - Chloe logs out. The UI clears the owner list, decrypted names, object URLs and unlocked-key references.
-- In the separate browser profile, she logs in as `Other user`.
+- In the separate browser profile, she logs in as `ssi-file-demo-user-2` (`Other user`).
 - The other user attempts to access the recorded owner file ID through the normal UI or the rehearsed request path.
 
 Expected result:
@@ -257,7 +260,8 @@ Benedita states:
 
 | Failure | Response |
 | --- | --- |
-| ngrok unavailable | Switch to the pre-tested local URL and state that remote exposure is unavailable |
+| Local file-demo unavailable | Stop the live file walkthrough and use only previously recorded evidence; do not switch the file steps to ngrok |
+| ngrok login demo unavailable | Continue only with the independent local file demo if its Authentik flow is healthy; state that the remote login-only demonstration is unavailable |
 | Authentik unavailable | Stop; do not bypass authentication with a fake user ID or old password route |
 | Upload remains pending | Show pending/manual status and continue only with a previously completed synthetic file |
 | Storage or KMS unavailable | Show the safe service error; do not claim the upload succeeded |

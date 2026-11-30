@@ -20,7 +20,7 @@ After sign-off, exported names, field names, encodings, routes and public error 
 
 ### Public browser module
 
-Chloe imports only the following public functions. Alessandra may split their implementation across `frontend/crypto/files.js`, `key-vault.js` and `signatures.js`, but these exports remain stable.
+Chloe imports only the following public functions. The implementation modules live under `frontend/crypto/src/` (the current orchestration entry point is `frontend/crypto/src/owner-flow.js`); Alessandra may reorganise internal modules, but these reviewed public exports remain stable.
 
 ```js
 export async function unlockKeyVault(input)
@@ -176,7 +176,7 @@ Unknown crypto failures map to `CRYPTO_OPERATION_FAILED` at the UI boundary. Chl
 | Method and route | Successful result | Notes |
 | --- | --- | --- |
 | `GET /auth/oidc/login` | `302` to Authentik | Chloe navigates the browser; do not call as JSON `fetch` |
-| `GET /auth/callback` | `302` back to `/` | Backend validates state, nonce, PKCE and tokens |
+| `GET /auth/callback` | `303` back to `/` | Backend validates state, nonce, PKCE and tokens |
 | `GET /auth/me` | `200` JSON below | `401 AUTH_REQUIRED` when no valid application session exists |
 | `POST /auth/logout` | `204`, empty body | Requires allowed Origin and `X-CSRF-Token`; invalidates the server session and clears the cookie |
 
@@ -277,6 +277,7 @@ Chloe may show the safe `message` and a shortened request ID. The UI must not di
 
 | HTTP | Code | Retry | Required frontend behaviour |
 | --- | --- | --- | --- |
+| `400` | `INVALID_REQUEST` | No | Reject an invalid file-list `limit` or `cursor` without retrying |
 | `401` | `AUTH_REQUIRED` | No | Clear user state and offer real login |
 | `403` | `REQUEST_FORBIDDEN` | No | Show a generic denied/security-check message |
 | `404` | `NOT_FOUND` | No | Treat missing and inaccessible resources identically |
