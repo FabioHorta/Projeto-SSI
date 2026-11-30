@@ -37,6 +37,9 @@ and recipient keys, reserves the file, and returns `202 PENDING_KEY`. The isolat
 provisioner creates its file key. Retrying the identical request wraps the
 recipient envelopes, stores ciphertext, and activates the file (`201 ACTIVE`).
 An identical retry after activation returns `200 ACTIVE`.
+Each Transit envelope is also bound with associated data to its file, participant,
+and (for threshold sharing) share index; moving a database envelope to another
+participant or share position makes OpenBao reject its unwrap.
 
 ## Read a shared file
 

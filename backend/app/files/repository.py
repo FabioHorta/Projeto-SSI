@@ -28,6 +28,7 @@ from .upload_ports import (
     UploadDependencyUnavailable,
     UploadReservationConflict,
     SharedProvisioningLease,
+    SharedActivationLease,
 )
 from .sharing_models import (
     CollectiveDeletionApproval, CollectiveDeletionRequest, SharedFile,
@@ -221,6 +222,17 @@ class SqlUploadRepository:
             row.provisioning_expires_at = now + timedelta(seconds=self.lease_seconds)
             row.updated_at = now
             return SharedProvisioningLease(row.file_id, row.provisioning_token)
+
+    def assert_shared_activation_live(self, lease: SharedActivationLease):
+        """Fence envelope protection to the currently live shared-upload activation."""
+        with self._transaction() as db:
+            row = db.get(SharedFile, lease.file_id, with_for_update=True)
+            now = self._now(db)
+            expiry = row.activation_expires_at if row is not None else None
+            expiry = self._utc(expiry) if expiry is not None else None
+            if (row is None or row.status != "ACTIVATING" or row.activation_token != lease.token
+                    or expiry is None or expiry <= now):
+                raise UploadDependencyUnavailable()
 
     def assert_shared_provisioning_live(self, lease):
         with self._transaction() as db:

@@ -1,7 +1,6 @@
 """Version-2 shared-file upload and envelope activation service."""
 from __future__ import annotations
 
-import base64
 import hashlib
 from datetime import timedelta
 from uuid import uuid4
@@ -9,20 +8,21 @@ from uuid import uuid4
 import rfc8785
 from cryptography.exceptions import InvalidSignature
 from sqlalchemy import func, select
-from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.auth.audit import record_audit_event
 from app.auth.key_registry import resolve_public_key, verify_raw_signature
-from app.kms import KmsUnavailable, _ciphertext
+from app.kms import KmsUnavailable
 from app.models import AuditOutcome
 from app.storage import StorageConflict, StorageUnavailable, object_key
 
 from .schemas import ErrorCode, _decode_canonical_base64url
 from .persistence_models import EncryptedFile
 from .sharing_models import SharedFile, SharedRecipient
-from .sharing_schemas import CollectivePolicy, DirectPolicy, SharedUploadPayload
-from .upload_ports import UploadDependencyUnavailable
+from .sharing_schemas import SharedUploadPayload
+from .envelopes import EnvelopeProtection, RecipientEnvelope
+from .upload_ports import SharedActivationLease, UploadDependencyUnavailable
 
 ACTIVATION_LEASE_SECONDS = 120
 
@@ -31,10 +31,6 @@ class SharedUploadError(Exception):
     def __init__(self, code: ErrorCode):
         self.code = code
         super().__init__(code.value)
-
-
-def _b64url(raw: bytes) -> str:
-    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
 
 
 def _audit(db, actor, file_id, action, metadata, *, commit=False):
@@ -136,12 +132,16 @@ class SharedFileService:
             file.updated_at = now
             self.db.commit()
 
-            protected = []
-            for entry in payload.recipient_envelopes:
-                raw_envelope = _decode_canonical_base64url(entry.encrypted_envelope, decoded_length=384)
-                wrapped = self.kms.wrap(manifest.file_id, raw_envelope)
-                _ciphertext(wrapped)
-                protected.append((entry, wrapped))
+            lease = SharedActivationLease(manifest.file_id, lease_token)
+            envelope_crypto = EnvelopeProtection(repository=self.repository, kms=self.kms)
+            values = [RecipientEnvelope(
+                participant_id=entry.participant_id,
+                rsa_ciphertext=_decode_canonical_base64url(entry.encrypted_envelope, decoded_length=384),
+                share_index=entry.share_index,
+            ) for entry in payload.recipient_envelopes]
+            protected_by_participant = envelope_crypto.protect(lease, values)
+            protected = [(entry, protected_by_participant[entry.participant_id])
+                         for entry in payload.recipient_envelopes]
             try:
                 self.storage.put(manifest.file_id, payload.content)
             except StorageConflict:
@@ -178,7 +178,7 @@ class SharedFileService:
         except SharedUploadError:
             self.db.rollback()
             raise
-        except (SQLAlchemyError, IntegrityError):
+        except SQLAlchemyError:
             self.db.rollback()
             raise SharedUploadError(ErrorCode.SERVICE_UNAVAILABLE) from None
         except (KmsUnavailable, StorageUnavailable, UploadDependencyUnavailable):

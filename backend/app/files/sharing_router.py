@@ -35,6 +35,7 @@ from .sharing_models import (
     CollectiveDeletionApproval, CollectiveDeletionRequest, OpeningApproval,
     OpeningRequest, SharedFileDeletion,
 )
+from .envelopes import EnvelopeProtection, RecipientEnvelope
 from .sharing_schemas import (
     OpenApprovalObject, OpenRequestObject, SharedUploadPayload,
     SignedOpenRequest, SignedOpenApproval,
@@ -124,6 +125,11 @@ async def _shared_payload(request: Request) -> SharedUploadPayload:
 def _file_service(request: Request, db):
     runtime = request.app.state.file_service_provider.get()
     return SharedFileService(db=db, kms=runtime.kms, storage=runtime.storage, repository=runtime.repository)
+
+
+def _envelope_protection(request: Request) -> EnvelopeProtection:
+    runtime = request.app.state.file_service_provider.get()
+    return EnvelopeProtection(repository=runtime.repository, kms=runtime.kms)
 
 
 def _audit_read(db, loaded, file, action):
@@ -282,9 +288,11 @@ def approve_open_request(request_id: str, body: SignedOpenApproval, request: Req
             OpeningApproval.participant_id == loaded.user.id,
         )) is not None:
             return _problem(ErrorCode.UPLOAD_CONFLICT)
-        runtime = request.app.state.file_service_provider.get()
         raw_forwarded = _decode_canonical_base64url(body.forwarded_envelope, decoded_length=384)
-        protected = runtime.kms.wrap(file.file_id, raw_forwarded)
+        protected = _envelope_protection(request).protect(file.file_id, [RecipientEnvelope(
+            participant_id=loaded.user.id, rsa_ciphertext=raw_forwarded,
+            share_index=participant.share_index,
+        )])[loaded.user.id]
         row = OpeningApproval(
             id=uuid4(), request_id=identifier, participant_id=loaded.user.id,
             canonical_payload=canonical.decode("utf-8"), payload=approval.model_dump(mode="json"),
@@ -382,7 +390,7 @@ def open_bundle(request_id: str, request: Request, loaded=Depends(get_file_sessi
         if (request_payload.file_id != file.file_id or request_payload.initiator_id != operation.initiator_id
                 or request_payload.policy_digest != file.policy_digest):
             return _problem(ErrorCode.SERVICE_UNAVAILABLE)
-        runtime = request.app.state.file_service_provider.get()
+        protection = _envelope_protection(request)
         bundle = []
         approvals = db.scalars(select(OpeningApproval).where(
             OpeningApproval.request_id == identifier
@@ -405,7 +413,10 @@ def open_bundle(request_id: str, request: Request, loaded=Depends(get_file_sessi
             if key is None:
                 return _problem(ErrorCode.SERVICE_UNAVAILABLE)
             verify_raw_signature(key, approval.signature, signer_bytes)
-            forwarded = runtime.kms.unwrap(file.file_id, approval.protected_forwarded_envelope)
+            forwarded = protection.unwrap(
+                file.file_id, approval.participant_id, signer.share_index,
+                approval.protected_forwarded_envelope,
+            )
             if (not isinstance(forwarded, bytes) or len(forwarded) != 384
                     or hashlib.sha256(forwarded).hexdigest() != signer.forwarded_envelope_sha256):
                 return _problem(ErrorCode.SERVICE_UNAVAILABLE)
@@ -648,8 +659,9 @@ def direct_envelope(file_id: str, request: Request, loaded=Depends(get_file_sess
         file, recipient = _shared_file(db, identifier, loaded.user.id)
         if file is None or file.sharing_mode != "direct":
             return _problem(ErrorCode.NOT_FOUND)
-        runtime = request.app.state.file_service_provider.get()
-        envelope = runtime.kms.unwrap(identifier, recipient.protected_envelope)
+        envelope = _envelope_protection(request).unwrap(
+            identifier, recipient.participant_id, None, recipient.protected_envelope,
+        )
         if (not isinstance(envelope, bytes) or len(envelope) != 384
                 or hashlib.sha256(envelope).hexdigest() != recipient.envelope_sha256):
             return _problem(ErrorCode.SERVICE_UNAVAILABLE)
@@ -674,8 +686,9 @@ def threshold_share_envelope(file_id: str, request: Request, loaded=Depends(get_
         file, recipient = _shared_file(db, identifier, loaded.user.id)
         if file is None or file.sharing_mode != "threshold":
             return _problem(ErrorCode.NOT_FOUND)
-        runtime = request.app.state.file_service_provider.get()
-        envelope = runtime.kms.unwrap(identifier, recipient.protected_envelope)
+        envelope = _envelope_protection(request).unwrap(
+            identifier, recipient.participant_id, recipient.share_index, recipient.protected_envelope,
+        )
         if (not isinstance(envelope, bytes) or len(envelope) != 384
                 or hashlib.sha256(envelope).hexdigest() != recipient.envelope_sha256):
             return _problem(ErrorCode.SERVICE_UNAVAILABLE)

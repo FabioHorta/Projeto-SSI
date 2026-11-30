@@ -19,6 +19,8 @@ class AnonymousInvitation(Base):
 
 class AnonymousLoginChallenge(Base):
     __tablename__ = "anonymous_login_challenges"
+    __table_args__ = (CheckConstraint("attempt_count >= 0 AND attempt_count <= 5",
+                                      name="attempt_count_valid"),)
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     invitation_hash: Mapped[str | None] = mapped_column(ForeignKey("anonymous_invitations.token_hash"))
     canonical_payload: Mapped[str] = mapped_column(Text)
@@ -26,6 +28,7 @@ class AnonymousLoginChallenge(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    attempt_count: Mapped[int] = mapped_column(default=0, server_default="0", nullable=False)
 
 
 class RegisteredKey(Base):

@@ -70,18 +70,28 @@ class EnvelopeProtection:
     def __init__(self, *, repository, kms):
         self.repository, self.kms = repository, kms
 
-    def protect(self, lease, envelopes) -> dict[UUID, str]:
-        """Return {participant_id: Transit envelope}; nothing is returned unless the lease stayed live."""
+    def protect(self, lease, envelopes, *, assert_live=None) -> dict[UUID, str]:
+        """Return participant-bound Transit envelopes, optionally fenced by a live file lease."""
         items = validate_envelopes(envelopes)
-        file_id = lease.record.identity.file_id
-        self.repository.assert_live(lease)
+        if isinstance(lease, UUID):
+            file_id = lease
+            guard = assert_live
+        elif hasattr(lease, "record"):
+            file_id = lease.record.identity.file_id
+            guard = lambda: self.repository.assert_live(lease)
+        else:
+            file_id = lease.file_id
+            guard = lambda: self.repository.assert_shared_activation_live(lease)
+        if guard is not None:
+            guard()
         protected = {
             e.participant_id: self.kms.wrap(
                 file_id, e.rsa_ciphertext, envelope_context(file_id, e.participant_id, e.share_index)
             )
             for e in items
         }
-        self.repository.assert_live(lease)
+        if guard is not None:
+            guard()
         return protected
 
     def unwrap(self, file_id: UUID, participant_id: UUID, share_index: int | None, protected: str) -> bytes:

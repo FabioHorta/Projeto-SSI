@@ -61,6 +61,12 @@ class SharedProvisioningLease:
 
 
 @dataclass(frozen=True)
+class SharedActivationLease:
+    file_id: UUID
+    token: UUID
+
+
+@dataclass(frozen=True)
 class UploadRecord:
     identity: UploadIdentity
     status: Literal['pending', 'completed', 'failed'] = 'pending'

@@ -46,6 +46,9 @@ class LeaseRepo:
         if not self.live:
             raise UploadDependencyUnavailable()
 
+    def assert_shared_activation_live(self, lease):
+        self.assert_live(lease)
+
 
 def lease(file_id):
     return SimpleNamespace(record=SimpleNamespace(identity=SimpleNamespace(file_id=file_id)))
@@ -80,6 +83,18 @@ def test_direct_envelopes_round_trip():
     protected = protection.protect(lease(file_id), recipients)
     for r in recipients:
         assert protection.unwrap(file_id, r.participant_id, None, protected[r.participant_id]) == r.rsa_ciphertext
+
+
+def test_shared_activation_protection_uses_the_same_participant_bound_context():
+    file_id, participant, kms, repo = uuid4(), uuid4(), AadKms(), LeaseRepo()
+    protection = EnvelopeProtection(repository=repo, kms=kms)
+    envelope = RecipientEnvelope(participant, os.urandom(384), share_index=2)
+    lease = SimpleNamespace(file_id=file_id, token=uuid4())
+    protected = protection.protect(lease, [envelope])
+    assert repo.checks == 2
+    assert protection.unwrap(file_id, participant, 2, protected[participant]) == envelope.rsa_ciphertext
+    with pytest.raises(KmsUnavailable):
+        protection.unwrap(file_id, uuid4(), 2, protected[participant])
 
 
 def test_expired_reservation_returns_nothing():

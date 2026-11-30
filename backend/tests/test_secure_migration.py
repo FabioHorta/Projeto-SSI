@@ -11,7 +11,7 @@ from alembic.script import ScriptDirectory
 def test_new_secure_schema_is_a_forward_migration():
     config = Config(str(Path("alembic.ini")))
     scripts = ScriptDirectory.from_config(config)
-    assert scripts.get_heads() == ["d5a7e21c4b90"]
+    assert scripts.get_heads() == ["c4b89d21e6a0"]
 
 
 def test_complete_migration_chain_compiles_without_database():
@@ -26,6 +26,16 @@ def test_complete_migration_chain_compiles_without_database():
         "encrypted_files",
         "encrypted_upload_operations",
         "file_deletions",
+        "anonymous_invitations",
+        "anonymous_login_challenges",
+        "shared_files",
+        "shared_recipients",
+        "shared_open_requests",
+        "shared_open_approvals",
+        "shared_deletion_requests",
+        "shared_deletion_approvals",
+        "shared_file_deletions",
     ):
         assert "CREATE TABLE " + table in sql
     assert "DEFAULT 'PENDING'" in sql
+    assert "attempt_count" in sql

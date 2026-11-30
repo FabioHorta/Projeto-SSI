@@ -4,7 +4,6 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import hashlib
 from typing import Literal
-from uuid import UUID
 
 from pydantic import Field, field_validator, model_validator
 
