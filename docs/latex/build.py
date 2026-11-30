@@ -233,7 +233,7 @@ def compile_all(stems):
             result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace")
         if result.returncode:
             log = BUILD / f"{stem}.log"
-            errors = [l for l in log.read_text(errors="replace").splitlines() if l.startswith("!")] if log.exists() else []
+            errors = [line for line in log.read_text(errors="replace").splitlines() if line.startswith("!")] if log.exists() else []
             raise SystemExit(f"FAILED {stem}: " + ("; ".join(errors[:3]) or result.stdout[-800:]))
         shutil.copy(BUILD / f"{stem}.pdf", OUT / f"{stem}.pdf")
         print(f"  out/{stem}.pdf")

@@ -135,7 +135,7 @@ def main(args):
         f"Node {node}, PostgreSQL 17 (disposable), Docker services of the isolated file demo",
         "", "| Suite | What it checks | Command | Result | Duration | Log |", "| --- | --- | --- | --- | --- | --- |",
     ]
-    index += [f"| {n} | {l} | `{c}` | {s} | {d:.0f} s | [{n}.txt]({n}.txt) |" for n, l, c, s, d in rows]
+    index += [f"| {n} | {label} | `{c}` | {s} | {d:.0f} s | [{n}.txt]({n}.txt) |" for n, label, c, s, d in rows]
     index += ["", "A PASS here means the automated suite passed in this environment. It does not by itself mark "
               "a Deliverable 4 scenario as PASS: the scenario owner maps each result to the requirement and "
               "records the human review."]
