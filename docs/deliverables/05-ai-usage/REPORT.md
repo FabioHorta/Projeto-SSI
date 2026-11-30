@@ -120,6 +120,37 @@ There are material limitations:
 
 The professor's clarification of the reversed threshold condition is an example of necessary human/instructor intervention. The group must require at least k valid participants and preserve the clarification as a source, instead of presenting the original inequality as a workable Shamir policy.
 
+### 5.1 AI suggestions the team rejected or changed
+
+*Draft prepared with AI assistance (Claude Code) from the session record. Fábio must confirm each decision and
+its reason; the other members add their own entries. This table feeds the presentation slide on changes to chatbot
+suggestions.*
+
+| AI suggestion | Human decision | Reason |
+| --- | --- | --- |
+| Complete a full refactor of the codebase ("untangle") | Stopped after the inventory | The assignment assesses design documents; the refactor would not change the grade |
+| Add a composite database index for the file list | Rejected | `EXPLAIN ANALYZE` showed 0.2–0.3 ms with the existing index |
+| Remove the custom Shamir module as unused code | Reversed after removal | Threshold sharing is required and the module is Alessandra's work; "unused" was not a sufficient reason |
+| Create the deletion workload using the project OpenBao | Changed | An isolated demo OpenBao was used instead, so the real unseal shares were not handled |
+| Create the OIDC staging client by changing the shared Authentik configuration | Changed | A separately named client was created, so the working login demo was not altered |
+| The AI implements the browser frontend | Rejected | The frontend is Chloe's responsibility; the AI provided a contract review and integration guidance |
+| Merge `.env.auth` into `.env` | Rejected | Kept separate so each process receives only the secrets it needs |
+| Let the metadata route skip reading the ciphertext | Implemented as a proposal pending Alessandra and Dani | It is a security trade-off, not only a performance change |
+| Commit archived worktrees with the secret-scanning hook disabled | Blocked by the tool's safety check; redone with the hook enabled | Secret scanning must not be bypassed |
+
+### 5.2 Main prompts selected for this deliverable
+
+*Proposal, to be confirmed by Fábio and Benedita.* The assignment asks for the **main** prompts, reported in
+proportion to their use, not every interaction. The following records carry the decisions that shaped the system
+and are proposed as the main ones; the remaining dated records stay as supporting evidence:
+
+1. Storage adapter and restricted runtime access (2026-11-25): storage and least-privilege foundations.
+2. Upload coordination and recovery (2026-11-26): truthful pending and failure states.
+3. Backend completion (2026-11-27): OIDC, trusted keys and encrypted persistence.
+4. Claude Code session (2026-11-21 to 2026-11-30): anonymity/traceability analysis, assignment gap analysis,
+   lifecycle workers, real-service E2E, file deployment, Shamir reversal and repository consolidation.
+5. Benedita's owner-only schemas and permissions record.
+
 ## 6. Human review register
 
 | Review area | Human owner(s) | Decision, corrections and rationale | Status |
