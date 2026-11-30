@@ -20,6 +20,9 @@ SECURE_TABLE_PRIVILEGES = {
     'key_versions': 'SELECT, INSERT',
     'oidc_states': 'SELECT, INSERT, UPDATE, DELETE',
     'registration_challenges': 'SELECT, INSERT, UPDATE, DELETE',
+    # Anonymous login: issue and consume (consumed_at/claimed_by) invitations and challenges; never delete.
+    'anonymous_invitations': 'SELECT, INSERT, UPDATE',
+    'anonymous_login_challenges': 'SELECT, INSERT, UPDATE',
 }
 
 
