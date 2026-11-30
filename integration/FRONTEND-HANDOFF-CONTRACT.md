@@ -175,7 +175,7 @@ Unknown crypto failures map to `CRYPTO_OPERATION_FAILED` at the UI boundary. Chl
 
 | Method and route | Successful result | Notes |
 | --- | --- | --- |
-| `GET /auth/login` | `302` to Authentik | Chloe navigates the browser; do not call as JSON `fetch` |
+| `GET /auth/oidc/login` | `302` to Authentik | Chloe navigates the browser; do not call as JSON `fetch` |
 | `GET /auth/callback` | `302` back to `/` | Backend validates state, nonce, PKCE and tokens |
 | `GET /auth/me` | `200` JSON below | `401 AUTH_REQUIRED` when no valid application session exists |
 | `POST /auth/logout` | `204`, empty body | Requires allowed Origin and `X-CSRF-Token`; invalidates the server session and clears the cookie |
@@ -184,13 +184,35 @@ Locked `GET /auth/me` response:
 
 ```json
 {
-  "user_id": "7f3eb910-73d7-4ac8-b846-2cb9aae7c001",
-  "display_name": "Demo Owner",
+  "id": "7f3eb910-73d7-4ac8-b846-2cb9aae7c001",
+  "pseudonym": null,
+  "role": "USER",
   "csrf_token": "opaque-session-bound-token"
 }
 ```
 
+`id` is the authenticated account UUID and is the `ownerId` used by the browser crypto boundary. `pseudonym` may be `null` for the institutional demonstration account. The frontend must not infer file permission from `role`; every file route still enforces ownership and active state on the backend.
+
 The session cookie is `Secure`, `HttpOnly` and unavailable to JavaScript. Chloe keeps `csrf_token` only in current page memory, sends credentials with same-origin requests and clears all user-scoped UI state on logout or `401`.
+
+### First-use key setup
+
+An authenticated user without a usable local key-vault bundle cannot upload or decrypt owner-only files. The browser performs key setup locally and sends only public keys and proof of possession:
+
+1. Select the IndexedDB bundle strictly by the authenticated `id`. If an active bundle exists, unlock it; never reuse another account's bundle.
+2. If no bundle exists for this account, generate a 3072-bit RSA-OAEP key pair and an ECDSA P-256 signing pair in the browser. Keep both private keys local and persist them only inside the encrypted pending vault bundle.
+3. `POST /auth/keys/challenge` with the public RSA and ECDSA JWKs, the application session cookie, allowed `Origin` and `X-CSRF-Token`.
+4. Decode the returned canonical `association`, sign those exact bytes with the newly generated ECDSA private key, and `POST /auth/keys` with `challenge_id` and the 86-character raw-signature `proof`.
+5. Mark the local bundle active only after the registration response returns the same `rsa_key_id` and `signing_key_id`. A failed or uncertain registration must not silently generate another pair or enable file operations.
+
+The current API has no key-recovery or active-key discovery route. A missing local bundle for an account that previously registered keys is therefore not automatic first use: the UI must stop and explain that registering a new pair does not recover files encrypted for an unavailable old private key.
+
+| Method and route | Request | Successful result |
+| --- | --- | --- |
+| `POST /auth/keys/challenge` | `{"rsa_jwk":<RSA public JWK>,"signing_jwk":<EC public JWK>}` | `challenge_id`, canonical base64url `association`, `expires_at`, `rsa_key_id`, `signing_key_id` |
+| `POST /auth/keys` | `{"challenge_id":"<uuid>","proof":"<86-char raw ECDSA signature>"}` | `rsa_key_id` and `signing_key_id` |
+
+Both routes require the application session, CSRF header and allowed Origin. Expected safe failures are `400` invalid or expired proof, `401` missing session, `403` failed CSRF/Origin, `429` registration limit and `503` unavailable dependency. Their current FastAPI body uses a safe `detail` string rather than the file API's `code/message/request_id` object; the frontend maps status locally and never displays an unreviewed raw response.
 
 ### File routes
 
@@ -198,7 +220,7 @@ The session cookie is `Secure`, `HttpOnly` and unavailable to JavaScript. Chloe 
 | --- | --- | --- |
 | `POST /files` | `201` `FileRef`, or `202` pending status | Send five multipart parts and one `Idempotency-Key` UUID |
 | `GET /uploads/{operation_id}` | `200` pending, completed or failed status | Poll pending every 2 seconds for at most 30 seconds |
-| `GET /files` | `200 {"files":[FileRef...]}` | Treat an empty list as a valid state |
+| `GET /files?limit=&cursor=` | `200 {"files":[FileRef...],"next_cursor":<string or null>}` | Use `limit` 1-100, default 50; treat an empty list as valid and pass the opaque cursor unchanged |
 | `GET /files/{file_id}` | `200` encrypted metadata, manifest, signature and wrapped key | Do not display filename before local verification/decryption |
 | `GET /files/{file_id}/content` | `200 application/octet-stream` | Read as `ArrayBuffer`; never interpret as plaintext |
 
@@ -211,6 +233,8 @@ The session cookie is `Secure`, `HttpOnly` and unavailable to JavaScript. Chloe 
   "sharing_mode": "owner_only"
 }
 ```
+
+Pagination is oldest first. `next_cursor: null` means there are no more pages. A non-null cursor is opaque: Chloe passes it back unchanged and must not decode it, derive ownership from it or reuse it after changing account. Every page request reapplies the authenticated-owner filter. Invalid `limit` or `cursor` returns `400 INVALID_REQUEST`.
 
 ### Multipart construction and retry
 
@@ -273,27 +297,32 @@ Chloe's `frontend/api/client.js` exposes these names to the view layer:
 export function beginLogin()
 export async function getCurrentSession()
 export async function logout(csrfToken)
-export async function listFiles()
+export async function createKeyRegistrationChallenge(publicKeys, csrfToken)
+export async function registerKeys(challengeId, proof, csrfToken)
+export async function listFiles({ limit = 50, cursor = null } = {})
 export async function uploadPreparedFile(operationId, preparedUpload, csrfToken)
 export async function getUploadStatus(operationId)
 export async function getFileMetadata(fileId)
 export async function getFileContent(fileId)
 ```
 
-All methods use same-origin URLs and `credentials: "same-origin"`. The API client throws an `ApiError` with `status`, `code`, `message`, `requestId` and optional `retryAfterMs`. It does not translate crypto errors or manipulate the DOM.
+`beginLogin()` navigates to `/auth/oidc/login`. All request methods use same-origin URLs and `credentials: "same-origin"`. File API failures become an `ApiError` with `status`, `code`, `message`, `requestId` and optional `retryAfterMs`. Until the authentication error format is unified, key-registration failures use the documented safe status mapping and no fabricated file error code. The client does not translate crypto errors or manipulate the DOM.
 
 ## Shared acceptance fixture
 
 The interface is ready for integration only when the same synthetic fixture passes across the real boundary:
 
-1. Alessandra's helper prepares one small file and publishes the exact expected canonical bytes, hashes and signature.
-2. Backend/Python verifies the manifest signature and all three digests.
-3. Chloe uploads the prepared bytes without transforming them and receives `201` or a truthful `202` followed by completed status.
-4. The owner downloads and restores byte-identical content.
-5. One changed ciphertext byte produces `DIGEST_MISMATCH` or `DECRYPTION_FAILED` and no usable file.
-6. One changed manifest field produces `SIGNATURE_INVALID` or `MANIFEST_INVALID`.
-7. A second user receives the same `404 NOT_FOUND` shape as a missing file.
-8. Repeating the same operation ID and prepared bytes creates no duplicate resource; changing bytes under that ID returns `409 UPLOAD_CONFLICT`.
+1. The real OIDC entry route returns through `/auth/callback`, and `/auth/me` returns the locked `id`, `pseudonym`, `role` and `csrf_token` shape.
+2. A first-use account registers its browser-generated RSA/ECDSA public keys through the challenge/proof routes without sending private keys.
+3. Alessandra's helper prepares one small file and publishes the exact expected canonical bytes, hashes and signature.
+4. Backend/Python verifies the manifest signature and all three digests.
+5. Chloe uploads the prepared bytes without transforming them and receives `201` or a truthful `202` followed by completed status.
+6. The owner downloads and restores byte-identical content.
+7. Pagination returns at most the requested limit, preserves owner scoping and terminates with `next_cursor: null`.
+8. One changed ciphertext byte produces `DIGEST_MISMATCH` or `DECRYPTION_FAILED` and no usable file.
+9. One changed manifest field produces `SIGNATURE_INVALID` or `MANIFEST_INVALID`.
+10. A second user receives the same `404 NOT_FOUND` shape as a missing file.
+11. Repeating the same operation ID and prepared bytes creates no duplicate resource; changing bytes under that ID returns `409 UPLOAD_CONFLICT`.
 
 ## Sign-off
 
@@ -305,6 +334,6 @@ Sign-off means the person has checked the interface against their implementation
 | Cryptographic functions and byte encodings | Alessandra | Pending |  |  |
 | Session routes, errors and backend integration | Matilde | Pending |  |  |
 | File-route feasibility | Fábio | Pending |  |  |
-| Contract consistency and coordination | Benedita | Prepared | 2026-11-27 | Local working tree |
+| Contract consistency and coordination | Benedita | Prepared | 2026-11-30 | Contract branch |
 
 Coding that depends on this boundary should begin only after the first three pending reviews are resolved. Rejected fields or functions must be amended here once, with the shared fixture updated at the same time.

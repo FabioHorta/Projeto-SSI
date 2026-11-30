@@ -48,7 +48,9 @@ Never use personal documents, real credentials, private keys, access tokens or p
 | Run backend contract tests | Passing output recorded | Pending |
 | Run browser crypto tests | Round trip and invalid-tag tests pass | Pending |
 | Verify Authentik login | Owner and other-user sessions work independently | Pending |
+| Verify first-use key setup | Challenge/proof registers both public keys and sends no private key | Pending |
 | Verify upload and download | Restored SHA-256 equals source SHA-256 | Pending |
+| Verify pagination | Bounded page and opaque `next_cursor` behavior match the contract | Pending |
 | Verify denial | Other user receives generic `404 NOT_FOUND` | Pending |
 | Verify retry | Same operation ID and bytes create one resource | Pending |
 | Verify tampering | Modified ciphertext is rejected | Pending |
@@ -98,18 +100,35 @@ Time: 60 seconds.
 
 Action:
 
-- Chloe selects login and authenticates using the `Owner` demonstration account.
+- Chloe navigates through `GET /auth/oidc/login` and authenticates using the `Owner` demonstration account.
 - The browser returns to the application and calls `GET /auth/me`.
 
 Expected result:
 
-- The UI shows the authenticated demonstration identity.
+- `/auth/me` returns the authenticated `id`, nullable `pseudonym`, `role` and session-bound `csrf_token` fields.
+- The UI treats `id` as the account/owner identifier and does not infer file permission from `role`.
 - The application uses its server-managed session cookie; no bearer token is shown or stored in localStorage.
-- The initial owner file list loads once.
+- The initial owner file list loads with `GET /files?limit=50`; a non-null opaque `next_cursor` is passed unchanged for the next page.
 
 Speaker cue for Matilde:
 
 - Authentik currently provides the OIDC demonstration account. Connection to an external institutional provider is a separate integration step unless completed and tested before the presentation.
+
+### Step 2A Complete first-use key setup when required
+
+Time: 45 to 60 seconds. Skip only when the rehearsed owner already has the correct local vault and registered key versions.
+
+Action:
+
+- If no local bundle exists for the authenticated `id`, the browser generates RSA-OAEP-3072 and ECDSA P-256 key pairs.
+- Chloe calls `POST /auth/keys/challenge`, signs the returned canonical association locally and completes `POST /auth/keys`.
+
+Expected result:
+
+- The backend returns the registered `rsa_key_id` and `signing_key_id`.
+- Only public JWKs and the proof signature cross the network; passwords and private keys remain in the encrypted local vault.
+- File actions remain unavailable until registration succeeds.
+- A missing local bundle for previously registered keys is reported as a key-recovery problem, not silently treated as first use.
 
 ### Step 3 Select and prepare the file
 
@@ -254,7 +273,9 @@ Complete this table during the final full rehearsal.
 | --- | --- | --- | --- | --- | --- |
 | Application entry |  |  | Benedita and Chloe |  | No |
 | Owner login |  |  | Chloe and Matilde |  | No |
+| First-use key setup |  |  | Chloe and Alessandra |  | No |
 | Browser encryption |  |  | Chloe and Alessandra |  | No |
+| Paginated owner list |  |  | Chloe and Matilde |  | No |
 | Upload and status |  |  | Chloe and Fábio |  | No |
 | Download and byte equality |  |  | Chloe and Alessandra |  | No |
 | Second-user denial |  |  | Matilde and Dani |  | No |
