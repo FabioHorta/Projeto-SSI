@@ -89,7 +89,12 @@ def renew_tls_if_needed():
     from datetime import datetime, timedelta, timezone
 
     certificate = x509.load_pem_x509_certificate((DIRECTORY / "tls/public.crt").read_bytes())
-    if certificate.not_valid_after_utc - datetime.now(timezone.utc) > timedelta(days=7):
+    try:
+        certificate.extensions.get_extension_for_class(x509.AuthorityKeyIdentifier)
+        strict_ready = True
+    except x509.ExtensionNotFound:
+        strict_ready = False  # older demo certificates fail Python 3.13 strict verification
+    if strict_ready and certificate.not_valid_after_utc - datetime.now(timezone.utc) > timedelta(days=7):
         return False
     issue_tls()
     print("Renewed the demo TLS certificates (the browser must trust the new secrets/file-demo/tls/ca.pem).")
