@@ -3,3 +3,5 @@
 *.py text eol=lf
 *.yml text eol=lf
 *.yaml text eol=lf
+# Vendored third-party files are pinned by hash: never convert their line endings.
+frontend/crypto/vendor/** -text
