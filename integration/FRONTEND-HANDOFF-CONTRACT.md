@@ -27,6 +27,7 @@ Chloe imports the following reviewed boundary from `frontend/crypto/src/owner-fl
 ```js
 export async function registerNewKeyPair({ userId, password, store, api })
 export async function hasKeyVault({ userId, store })
+export async function discardUnregisteredVault({ userId, store })
 export async function unlockKeyVault({ userId, password, store })
 export function lockKeyVault(vault)
 export async function fileToUploadInput(file)
@@ -63,6 +64,10 @@ This first-use helper returns:
 ```
 
 It creates the RSA-OAEP and ECDSA pairs locally, stores the private keys only as password-encrypted blobs, asks the injected API callbacks to register the public JWKs and marks the local record `registered` only after the backend returns the same two key IDs. A staged record is never silently overwritten or replaced with newly generated keys after an uncertain response. The optional `now` clock used by tests is not a view-layer input.
+
+### `discardUnregisteredVault({ userId, store })`
+
+This recovery helper may delete a local vault only while it is still `staged` and no server-issued RSA key ID has been stored. It returns `true` after deleting that record and `false` when no local record exists. If key IDs may already have been issued, the function throws `FormatError`; Chloe must preserve the vault and reconcile its state with the backend instead of discarding it or generating a replacement key pair.
 
 ### `unlockKeyVault({ userId, password, store })`
 
