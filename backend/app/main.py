@@ -11,7 +11,6 @@ from .auth.oidc_router import router as oidc_router
 from .auth.key_router import router as key_router
 from .auth.anonymous_router import router as anonymous_auth_router
 from .auth.session_dependencies import (
-    get_session_context, get_csrf_protected_session,
     get_file_session_context, get_csrf_file_session_context,
 )
 from .config import settings

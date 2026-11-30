@@ -9,7 +9,7 @@ import pytest
 
 from app.config import Settings, settings
 from app.main import create_app
-from app.auth.session_dependencies import get_session_context
+from app.auth.session_dependencies import get_file_session_context, get_session_context
 
 
 def test_default_app_has_oidc_files_and_no_password_prototype(monkeypatch):
@@ -35,7 +35,9 @@ def test_unconfigured_oidc_and_authenticated_files_fail_closed(monkeypatch):
     monkeypatch.setattr(settings, "oidc_enabled", False)
     monkeypatch.setattr(settings, "file_service_enabled", False)
     app = create_app()
-    app.dependency_overrides[get_session_context] = lambda: SimpleNamespace(user=SimpleNamespace(id=uuid4()))
+    session = SimpleNamespace(user=SimpleNamespace(id=uuid4()))
+    app.dependency_overrides[get_session_context] = lambda: session
+    app.dependency_overrides[get_file_session_context] = lambda: session  # keys and route audit checked elsewhere
     with TestClient(app) as client:
         assert client.get("/auth/oidc/login", follow_redirects=False).status_code == 503
         result = client.get("/files")

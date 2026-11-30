@@ -27,7 +27,7 @@ def logout(loaded: sessions.LoadedSession = Depends(get_csrf_protected_session),
            db: Session = Depends(get_db)):
     try:
         record_audit_event(
-            db, actor_id=loaded.user.id, actor_label=loaded.user.pseudonym,
+            db, actor_id=loaded.user.id, actor_label=getattr(loaded.user, "pseudonym", None),
             action="auth.logout", resource_type="authentication", resource_id=loaded.user.id,
             outcome=AuditOutcome.SUCCESS, event_metadata={"method": loaded.session.auth_method},
         )

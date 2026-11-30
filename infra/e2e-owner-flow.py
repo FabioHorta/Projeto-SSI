@@ -360,7 +360,20 @@ def flow(env):
                                                               aad("metadata")))
     ok("browser recovers the original filename", recovered_meta["filename"] == filename)
 
-    ok("another user is denied metadata and content",
+    ok("a user without registered keys is refused file routes",
+       client.get(f"/files/{file_id}", headers=other_headers).status_code == 403)
+    other_rsa = rsa.generate_private_key(public_exponent=65537, key_size=3072).public_key().public_numbers()
+    other_ec = ec.generate_private_key(ec.SECP256R1())
+    other_en = other_ec.public_key().public_numbers()
+    response = client.post("/auth/keys/challenge", headers=other_headers, json={
+        "rsa_jwk": {"kty": "RSA", "n": b64(other_rsa.n.to_bytes(384, "big")), "e": "AQAB"},
+        "signing_jwk": {"kty": "EC", "crv": "P-256", "x": b64(other_en.x.to_bytes(32, "big")),
+                        "y": b64(other_en.y.to_bytes(32, "big"))}})
+    other_challenge = response.json()
+    r, s = utils.decode_dss_signature(other_ec.sign(unb64(other_challenge["association"]), ec.ECDSA(hashes.SHA256())))
+    client.post("/auth/keys", headers=other_headers, json={
+        "challenge_id": other_challenge["challenge_id"], "proof": b64(r.to_bytes(32, "big") + s.to_bytes(32, "big"))})
+    ok("another user with registered keys is denied metadata and content",
        client.get(f"/files/{file_id}", headers=other_headers).status_code == 404
        and client.get(f"/files/{file_id}/content", headers=other_headers).status_code == 404)
     ok("request without CSRF token is rejected",

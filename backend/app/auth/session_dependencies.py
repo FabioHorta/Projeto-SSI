@@ -67,7 +67,7 @@ def get_file_session_context(
             pass
     try:
         record_audit_event(
-            db, actor_id=loaded.user.id, actor_label=loaded.user.pseudonym,
+            db, actor_id=loaded.user.id, actor_label=getattr(loaded.user, "pseudonym", None),
             action=f"file.route.{request.method.lower()}", resource_type="file",
             resource_id=resource_id,
             outcome=AuditOutcome.SUCCESS if allowed else AuditOutcome.DENIED,
