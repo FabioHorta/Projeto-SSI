@@ -20,6 +20,13 @@ SECURE_TABLE_PRIVILEGES = {
     'key_versions': 'SELECT, INSERT',
     'oidc_states': 'SELECT, INSERT, UPDATE, DELETE',
     'registration_challenges': 'SELECT, INSERT, UPDATE, DELETE',
+    'shared_files': 'SELECT, INSERT, UPDATE',
+    'shared_recipients': 'SELECT, INSERT',
+    'shared_open_requests': 'SELECT, INSERT, UPDATE',
+    'shared_open_approvals': 'SELECT, INSERT',
+    'shared_deletion_requests': 'SELECT, INSERT, UPDATE',
+    'shared_deletion_approvals': 'SELECT, INSERT',
+    'shared_file_deletions': 'SELECT, INSERT',
 }
 
 

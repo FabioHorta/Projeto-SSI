@@ -8,6 +8,7 @@ from app.config import settings
 from app.models import Base
 from app.auth import oidc_models, key_models, anonymous_models
 from app.files import persistence_models
+from app.files import sharing_models
 
 # this is the Alembic Config object, which provides access to the values within the .ini file in use.
 config = context.config
@@ -21,7 +22,10 @@ target_metadata = Base.metadata
 _feature_metadata = (oidc_models.OidcState, key_models.RegisteredKey,
                      key_models.KeyRegistrationChallenge, persistence_models.EncryptedFile,
                      persistence_models.UploadOperation, anonymous_models.AnonymousInvitation,
-                     anonymous_models.AnonymousLoginChallenge)
+                     anonymous_models.AnonymousLoginChallenge, sharing_models.SharedFile,
+                     sharing_models.SharedRecipient, sharing_models.OpeningRequest,
+                     sharing_models.OpeningApproval, sharing_models.CollectiveDeletionRequest,
+                     sharing_models.CollectiveDeletionApproval, sharing_models.SharedFileDeletion)
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:

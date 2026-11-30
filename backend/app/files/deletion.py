@@ -63,8 +63,10 @@ class DeletionWorker:
     def __init__(self, *, repository, destroyer, storage, authorizer=None,
                  provisioning_grace_seconds=PROVISIONING_GRACE_SECONDS):
         self.repository, self.destroyer, self.storage = repository, destroyer, storage
-        self.authorizer = authorizer or DeletionAuthorization()
+        verifier = getattr(repository, "verify_shared_deletion_quorum", None)
+        self.authorizer = authorizer or DeletionAuthorization(quorum_verifier=verifier)
         self.provisioning_grace_seconds = provisioning_grace_seconds
+        self._prefer_shared = True
 
     def _cleanup(self, file_id):
         # Re-confirm the KE is absent (destroying it again if it reappeared) before removing ciphertext.
@@ -78,7 +80,13 @@ class DeletionWorker:
 
     def run_once(self):
         """Process at most one deletion step. Returns the new state, or None when idle or deferred."""
-        lease = self.repository.claim_deletion()
+        claim_shared = getattr(self.repository, "claim_shared_deletion", lambda: None)
+        shared_lease = claim_shared if self._prefer_shared else self.repository.claim_deletion
+        owner_lease = self.repository.claim_deletion if self._prefer_shared else claim_shared
+        self._prefer_shared = not self._prefer_shared
+        lease = shared_lease()
+        if lease is None:
+            lease = owner_lease()
         if lease is None:
             return None
         try:

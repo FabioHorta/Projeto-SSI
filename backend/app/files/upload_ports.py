@@ -51,6 +51,13 @@ class DeletionLease:
     state: str
     key_version: int
     token: UUID
+    source: str = "owner_only"
+
+
+@dataclass(frozen=True)
+class SharedProvisioningLease:
+    file_id: UUID
+    token: UUID
 
 
 @dataclass(frozen=True)

@@ -18,6 +18,7 @@ from .config import settings
 from .db import SessionLocal
 from .files.interfaces import FileServiceError
 from .files.router import create_file_router, _problem
+from .files.sharing_router import router as sharing_router
 from .files.runtime import FileServiceProvider
 from .files.schemas import ErrorCode
 from starlette.exceptions import HTTPException
@@ -58,6 +59,7 @@ def create_app():
             csrf_dependency=get_csrf_file_session_context,
         )
     )
+    application.include_router(sharing_router)
 
     @application.get("/")
     async def root():
