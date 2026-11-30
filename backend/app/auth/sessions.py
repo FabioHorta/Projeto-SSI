@@ -46,7 +46,8 @@ def _rollback_quietly(db: Session) -> None:
 
 def create_session(db: Session, user: User, *, auth_method: str,
                    previous_token: str | None = None,
-                   now: datetime | None = None) -> tuple[str, AuthSession]:
+                   now: datetime | None = None,
+                   commit: bool = True) -> tuple[str, AuthSession]:
     """Create a new session, optionally revoking the prior token atomically."""
     if auth_method not in ALLOWED_AUTH_METHODS:
         raise ValueError("unsupported auth_method")
@@ -65,8 +66,11 @@ def create_session(db: Session, user: User, *, auth_method: str,
                 AuthSession.revoked_at.is_(None),
             ).values(revoked_at=now))
         db.add(row)
-        db.commit()
-        db.refresh(row)
+        if commit:
+            db.commit()
+            db.refresh(row)
+        else:
+            db.flush()
     except SQLAlchemyError:
         _rollback_quietly(db)
         raise

@@ -8,6 +8,8 @@
 
 ## 1. Mechanism selection and traceability
 
+**Implementation update, 2026-11-27:** the [backend completion](../../../backend/docs/BACKEND-COMPLETION.md) adds OIDC/PKCE, trusted public-key registration, actual RFC 8785/ECDSA verification and persistent owner-only service/audit binding. [Disposable tests](../../reviews/BACKEND-COMPLETION-VALIDATION-2026-11-27.md) support these bounded claims. Browser key protection/encryption, live provider/storage/KMS integration and the full sharing/deletion design below are not thereby demonstrated.
+
 | Requirement | Selected mechanism | Why it is used / limit |
 | --- | --- | --- |
 | SR-01/SR-02 | Browser-side AES-256-GCM | Protect content and metadata with authenticated encryption; browser compromise remains outside this guarantee. |

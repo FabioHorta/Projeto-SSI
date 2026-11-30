@@ -43,6 +43,15 @@ class RestrictedAccessTests(unittest.TestCase):
         self.assertNotIn('alembic_version', statement)
         self.assertNotIn('ALL TABLES', statement)
 
+    def test_secure_ledgers_and_key_versions_do_not_receive_delete_rights(self):
+        statement = restricted.grant_sql(['encrypted_files', 'encrypted_upload_operations', 'key_versions',
+                                          'oidc_states', 'registration_challenges'])
+        self.assertIn('GRANT SELECT, INSERT, UPDATE ON TABLE public.encrypted_files', statement)
+        self.assertIn('GRANT SELECT, INSERT, UPDATE ON TABLE public.encrypted_upload_operations', statement)
+        self.assertIn('GRANT SELECT, INSERT ON TABLE public.key_versions', statement)
+        self.assertIn('GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.oidc_states', statement)
+        self.assertNotIn('DELETE ON TABLE public.encrypted_files', statement)
+
 
 if __name__ == '__main__':
     unittest.main()

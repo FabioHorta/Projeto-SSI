@@ -50,3 +50,8 @@ Check database and Authentik readiness, initial setup, and persistence after rec
 Stop only the added services with `docker compose --env-file .env --env-file .env.auth -f compose.yaml -f compose.auth.yaml stop authentik-server authentik-worker authentik-db`. Do not use `down -v`: that deletes persistent volumes, including application volumes in the combined project. Changing the password file does not change credentials inside an already initialized PostgreSQL volume.
 
 Official sources: [Compose installation](https://docs.goauthentik.io/install-config/install/docker-compose/), [vendor template](https://docs.goauthentik.io/compose.yml). Differences from the template: dedicated names/network, loopback ports, explicit environment mapping, named data volume, no socket/root override, and image digests. Custom templates/certificate import directories are not provisioned in this increment.
+
+
+## Current shared authentication demo ? 2026-11-27
+
+The separate shared HTTPS profile is now configured and running. Earlier hello-world/unconfigured descriptions above concern the earlier setup. Use [SHARED-HTTPS-DEMO.md](SHARED-HTTPS-DEMO.md) for current lifecycle, identity prefix, restrictions and validation scope.

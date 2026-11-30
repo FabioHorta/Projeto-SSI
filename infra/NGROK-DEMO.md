@@ -24,3 +24,8 @@ Secrets: .env.ngrok holds the user-supplied NGROK_AUTHTOKEN and is ignored by Gi
 Next integration: replace the temporary upstream only after the real entry point/authentication is verified and its exact target approved. Register exact /auth/callback URIs in the correct Authentik environment; account for the IdP's own browser/backend reachability. Do not switch the tunnel to PostgreSQL, MinIO, OpenBao or Docker. No new paid domain/cloud endpoint was requested.
 
 Sources: [official coding-agent guide](https://ngrok.com/agent-setup/prompt.md), [official Windows installation](https://ngrok.com/download/windows).
+
+
+## Current shared authentication demo ? 2026-11-27
+
+The separate shared HTTPS profile is now configured and running. Earlier hello-world/unconfigured descriptions above concern the earlier setup. Use [SHARED-HTTPS-DEMO.md](SHARED-HTTPS-DEMO.md) for current lifecycle, identity prefix, restrictions and validation scope.

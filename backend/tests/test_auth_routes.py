@@ -44,6 +44,8 @@ def engine():
         eng.connect().close()
     except OperationalError:
         pytest.fail(f"Test database unavailable ({url.database}). Create it first.", pytrace=False)
+    with eng.begin() as connection:
+        connection.execute(text("DROP VIEW IF EXISTS cloud_provision_candidates"))
     Base.metadata.drop_all(eng)
     Base.metadata.create_all(eng)
     yield eng

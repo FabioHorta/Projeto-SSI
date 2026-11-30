@@ -60,6 +60,17 @@ class ContainerGuardTests(unittest.TestCase):
         with self.assertRaises(guard.PrerequisiteError):
             guard.read_runtime(path)
 
+    def test_optional_oidc_runtime_fields_are_explicit_and_checked(self):
+        path = self.root / 'runtime.env'
+        fields = self.values | {'OIDC_ENABLED': 'true', 'OIDC_ISSUER': 'https://idp.example/tenant/',
+                                'OIDC_CLIENT_ID': 'synthetic-client', 'OIDC_CLIENT_SECRET': 'synthetic-oidc-secret'}
+        path.write_text('\n'.join(key + '=' + value for key, value in fields.items()))
+        self.assertEqual(guard.read_runtime(path), fields)
+
+    def test_container_never_enables_password_prototype(self):
+        with self.assertRaises(guard.PrerequisiteError):
+            guard.validate_runtime(self.fixed | self.values | {'ALLOW_PASSWORD_PROTOTYPE': 'true'})
+
     def test_restricted_configuration_passes_and_bad_values_fail(self):
         values = self.fixed | self.values
         guard.validate_runtime(values)

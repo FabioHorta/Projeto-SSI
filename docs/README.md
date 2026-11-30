@@ -12,6 +12,8 @@ Start here for current project information. Historical documents are preserved s
 | Pending human recovery custody | [Custody record](operations/OPENBAO-CUSTODY-RECORD.md) |
 | CI and security checks | [CI guide](../security/CI.md) |
 | Deep code validation, fixes and remaining limitations | [Validation report](reviews/DEEP-VALIDATION-2026-11-27.md) |
+| OIDC/key/persistent file backend completion and tests | [Backend integration](../backend/docs/BACKEND-COMPLETION.md) and [completion validation](reviews/BACKEND-COMPLETION-VALIDATION-2026-11-27.md) |
+| Imported browser crypto library and contract corrections | [Crypto library](../frontend/crypto/README.md) and [integration review](reviews/CRYPTO-INTEGRATION-2026-11-27.md) |
 | Earlier decisions and implementation plans | [Reasoning history](history/README.md) |
 
 The reports are working drafts requiring actual human review. Historical test results are not live-state checks. Service instructions and accepted contracts take precedence over old proposals; unresolved security choices remain explicit.

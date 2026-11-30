@@ -12,6 +12,13 @@ ROOT = Path(__file__).resolve().parents[1]
 CLIENT = 'perdeu-se-na-cloud/mc:RELEASE.2025-08-13T08-35-41Z'
 BUCKET = 'cloud-ciphertext'
 TABLES = {'users', 'files', 'file_access', 'shamir_fragments', 'auth_sessions'}
+SECURE_TABLE_PRIVILEGES = {
+    'encrypted_files': 'SELECT, INSERT, UPDATE',
+    'encrypted_upload_operations': 'SELECT, INSERT, UPDATE',
+    'key_versions': 'SELECT, INSERT',
+    'oidc_states': 'SELECT, INSERT, UPDATE, DELETE',
+    'registration_challenges': 'SELECT, INSERT, UPDATE, DELETE',
+}
 
 
 def run(args, data=None, allowed=False):
@@ -98,6 +105,9 @@ def grant_sql(tables):
     statements = []
     for table in sorted(TABLES.intersection(tables)):
         statements.append(f'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.{table} TO cloud_app;')
+    for table in sorted(set(SECURE_TABLE_PRIVILEGES).intersection(tables)):
+        statements.append(f'REVOKE ALL PRIVILEGES ON TABLE public.{table} FROM cloud_app;')
+        statements.append(f'GRANT {SECURE_TABLE_PRIVILEGES[table]} ON TABLE public.{table} TO cloud_app;')
     if 'audit_log' in tables:
         statements.append('REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON TABLE public.audit_log FROM cloud_app;')
         statements.append('GRANT SELECT, INSERT ON TABLE public.audit_log TO cloud_app;')
@@ -149,7 +159,7 @@ def apply_grants():
     statement = grant_sql(tables)
     if statement:
         sql(statement)
-    missing = sorted((TABLES | {'audit_log'}) - set(tables))
+    missing = sorted((TABLES | set(SECURE_TABLE_PRIVILEGES) | {'audit_log'}) - set(tables))
     if missing:
         print('PENDING: backend migrations/tables missing: ' + ', '.join(missing))
     print('PASS: only explicit existing application-table grants applied')

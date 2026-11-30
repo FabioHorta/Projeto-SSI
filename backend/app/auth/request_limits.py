@@ -10,7 +10,7 @@ class AuthRequestSizeLimitMiddleware:
     def __init__(self, app: Any, max_body_bytes: int = 16 * 1024) -> None:
         self.app = app
         self.max_body_bytes = max_body_bytes
-        self.auth_paths = {"/auth/login", "/auth/register"}
+        self.auth_paths = {"/auth/login", "/auth/register", "/auth/keys", "/auth/keys/challenge"}
 
     async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
         if scope["type"] != "http" or scope.get("path") not in self.auth_paths:

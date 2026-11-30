@@ -1,0 +1,69 @@
+pid /tmp/nginx.pid;
+error_log /dev/stderr crit;
+events { worker_connections 256; }
+http {
+    server_names_hash_bucket_size 128;
+    include /etc/nginx/mime.types;
+    access_log off;
+    server_tokens off;
+    client_max_body_size 16k;
+    client_body_timeout 15s;
+    send_timeout 15s;
+    proxy_connect_timeout 5s;
+    proxy_read_timeout 15s;
+    proxy_buffering off;
+    proxy_request_buffering on;
+    client_body_temp_path /tmp/client;
+    proxy_temp_path /tmp/proxy;
+    fastcgi_temp_path /tmp/fastcgi;
+    uwsgi_temp_path /tmp/uwsgi;
+    scgi_temp_path /tmp/scgi;
+    map $http_x_ssi_client_ip $verified_client_ip {
+        default $remote_addr;
+        ~^[a-fA-F0-9:.]+$ $http_x_ssi_client_ip;
+    }
+    limit_req_zone $verified_client_ip zone=demo_auth:1m rate=30r/m;
+    limit_req_zone $verified_client_ip zone=demo_assets:1m rate=100r/s;
+    limit_conn_zone $verified_client_ip zone=demo_connections:1m;
+    limit_req_status 429;
+    limit_conn_status 429;
+    map $request_uri $unsafe_path {
+        default 0;
+        ~^[^?]*% 1;
+        ~^[^?]*// 1;
+        ~^[^?]*/\.\.?/ 1;
+    }
+    server { listen 8080 default_server; server_name _; return 404; }
+    server {
+        listen 8080;
+        server_name @HOST@;
+        if ($http_host != "@HOST@") { return 404; }
+        if ($unsafe_path) { return 404; }
+        proxy_ssl_verify on;
+        proxy_ssl_verify_depth 2;
+        proxy_ssl_server_name on;
+        proxy_ssl_name localhost;
+        proxy_ssl_trusted_certificate /run/ca/authentik.pem;
+        proxy_cookie_flags authentik_session secure httponly samesite=lax;
+        proxy_cookie_flags authentik_csrf secure samesite=lax;
+        add_header Cache-Control "no-store" always;
+        add_header Strict-Transport-Security "max-age=3600" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy no-referrer always;
+        location = / {
+            limit_except GET { deny all; }
+            root /usr/share/nginx/demo;
+            try_files /index.html =404;
+            add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" always;
+            add_header Cache-Control "no-store" always;
+            add_header Strict-Transport-Security "max-age=3600" always;
+        }
+        location = /demo.js {
+            limit_except GET { deny all; }
+            root /usr/share/nginx/demo;
+            try_files /demo.js =404;
+        }
+        @LOCATIONS@
+        location / { return 404; }
+    }
+}

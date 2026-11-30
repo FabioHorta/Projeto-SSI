@@ -82,6 +82,8 @@ This table demonstrates planned coverage, not passed coverage. Dani should revie
 
 | Evidence / recorded scope | Recorded result | What it does not establish |
 | --- | --- | --- |
+| [Crypto integration, 2026-11-27](../../reviews/CRYPTO-INTEGRATION-2026-11-27.md) | 36 frontend Node tests, seven pre-fix failures reproduced, then actual JS upload output accepted by Python schemas/JCS/hash/signature verification; 291 offline backend tests and 24 subtests passed. | Real browser/API orchestration, complete sharing/deletion, audited production Shamir or independently accepted password/KDF parameters. PostgreSQL modules were not rerun for this frontend-only source increment. |
+| [Backend completion, 2026-11-27](../../reviews/BACKEND-COMPLETION-VALIDATION-2026-11-27.md) | 355 backend tests and 24 subtests passed with disposable PostgreSQL, including auth/session tests, concurrency, atomic audit rollback and actual secure-table grants; fresh Alembic upgrade and Linux image build passed. | Live Authentik/browser flow, real MinIO/OpenBao orchestration, provisioner handoff, sharing/deletion or independent human acceptance. |
 | [Storage adapter record, 2026-11-25](../05-ai-usage/fabio-interactions/2026-11-25-storage-adapter.md) | 14 isolated tests; recorded real restricted MinIO synthetic put/get/duplicate/delete checks. | Browser encryption, user auth, persistent upload orchestration or full T01. |
 | Benedita's Contract branch record, 2026-11-25 | 21 schema/owner-policy tests recorded at Contract 67562b6; modules are also in main's later test aggregate. | Signature verification, streaming parser, OIDC, ORM or complete T04/T20. |
 | [Upload recovery record, 2026-11-26](../05-ai-usage/fabio-interactions/2026-11-26-upload-recovery.md) | 23 coordinator recovery cases with simulated interfaces, within the historical 97-test aggregate. | Real database locking/transactions, KMS/S3 crash recovery or full T14/T19. |
@@ -90,7 +92,7 @@ This table demonstrates planned coverage, not passed coverage. Dani should revie
 | Same CI evidence | Gitleaks history scan: 30 commits, no findings; temporary Git-selected current source scan: no findings. The real scoped-exception positive/negative tests ran. | Secrets outside scanned Git content or assurance that credentials leaked elsewhere never existed. |
 | [OpenBao recovery record](../../history/planning/OPENBAO-RECOVERY-PLAN.md) and [custody record](../../operations/OPENBAO-CUSTODY-RECORD.md) | Historical recovery/retirement evidence is documented; independent custody is explicitly incomplete. | Fresh live state, human distribution of shares or full T10 restore/destruction coverage. |
 
-Counts are overlapping historical snapshots and must not be added together as independent test totals. The existing Starlette/httpx deprecation warning and the Windows symlink skip remain visible limitations. Current main has no product frontend crypto source; a NOT APPLICABLE gate is not a passed application cryptography test.
+Counts are overlapping historical snapshots and must not be added together as independent test totals. Dependency deprecation warnings and the Windows symlink skip remain visible limitations. The later crypto import activates the crypto gate; earlier NOT APPLICABLE results describe the preceding source snapshot, not passed application cryptography tests.
 
 ## 6. Execution record template
 
@@ -111,3 +113,11 @@ Counts are overlapping historical snapshots and must not be added together as in
 The initial demo should show one real OIDC session, browser encryption, verified persistent owner upload, durable basic audit, authorised download and identical decrypted bytes. A second user is denied; tampering is rejected; pending/failure states remain truthful. These are proposed acceptance observations, not results already achieved.
 
 Before submission, Dani reviews the complete catalogue, specialists correct procedures and add meaningful fixtures, and the team attaches selected actual evidence while preserving unexecuted plans for sharing/deletion/pseudonymity. Define the tests even if those features are not implemented. Human review and implementation gaps must remain visible.
+
+
+## Shared HTTPS authentication update ? 2026-11-27
+
+The isolated authentication-only demonstration now passes automated browser login/logout and human confirmation. Infrastructure validation passed 80 tests. This does not expose file operations. See `infra/SHARED-HTTPS-DEMO.md`, `docs/reviews/SHARED-HTTPS-DEMO-VALIDATION-2026-11-27.md` and the corresponding Fabio AI interaction record for scope and limitations.
+
+
+Owner-flow source integration update (2026-11-27): real local browser/API/PostgreSQL/MinIO/Transit upload/download and denial tests are recorded in `docs/reviews/OWNER-FLOW-INTEGRATION-VALIDATION-2026-11-27.md`, with the corresponding Fabio AI record. Public file deployment and institutional federation are not established by the loopback fixture.

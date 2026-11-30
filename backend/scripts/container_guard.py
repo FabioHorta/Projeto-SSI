@@ -16,6 +16,9 @@ REQUIRED_SOURCE = (
 )
 SECRET_FIELDS = {'POSTGRES_DB', 'POSTGRES_USER', 'POSTGRES_PASSWORD', 'JWT_SECRET_KEY',
                  'MINIO_ACCESS_KEY', 'MINIO_SECRET_KEY'}
+OPTIONAL_FIELDS = {'OIDC_ENABLED', 'OIDC_ISSUER', 'OIDC_CLIENT_ID', 'OIDC_CLIENT_SECRET',
+                   'FILE_SERVICE_ENABLED', 'UPLOAD_LEASE_SECONDS', 'UPLOAD_MAX_PENDING',
+                   'UPLOAD_MAX_ACTIVE', 'ALLOW_PASSWORD_PROTOTYPE'}
 FIXED_FIELDS = {
     'POSTGRES_HOST': 'postgres', 'POSTGRES_PORT': '5432',
     'PUBLIC_ORIGIN': 'http://localhost:8000',
@@ -54,16 +57,16 @@ def credential(value):
 
 
 def read_runtime(path):
-    """Load only the six allowed runtime fields; reject duplicates, unknowns and missing values."""
+    """Load required credentials and explicit optional controls; reject duplicates, unknowns and omissions."""
     values = {}
     for line in read_bounded(path).splitlines():
         if not line.strip() or line.lstrip().startswith('#'):
             continue
         key, separator, value = line.partition('=')
-        if not separator or key not in SECRET_FIELDS or key in values or not credential(value):
+        if not separator or key not in SECRET_FIELDS | OPTIONAL_FIELDS or key in values or not credential(value):
             raise PrerequisiteError('Invalid runtime-file format.')
         values[key] = value
-    if set(values) != SECRET_FIELDS:
+    if not SECRET_FIELDS <= set(values):
         raise PrerequisiteError('Runtime credentials are incomplete.')
     return values
 
@@ -82,6 +85,8 @@ def validate_runtime(values):
     """Require restricted identities, fixed internal endpoints and valid public CA/runtime profile inputs."""
     if any(values.get(key) != expected for key, expected in FIXED_FIELDS.items()):
         raise PrerequisiteError('Unexpected container endpoint or origin.')
+    if values.get('ALLOW_PASSWORD_PROTOTYPE', 'false').casefold() != 'false':
+        raise PrerequisiteError('Password prototype is forbidden in this runtime container.')
     if (values.get('POSTGRES_USER') != 'cloud_app'
             or values.get('MINIO_ACCESS_KEY') != 'cloud_app_storage'
             or not re.fullmatch(r'[a-z_][a-z0-9_]{0,62}', values.get('POSTGRES_DB', ''))
@@ -111,11 +116,16 @@ def validate_runtime(values):
 def validate_settings(settings, values):
     # Assert the existing Settings consumes our agreed fields; never create another.
     """Require the existing Settings instance to consume exactly the reviewed runtime values."""
-    for key in (*SECRET_FIELDS, *FIXED_FIELDS, 'MINIO_CA_BUNDLE', 'KMS_CA_FILE', 'KMS_RUNTIME_PROFILE'):
+    fields = SECRET_FIELDS | set(FIXED_FIELDS) | {'MINIO_CA_BUNDLE', 'KMS_CA_FILE', 'KMS_RUNTIME_PROFILE'}
+    fields |= OPTIONAL_FIELDS & set(values)
+    for key in fields:
         actual = getattr(settings, key.lower(), None)
         if hasattr(actual, 'get_secret_value'):
             actual = actual.get_secret_value()
-        if actual is None or str(actual) != values.get(key):
+        matches = str(actual) == values.get(key)
+        if isinstance(actual, bool):
+            matches = str(actual).lower() == values.get(key, '').lower()
+        if actual is None or not matches:
             raise PrerequisiteError('Existing Settings integration is incomplete.')
 
 
