@@ -56,7 +56,7 @@ Never use personal documents, real credentials, private keys, access tokens or p
 | Verify tampering | Modified ciphertext is rejected | Pending |
 | Verify audit evidence | Success and denial events exist without secrets | Pending |
 | Verify file-demo URL | `https://localhost:18443` serves the application, OIDC and file routes in the trusted demo browser profile | Pending |
-| Verify scope of ngrok demo | The ngrok deployment remains login-only and is not used for file operations | Pending |
+| Verify ngrok use | The file demo stays on loopback by default. When it is switched to the reserved ngrok origin (`file-demo.py public`), the whole app (login and file routes) is reachable there only while the tunnel runs. The final browser evidence (2026-12-01) was recorded this way and the tunnel was closed afterwards | Pending |
 
 If a row remains pending, either finish and record it or remove the corresponding claim from the live demonstration.
 
@@ -65,7 +65,7 @@ If a row remains pending, either finish and record it or remove the correspondin
 1. Start the isolated file-demo services and the project Authentik required by the reviewed local deployment.
 2. Confirm PostgreSQL, object storage, FastAPI, Nginx and Authentik health without showing secret values.
 3. Confirm that `https://localhost:18443` serves the local application and routes `/auth`, `/files` and `/uploads` through the file-demo ingress.
-4. Confirm that the ngrok deployment is used only for the separate login demonstration and does not expose the file-demo routes.
+4. Decide the origin: loopback (`file-demo.py local`) or the reserved ngrok origin (`file-demo.py public <url>` plus a running tunnel). With ngrok the whole app, including file routes, is publicly reachable while the tunnel runs. Close the tunnel afterwards.
 5. Keep PostgreSQL, object-storage administration, KMS administration and service consoles private or loopback-only.
 6. Open a clean browser profile for `ssi-file-demo-user` and a separate private window or profile for `ssi-file-demo-user-2`.
 7. Clear stale application sessions and UI state. Do not delete material evidence needed by the test plan.
@@ -93,7 +93,7 @@ Expected result:
 
 Do not claim:
 
-- That ngrok exposes the file application. The ngrok deployment is login-only; the file demonstration is local at `https://localhost:18443`.
+- That the app is only local when the ngrok origin is active. In that mode the whole app is publicly reachable while the tunnel runs. By default the demo runs on `https://localhost:18443`.
 - That local browser TLS continues unchanged to every internal service. TLS for the browser connection terminates at the local file-demo Nginx ingress.
 - That HTTPS by itself provides application authorisation.
 
@@ -261,7 +261,7 @@ Benedita states:
 | Failure | Response |
 | --- | --- |
 | Local file-demo unavailable | Stop the live file walkthrough and use only previously recorded evidence; do not switch the file steps to ngrok |
-| ngrok login demo unavailable | Continue only with the independent local file demo if its Authentik flow is healthy; state that the remote login-only demonstration is unavailable |
+| ngrok login demo unavailable | Continue only with the independent local file demo if its Authentik flow is healthy; state that the remote (ngrok) demonstration is unavailable |
 | Authentik unavailable | Stop; do not bypass authentication with a fake user ID or old password route |
 | Upload remains pending | Show pending/manual status and continue only with a previously completed synthetic file |
 | Storage or KMS unavailable | Show the safe service error; do not claim the upload succeeded |

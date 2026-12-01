@@ -1,6 +1,6 @@
 # Isolated owner-only file demo
 
-Owner: Fábio. Status, 2026-11-27: running locally and verified through `https://localhost:18443` (upload pending → provisioned → active, byte-identical download, deletion to `DELETED` by the worker). Not public.
+Owner: Fábio. Status, 2026-12-01: complete flows verified in the browser (26/26, `evidence/2026-12-01-final-demo`); first verified 2026-11-27, running locally and verified through `https://localhost:18443` (upload pending → provisioned → active, byte-identical download, deletion to `DELETED` by the worker). Not public.
 
 ## What it is
 
@@ -63,5 +63,5 @@ Browser login: open `https://localhost:18443/auth/oidc/login`. Requires the proj
 - On this PC, Norton Web Shield intermittently intercepted `localhost` HTTPS and replaced the certificate. If the browser or `up` reports an untrusted "Norton" certificate, add an exclusion for `localhost:18443` and `localhost:18200`.
 
 - This OpenBao has **one** unseal share, stored with the demo's other synthetic secrets. That is acceptable for an isolated local demo, but it is not the project's custody model.
-- There is no deletion HTTP route yet (Matilde/Alessandra). Deletion is requested through the repository, as in `infra/e2e-owner-flow.py`.
-- The frontend is still a mock. This deployment is the target Chloe integrates against.
+- Deletion has HTTP routes: owner deletion `POST /files/{id}/deletion` and collective deletion requests and approvals under `/shared-files`.
+- The demo serves the real frontend (`frontend/`) with browser cryptography. The full browser run is `integration/demo-ui/e2e-complete.cjs`.
