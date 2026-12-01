@@ -45,7 +45,7 @@ repository's signed-request proposal and still needs Alessandra's explicit confi
 
 ## Checkpoint upload (DEC6) (`app/audit_checkpoints.py`)
 
-`SupabaseCheckpointStore.put(sequence, bytes)` POSTs to `storage/v1/object/<bucket>/checkpoints/<sequence>.json` with `x-upsert: false`, over HTTPS only and without following redirects. An existing object raises `CheckpointAlreadyStored`; it is never overwritten, and the verifier must compare it. Any unconfirmed outcome raises `CheckpointUnavailable`, and the checkpoint stays `PENDENTE`. Creating and signing checkpoints, and the `PENDENTE`/`ANCORADO` bookkeeping, belong to Daniel's audit writer.
+`SupabaseCheckpointStore.put(chain_id, sequence, document)` POSTs a signed document under `<chain-id>/<12-digit-sequence>-<sha256>.json` with `x-upsert: false`, over HTTPS without redirects. The publishable key and the scoped uploader session are distinct inputs. An existing object raises `CheckpointAlreadyStored` for the verifier to compare. Any unconfirmed write raises `CheckpointUnavailable` and the checkpoint stays `PENDENTE`. The writer handles signing and status tracking. [Hosted configuration and credential handoff](../../security/supabase/README.md).
 
 ## Sharing envelopes (`app/files/envelopes.py`)
 
@@ -77,7 +77,7 @@ ciphertext under the file's KE while the upload reservation is live.
 
 Both stores implement `put(chain_id, sequence, document) -> object name`:
 
-- `SupabaseCheckpointStore`: insert-only key.
+- `SupabaseCheckpointStore`: scoped insert-only Auth session and project publishable key.
 - `ObjectLockCheckpointStore`: S3/MinIO with Object Lock in COMPLIANCE mode.
 
 Objects are named `<chain_id>/<12-digit sequence>-<sha256>.json`. Re-sending a stored checkpoint
