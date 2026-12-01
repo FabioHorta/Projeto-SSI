@@ -436,6 +436,19 @@ def create_shared_deletion_request(file_id: str, body: SignedDeleteRequest,
         expiry = _expiry(signed.expires_at, now)
         canonical = _verify_signed(db, loaded.user.id, signed.owner_signing_key_id,
                                    signed, body.signature)
+        # DEC4: a quorum that expired closes as EXPIRED; it neither deletes nor blocks a new request.
+        for stale in db.scalars(select(CollectiveDeletionRequest).where(
+            CollectiveDeletionRequest.file_id == identifier,
+            CollectiveDeletionRequest.state == "PENDING",
+            CollectiveDeletionRequest.expires_at <= now,
+        ).with_for_update()).all():
+            stale.state = "EXPIRED"
+            record_audit_event(
+                db, actor_id=loaded.user.id, actor_label=loaded.user.pseudonym,
+                action="shared_file.delete_request.expired", resource_type="shared_file",
+                resource_id=identifier, outcome=AuditOutcome.DENIED,
+                event_metadata={"request_id": str(stale.id)}, request_id=str(uuid4()), commit=False,
+            )
         existing = db.scalar(select(CollectiveDeletionRequest.id).where(
             CollectiveDeletionRequest.file_id == identifier,
             CollectiveDeletionRequest.state.in_(("PENDING", "AUTHORIZED")),

@@ -11,12 +11,23 @@ const users = JSON.parse(fs.readFileSync('secrets/file-demo/oidc.json')).users
 const passwords = JSON.parse(fs.readFileSync(path.join(directory, 'local-passwords.json')))
 const invitation = fs.readFileSync(path.join(directory, 'invitation.txt'), 'utf8').trim()
 const contexts = [], pages = {}, checks = []
+const suffix = process.env.E2E_ACCOUNT_SUFFIX || ''  // same fresh accounts/profiles as e2e-complete.cjs
 const PY = path.resolve('.venv/Scripts/python.exe')
 async function check(name, run) {
     console.log('RUN:', name)
     try { const detail = await run(); checks.push({ name, passed: true, detail: detail ?? null }); console.log('PASS:', name) }
     catch (error) { checks.push({ name, passed: false, error: error.message.split('\n')[0] }); throw error }
     finally { fs.writeFileSync(path.join(out, 'controls-results.json'), JSON.stringify(checks, null, 2)) }
+}
+function expireDeletionRequest(requestId) {  // test fixture: move one synthetic request's deadline into the past
+    const source = `import psycopg
+from pathlib import Path
+e=dict(line.split('=',1) for line in Path('secrets/file-demo/db.env').read_text().splitlines() if '=' in line)
+with psycopg.connect(host='127.0.0.1',port=15432,dbname=e['POSTGRES_DB'],user=e['POSTGRES_USER'],password=e['POSTGRES_PASSWORD']) as c:
+    rows=c.execute("UPDATE shared_deletion_requests SET expires_at=now()-interval '1 second' WHERE id=%s AND state='PENDING' RETURNING id", (${JSON.stringify(requestId)},)).fetchall()
+    assert len(rows)==1
+print('expired')`
+    return execFileSync(PY, ['-c', source], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
 }
 function role(value) {
     const source = `import json,psycopg
@@ -96,9 +107,10 @@ async function task(name, action, args = {}) {
             if (action === 'delete-approve') {
                 const request = args.request
                 const value = { domain: 'ssi-delete-approval-v1', request_id: request.request_id,
-                    file_id: request.file_id, revision: 1, policy_digest: request.policy_digest,
+                    file_id: request.file_id, revision: args.revision ?? 1, policy_digest: args.policy_digest ?? request.policy_digest,
                     participant_id: current.id, participant_signing_key_id: vault.signingKeyId, expires_at: request.expires_at }
-                return post(`/deletion-requests/${request.request_id}/approvals`, { signed_approval: value, signature: await signed(value) })
+                const submitted = args.replay || { signed_approval: value, signature: await signed(value) }
+                return { ...(await post(`/deletion-requests/${request.request_id}/approvals`, submitted)), submitted }
             }
             throw new Error('Unknown evidence task')
         } finally { vault.lock() }
@@ -108,7 +120,7 @@ async function task(name, action, args = {}) {
 ;(async () => {
     try {
         for (const name of ['A', 'B', 'C', 'D']) {
-            const context = await chromium.launchPersistentContext(path.resolve(directory, 'profile-' + name), {
+            const context = await chromium.launchPersistentContext(path.resolve(directory, 'profile-' + name + (name === 'D' ? '' : suffix)), {
                 headless: true, ignoreHTTPSErrors: true, extraHTTPHeaders: NGROK, viewport: { width: 1440, height: 1100 }
             })
             contexts.push(context); pages[name] = context.pages()[0] || await context.newPage()
@@ -117,8 +129,22 @@ async function task(name, action, args = {}) {
             const response = await pages[name].request.get(ORIGIN + '/auth/session')
             if (response.status() === 401) {
                 if (name === 'D') await login(pages[name], 'ssi-file-demo-user-provaauditor', users['ssi-file-demo-user-provaauditor'])
-                else {
+                else if (name === 'C') {
+                    await pages[name].getByPlaceholder('Local key password', { exact: true }).fill(passwords.C)
+                    await pages[name].getByRole('button', { name: 'Sign in with signature', exact: true }).click()
+                } else {
+                    const account = 'ssi-file-demo-user-' + (name === 'A' ? 'provafabio' : 'provabenedita') + suffix
                     await pages[name].getByRole('button', { name: 'Sign in with SSO' }).click()
+                    const uid = pages[name].locator('input[name="uidField"]')
+                    await uid.or(pages[name].getByRole('button', { name: /Create and register my keys|Unlock my keys/ })).waitFor({ timeout: 60000 })
+                    if (await uid.isVisible().catch(() => false)) {
+                        await uid.fill(account); await uid.press('Tab'); await pages[name].waitForTimeout(500)
+                        await pages[name].getByRole('button', { name: /log in/i }).click()
+                        const password = pages[name].locator('ak-stage-password input[name="password"]')
+                        await password.waitFor(); await password.fill(users[account]); await password.press('Tab')
+                        await pages[name].waitForTimeout(500)
+                        await pages[name].getByRole('button', { name: /log in|continue/i }).click()
+                    }
                 }
                 await pages[name].getByRole('button', { name: /Create and register my keys|Unlock my keys/ }).waitFor({ timeout: 60000 })
             }
@@ -165,7 +191,7 @@ async function task(name, action, args = {}) {
             const response = await task('C', 'invite-replay', { invitation }); assert.equal(response.status, 401); return { status: response.status }
         })
         let directId, thresholdId, open, approval, deletion
-        const accountB = 'ssi-file-demo-user-provabenedita'
+        const accountB = 'ssi-file-demo-user-provabenedita' + suffix
         const c = await (await pages.C.request.get(ORIGIN + '/auth/session')).json()
         await check('Idempotent direct upload replay remains ACTIVE and is accepted by client polling', async () => {
             const result = await task('A', 'setup', { mode: 'direct', names: [accountB] }); directId = result.file_id
@@ -206,6 +232,26 @@ async function task(name, action, args = {}) {
             const second = await task('C', 'delete-approve', { request: deletion.request }); assert.equal(second.status, 202)
             return { file_id: thresholdId, request: 201, one_other_approval: 201, still_readable_before_quorum: true,
                 second_other_approval: 202, state: second.body.state }
+        })
+        await check('SR-18 collective deletion: owner, stale and duplicate approvals refused; expired quorum neither deletes nor blocks', async () => {
+            const fileId = (await task('A', 'setup', { mode: 'threshold', names: [accountB, c.pseudonym] })).file_id
+            const seen = {}
+            const first = await task('A', 'delete-request', { file_id: fileId }); seen.request = first.status
+            seen.concurrent_request = (await task('A', 'delete-request', { file_id: fileId })).status
+            seen.owner_self_approval = (await task('A', 'delete-approve', { request: first.request })).status
+            seen.stale_revision = (await task('B', 'delete-approve', { request: first.request, revision: 2 })).status
+            seen.other_policy = (await task('B', 'delete-approve', { request: first.request, policy_digest: 'A'.repeat(43) })).status
+            const valid = await task('B', 'delete-approve', { request: first.request }); seen.valid_approval = valid.status
+            seen.duplicate_approval = (await task('B', 'delete-approve', { request: first.request, replay: valid.submitted })).status
+            expireDeletionRequest(first.request.request_id)
+            seen.approval_after_expiry = (await task('C', 'delete-approve', { request: first.request })).status
+            seen.readable_after_expiry = (await task('A', 'probe', { path: `/shared-files/${fileId}/content` })).status
+            seen.new_request_after_expiry = (await task('A', 'delete-request', { file_id: fileId })).status
+            const expected = { request: 201, concurrent_request: 409, owner_self_approval: 403, stale_revision: 403,
+                other_policy: 422, valid_approval: 201, duplicate_approval: 409, approval_after_expiry: 404,
+                readable_after_expiry: 200, new_request_after_expiry: 201 }
+            assert.deepEqual(seen, expected, 'observed ' + JSON.stringify(seen))
+            return { file_id: fileId, ...seen }
         })
         await check('Identity administration and internal test/code paths are not public', async () => {
             const statuses = {}

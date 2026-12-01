@@ -1,0 +1,149 @@
+[
+  {
+    "name": "Audit role provisioning is limited to dedicated test auditor",
+    "passed": true,
+    "detail": "Dedicated test auditor application role: AUDITOR"
+  },
+  {
+    "name": "AUDITOR sees audit panel without file keys; real events rendered",
+    "passed": true,
+    "detail": {
+      "role": "AUDITOR",
+      "event_count": 3,
+      "safe_fields": [
+        "id",
+        "timestamp",
+        "actor",
+        "action",
+        "resource_type",
+        "resource_id",
+        "outcome"
+      ]
+    }
+  },
+  {
+    "name": "USER staff and pseudonymous accounts cannot access global audit",
+    "passed": true,
+    "detail": {
+      "A": 403,
+      "B": 403,
+      "C": 403
+    }
+  },
+  {
+    "name": "Audit cursor pagination has no overlap and enforces bounded limits",
+    "passed": true,
+    "detail": {
+      "pages": 2,
+      "no_overlap": true,
+      "excessive_limit_status": 422
+    }
+  },
+  {
+    "name": "Revoking auditor role is effective immediately without logout",
+    "passed": true,
+    "detail": {
+      "revoked_role_status": 403,
+      "restored_role": "AUDITOR"
+    }
+  },
+  {
+    "name": "Used anonymous invitation cannot enrol another account",
+    "passed": true,
+    "detail": {
+      "status": 401
+    }
+  },
+  {
+    "name": "Idempotent direct upload replay remains ACTIVE and is accepted by client polling",
+    "passed": true,
+    "detail": {
+      "file_id": "370f1c2a-5275-4473-b3db-d555829d4ae8",
+      "active_replay_status": 200,
+      "helper_error": null
+    }
+  },
+  {
+    "name": "Threshold API setup with three independent key holders",
+    "passed": true,
+    "detail": {
+      "file_id": "9bbb4ec6-62cf-48d5-bcb0-3060592ec7ad",
+      "active_replay_status": 200,
+      "helper_error": null
+    }
+  },
+  {
+    "name": "Expired or incorrectly signed open requests are refused",
+    "passed": true,
+    "detail": {
+      "expired": 403,
+      "invalid_signature": 403
+    }
+  },
+  {
+    "name": "Signed opening request cannot be replayed",
+    "passed": true,
+    "detail": {
+      "initial": 201,
+      "replay": 409
+    }
+  },
+  {
+    "name": "Invalid approval signature and duplicate approval are refused",
+    "passed": true,
+    "detail": {
+      "invalid_signature": 403,
+      "valid": 201,
+      "replay": 409
+    }
+  },
+  {
+    "name": "Direct recipient cannot authorize deletion; owner can",
+    "passed": true,
+    "detail": {
+      "non_owner": 403,
+      "owner": 202,
+      "file_id": "370f1c2a-5275-4473-b3db-d555829d4ae8",
+      "state": "AUTHORIZED"
+    }
+  },
+  {
+    "name": "Collective deletion waits for k-1 OTHER approvals",
+    "passed": true,
+    "detail": {
+      "file_id": "9bbb4ec6-62cf-48d5-bcb0-3060592ec7ad",
+      "request": 201,
+      "one_other_approval": 201,
+      "still_readable_before_quorum": true,
+      "second_other_approval": 202,
+      "state": "AUTHORIZED"
+    }
+  },
+  {
+    "name": "SR-18 collective deletion: owner, stale and duplicate approvals refused; expired quorum neither deletes nor blocks",
+    "passed": true,
+    "detail": {
+      "file_id": "94d6b89d-1f42-4291-ad48-70000f1f7801",
+      "request": 201,
+      "concurrent_request": 409,
+      "owner_self_approval": 403,
+      "stale_revision": 403,
+      "other_policy": 422,
+      "valid_approval": 201,
+      "duplicate_approval": 409,
+      "approval_after_expiry": 404,
+      "readable_after_expiry": 200,
+      "new_request_after_expiry": 201
+    }
+  },
+  {
+    "name": "Identity administration and internal test/code paths are not public",
+    "passed": true,
+    "detail": {
+      "/identity/admin/": 404,
+      "/identity/api/v3/core/users/": 404,
+      "/tests/owner-flow.test.mjs": 404,
+      "/secrets/file-demo/oidc.json": 404
+    }
+  }
+]

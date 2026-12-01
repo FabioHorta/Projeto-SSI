@@ -272,7 +272,7 @@ The linked files are archived observations. Where a single requirement relies on
 
 **Criteria.** Pass if expiry has no destructive effect, invalid approvals are refused, unconfirmed KE destruction blocks access and incomplete cleanup cannot look complete. Fail on a false state.
 
-**Observation.** PARTIAL. Threshold and two completed shared deletions observed. Full expiry/staleness/cleanup matrix remains open. [controls-results.json](evidence/2026-12-01-complete-demo/controls-results.json) · [88-shared-deletion-completed.txt](evidence/2026-12-01-complete-demo/88-shared-deletion-completed.txt)
+**Observation.** PARTIAL, with expiry and staleness now executed. A live 3-of-3 run checked the request lifecycle ([controls-results.json](evidence/2026-12-01-final-demo/controls-results.json)). A second concurrent request got 409. The owner approving their own request got 403, and so did an approval for an old revision. An approval with a malformed policy digest got 422. A duplicate approval got 409. After the quorum expired, a late approval got 404, the file stayed readable (200) and a new request was accepted (201). The run found a defect. An expired PENDING request blocked new requests indefinitely (409), contrary to DEC4. Such requests now close as `EXPIRED` with an audit event. Unconfirmed KE destruction and partial cleanup (`CLEANUP_PENDING`) are covered by the owner-only worker tests. The same states have not yet been run live for collective files. Threshold and two completed shared deletions were observed earlier. [controls-results.json](evidence/2026-12-01-complete-demo/controls-results.json) · [88-shared-deletion-completed.txt](evidence/2026-12-01-complete-demo/88-shared-deletion-completed.txt)
 
 #### SR-19 Limited institutional session
 
