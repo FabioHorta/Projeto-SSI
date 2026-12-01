@@ -555,7 +555,7 @@ def login_test():
     users = json.loads((DIRECTORY / "oidc.json").read_text())["users"]
     for username, password in users.items():
         result = run_login(DIRECTORY, origin=ORIGIN, account={"username": username, "password": password},
-                           verify=str(DIRECTORY / "tls/ca.pem"))
+                           verify=str(DIRECTORY / "tls/ca.pem") if ORIGIN == LOCAL_ORIGIN else True)
         print(f"PASS {username}: OIDC login, session, CSRF denial, logout, revoked replay "
               f"(stages: {', '.join(result['identity_stages'])})")
 
