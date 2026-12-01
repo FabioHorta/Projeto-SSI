@@ -1,0 +1,77 @@
+Started UTC: 2026-12-01T01:56:25.050646+00:00
+
+COMMAND: .venv/Scripts/python.exe infra/file-demo.py scenario envelopes
+STDOUT:
+
+STDERR:
+Traceback (most recent call last):
+  File "C:\Users\fabio\Desktop\Uni\Mestrado\SSI\Projeto\infra\file-demo.py", line 51, in <module>
+    ORIGIN = _configured_origin()
+             ^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\fabio\Desktop\Uni\Mestrado\SSI\Projeto\infra\file-demo.py", line 44, in _configured_origin
+    if path.exists():
+       ^^^^^^^^^^^^^
+  File "C:\Users\fabio\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\pathlib.py", line 860, in exists
+    self.stat(follow_symlinks=follow_symlinks)
+  File "C:\Users\fabio\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\pathlib.py", line 840, in stat
+    return os.stat(self, follow_symlinks=follow_symlinks)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [WinError 5] Acesso negado: 'C:\\Users\\fabio\\Desktop\\Uni\\Mestrado\\SSI\\Projeto\\secrets\\file-demo\\compose.env'
+
+EXIT CODE: 1
+OUTPUT ASSERTION: FAIL
+
+COMMAND: .venv/Scripts/python.exe infra/file-demo.py scenario worm
+STDOUT:
+
+STDERR:
+Traceback (most recent call last):
+  File "C:\Users\fabio\Desktop\Uni\Mestrado\SSI\Projeto\infra\file-demo.py", line 51, in <module>
+    ORIGIN = _configured_origin()
+             ^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\fabio\Desktop\Uni\Mestrado\SSI\Projeto\infra\file-demo.py", line 44, in _configured_origin
+    if path.exists():
+       ^^^^^^^^^^^^^
+  File "C:\Users\fabio\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\pathlib.py", line 860, in exists
+    self.stat(follow_symlinks=follow_symlinks)
+  File "C:\Users\fabio\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\pathlib.py", line 840, in stat
+    return os.stat(self, follow_symlinks=follow_symlinks)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [WinError 5] Acesso negado: 'C:\\Users\\fabio\\Desktop\\Uni\\Mestrado\\SSI\\Projeto\\secrets\\file-demo\\compose.env'
+
+EXIT CODE: 1
+OUTPUT ASSERTION: FAIL
+Finished UTC: 2026-12-01T01:56:25.386102+00:00
+
+RETRY WITH AUTHORIZED SECRET-FILE ACCESS (previous failure was sandbox permissions)
+
+COMMAND: .venv/Scripts/python.exe infra/file-demo.py scenario envelopes
+STDOUT:
+1. Provisioner created the per-file KE for file fa1ec9ec-4000-452a-a092-5f4b14136296
+2. Three participants' RSA-encrypted shares protected under the file KE (runtime identity)
+   participant 1: own envelope unwraps -> True
+   participant 2: own envelope unwraps -> True
+   participant 3: own envelope unwraps -> True
+3. Participant 1's envelope presented as participant 2's -> refused by OpenBao
+4. Deleter destroyed the KE and confirmed it is absent
+5. After deletion, envelopes nobody can open any more: 3/3 -> PASS (cryptographic deletion)
+
+STDERR:
+
+EXIT CODE: 0
+OUTPUT ASSERTION: PASS
+
+COMMAND: .venv/Scripts/python.exe infra/file-demo.py scenario worm
+STDOUT:
+1. Anchor writer stored checkpoint ssi-demo/001796090248-08ae53eda6b904fd77d56fd064b7b44872f06c975b74fc8465bb36348897d07e.json (COMPLIANCE retention, 1 day)
+2. Writing the same checkpoint again -> refused (write-once)
+3. MinIO administrator deletes the locked version -> refused: Object is WORM protected and cannot be overwritten
+3. MinIO administrator deletes it with the governance bypass -> refused: Object is WORM protected and cannot be overwritten
+3. MinIO administrator shortens the retention -> refused: Object is WORM protected and cannot be overwritten
+4. Original checkpoint bytes still intact -> True
+
+STDERR:
+
+EXIT CODE: 0
+OUTPUT ASSERTION: PASS
+Finished UTC: 2026-12-01T01:57:32.814188+00:00

@@ -191,7 +191,7 @@ http {
     location ~ ^/api/[a-z-]+\.js$ { root /usr/share/nginx/frontend; }
     location /crypto/src/ { root /usr/share/nginx/frontend; }
     location /crypto/vendor/ { root /usr/share/nginx/frontend; }
-    location ~ ^/(auth|files|uploads|shared-files|open-requests|deletion-requests)(/|$) {
+    location ~ ^/(auth|files|uploads|shared-files|open-requests|deletion-requests|audit)(/|$) {
       proxy_pass http://127.0.0.1:8000;
       proxy_set_header Host $http_host;
       proxy_http_version 1.1;

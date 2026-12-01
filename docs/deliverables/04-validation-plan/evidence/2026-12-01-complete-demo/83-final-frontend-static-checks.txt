@@ -1,0 +1,191 @@
+Final frontend and static validation
+Started UTC: 2026-12-01T01:50:54.918299+00:00
+No live services, databases, dependency installs or recursive security scan. Previous Bandit timeout evidence is preserved in 81-offline-checks.txt.
+Bandit selection command: git ls-files --cached --others --exclude-standard -z -- backend/app infra integration
+Filter: unique existing .py files; 99 explicitly selected files, no -r option.
+
+CWD: C:\Users\fabio\Desktop\Uni\Mestrado\SSI\Projeto\frontend
+COMMAND: npm.cmd test
+TIMEOUT SECONDS: 180
+npm notice run test
+npm notice run node --test
+✔ audit visibility for USER does not require file keys (2.793ms)
+✔ audit visibility for ADMIN does not require file keys (1.4018ms)
+✔ audit visibility for AUDITOR does not require file keys (1.7627ms)
+✔ audit renders hostile labels as text and paginates without mixing refreshed pages (1.9648ms)
+✔ audit client encodes a cursor and keeps session cookies (28.7988ms)
+✔ audit load failures remain visible and refresh can recover (1.6204ms)
+✔ policy digest is 64 lowercase hex, stable, and verifies (2407.4975ms)
+✔ changing the threshold, a recipient or the owner changes the digest (2.1078ms)
+✔ recipients out of order, duplicated or without the owner are rejected (0.9329ms)
+✔ k, n and closed-object rules are enforced (0.4455ms)
+✔ buildCollectivePolicy orders recipients by share_index (0.7406ms)
+✔ canonicalization rejects invalid Unicode in values and property names (1.356ms)
+✔ canonicalization rejects sparse arrays and non-JSON object types (0.3373ms)
+✔ metadata envelope uses the closed backend format_version schema (14.1644ms)
+✔ plaintext metadata and initial revision follow the owner-only contract (0.9894ms)
+✔ manifest requires server UUID references, revision one and distinct nonces (0.9199ms)
+✔ registration exports closed public JWKs, separate from local fingerprints (141.91ms)
+✔ experimental share recovery rejects forged thresholds and out-of-range indices (0.4704ms)
+✔ canonicalize: sorted keys, no whitespace, arrays keep order (1.0957ms)
+✔ canonicalize: rejects floats and undefined (0.4555ms)
+✔ base64url: known value and round trip (0.9357ms)
+✔ base64url: rejects padding, bad characters, bad length, non-canonical tail (0.2165ms)
+✔ content: round trip (9.3619ms)
+✔ content: tampered ciphertext / tag, wrong key, wrong id, wrong revision all fail (2.266ms)
+✔ content: nonce is fresh every time (0.8443ms)
+✔ content: limits and bad input (0.6261ms)
+✔ metadata: round trip and unknown version (2.047ms)
+✔ metadata: size limits and extra fields (0.8467ms)
+✔ purpose binding: metadata ciphertext cannot be opened as content (0.9062ms)
+✔ rsa: wrap / unwrap gives a DEK that decrypts the content (89.1218ms)
+✔ rsa: another private key or tampered wrap fails (492.4463ms)
+✔ private key blob: right password works, wrong password / tampering fail (1496.2166ms)
+✔ public key export / import / fingerprint (183.0284ms)
+✔ manifest: sign / verify, signature is 86 chars (64 raw bytes) (181.8684ms)
+✔ manifest: key order does not matter (canonical bytes) (80.9924ms)
+✔ manifest: altered field, altered signature, other key all rejected (63.0014ms)
+✔ manifest: unknown / missing fields and bad digests are rejected (120.8594ms)
+✔ sha256Hex: known vector ("abc") (0.3556ms)
+✔ shamir: any 4 of 5 recover, all 5 recover, 3 do not (0.969ms)
+✔ shamir: reordered shares recover; duplicates and incompatible headers fail (0.5925ms)
+✔ shamir: parameter limits 2 <= k <= n <= 10 (0.3938ms)
+✔ shamir: split a real DEK, rebuild it and decrypt; wrong share fails at decryption (2.629ms)
+✔ direct sharing creates a signed policy and both recipients open independently (365.9143ms)
+✔ outsiders, substituted envelopes, altered policy and ciphertext cannot open a direct file (8.0062ms)
+✔ direct upload rejects duplicate participants and a missing owner (0.7077ms)
+✔ registration stores only encrypted keys and marks the vault registered (2523.6465ms)
+✔ registration refuses to overwrite an existing vault (0.5704ms)
+✔ registration signs nothing when the challenge is bad (rsa-jwk) (624.2895ms)
+✔ registration signs nothing when the challenge is bad (owner) (539.5706ms)
+✔ registration signs nothing when the challenge is bad (expired) (642.3426ms)
+✔ a vault with staged key IDs cannot be discarded (0.4751ms)
+✔ unlock fails with a wrong password and for a missing vault (214.8779ms)
+✔ unlock detects a public key swapped inside the stored record (442.8383ms)
+✔ lockKeyVault invalidates the vault and rejects non-vaults (483.6949ms)
+✔ owner-flow.js keeps network access outside the crypto boundary (2.5961ms)
+✔ upload parts follow the owner-only contract (3.2724ms)
+✔ round trip returns the identical bytes, filename and MIME (7.7706ms)
+✔ an empty MIME type becomes application/octet-stream; an empty file works (5.2297ms)
+✔ files over 10 MiB and invalid filenames are rejected before upload (1.4288ms)
+✔ every upload uses a fresh DEK, file ID, nonces and operation ID (2.6101ms)
+✔ download rejects tampering anywhere in the bundle (9.9938ms)
+✔ download rejects another file ID, another owner and another vault (1.464ms)
+✔ an unknown (older) signing key version is refused unless a trusted resolver supplies it (4.2751ms)
+✔ upload request has the five parts in order, the idempotency key and CSRF header (19.2194ms)
+✔ sharing resolves names and pseudonyms and includes each account once (2.9497ms)
+✔ unknown participants abort sharing (0.7686ms)
+✔ name directory uses an encoded query and preserves pseudonym casing (40.1861ms)
+✔ threshold screen resolves names and keeps the two sharing workflows separate (5.8096ms)
+✔ direct screen resolves names and keeps the two sharing workflows separate (2.9321ms)
+✔ empty mock SSO identifier does not enter the file screen (6.6036ms)
+✔ untrusted uploaded filename stays literal text in the prototype (3.0973ms)
+✔ mock logout clears local identity and returns to the login screen (2.2084ms)
+✔ session expiry locks the vault and drops ephemeral request keys before returning to login (4.024ms)
+✔ switching accounts never reuses the previous account vault or open requests (3.2313ms)
+✔ logout drops key references even if the server is unreachable (6.3116ms)
+✔ library shares are 33 opaque bytes and any k recover the DEK (1385.1128ms)
+✔ fewer than k shares are refused by the adapter (the library would return wrong bytes) (1.0122ms)
+✔ k comes from the caller: a wrong k is not hidden by the share bytes (0.5397ms)
+✔ duplicates, malformed shares and bad sizes are rejected (0.476ms)
+✔ a wrong share gives a wrong DEK silently; the content tag catches it (4.7484ms)
+✔ envelope entries: 384 bytes, labels 1..n, distinct digests and commitments (0.3097ms)
+✔ round trip through envelopes: any k participants decrypt the file; fewer cannot (17.3002ms)
+✔ a substituted share is caught by the commitment (6.0592ms)
+✔ participant and parameter limits are enforced by the library builder (1.45ms)
+✔ vendored library files match the hashes recorded in VENDOR.md (2.9686ms)
+✔ reference sharing.js and the library do the same job: k of n recover the DEK, fewer do not (1.793ms)
+✔ every envelope is exactly 384 bytes, indexed 1..n, with distinct digests and commitments (939.0895ms)
+✔ any k participants recover a DEK that decrypts the file; fewer than k cannot (18.5193ms)
+✔ a participant cannot open somebody else's envelope (2.2491ms)
+✔ an envelope only opens in its own context (file, revision-bound index, request) (9.5477ms)
+✔ a tampered envelope is rejected (2.2901ms)
+✔ a substituted share is caught by the commitment (4.2325ms)
+✔ commitments bind the share, file and index (3.1318ms)
+✔ a participant can forward a share to a request key, bound to that request (270.751ms)
+✔ participant and parameter limits are enforced (1.2284ms)
+✔ envelopes work with keys that went through the encrypted vault and SPKI export/import (862.6178ms)
+✔ upload activation returns only after pending becomes active (0.8527ms)
+✔ exhausted pending uploads fail instead of reporting success (1.3155ms)
+✔ unexpected success statuses and failed submissions are not retried (0.501ms)
+ℹ tests 99
+ℹ suites 0
+ℹ pass 99
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6442.3177
+
+EXIT CODE: 0
+ELAPSED SECONDS: 7.25
+
+CWD: C:\Users\fabio\Desktop\Uni\Mestrado\SSI\Projeto
+COMMAND: npm.cmd run lint
+TIMEOUT SECONDS: 90
+npm notice run lint
+npm notice run eslint . --max-warnings 0
+
+EXIT CODE: 0
+ELAPSED SECONDS: 1.735
+
+CWD: C:\Users\fabio\Desktop\Uni\Mestrado\SSI\Projeto
+COMMAND: npm.cmd run check:crypto
+TIMEOUT SECONDS: 90
+npm notice run check:crypto
+npm notice run node security/check-crypto-contract.mjs
+PASS: owner-only crypto parameters and encoding regressions. Full crypto tests remain mandatory.
+
+EXIT CODE: 0
+ELAPSED SECONDS: 0.765
+
+CWD: C:\Users\fabio\Desktop\Uni\Mestrado\SSI\Projeto
+COMMAND: npm.cmd run test:quality
+TIMEOUT SECONDS: 90
+npm notice run test:quality
+npm notice run node --test security/test_crypto_gate.mjs
+✔ accepts a narrow passing fixture without claiming complete crypto (177.4124ms)
+✔ rejects the wrong nonce constant (158.2552ms)
+✔ rejects a malformed regular expression before module import (187.2845ms)
+✔ rejects a broken Base64url accumulator (163.4699ms)
+✔ rejects incorrect concatenation (154.7612ms)
+✔ does not claim a crypto test when the modules are absent (154.4557ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1214.6367
+
+EXIT CODE: 0
+ELAPSED SECONDS: 2.016
+
+CWD: C:\Users\fabio\Desktop\Uni\Mestrado\SSI\Projeto
+COMMAND: C:\Users\fabio\Desktop\Uni\Mestrado\SSI\Projeto\.venv\Scripts\python.exe security/check_quality.py
+TIMEOUT SECONDS: 180
+PASS: syntax and test prerequisites for 203 source files.
+
+EXIT CODE: 0
+ELAPSED SECONDS: 12.984
+
+CWD: C:\Users\fabio\Desktop\Uni\Mestrado\SSI\Projeto
+COMMAND: C:\Users\fabio\Desktop\Uni\Mestrado\SSI\Projeto\.tools\quality-tools\Scripts\ruff.exe check backend infra security integration
+TIMEOUT SECONDS: 90
+All checks passed!
+
+EXIT CODE: 0
+ELAPSED SECONDS: 0.079
+
+CWD: C:\Users\fabio\Desktop\Uni\Mestrado\SSI\Projeto
+COMMAND: C:\Users\fabio\Desktop\Uni\Mestrado\SSI\Projeto\.tools\quality-tools\Scripts\bandit.exe -lll -iii -q backend/app/__init__.py backend/app/audit_checkpoints.py backend/app/audit_router.py backend/app/audit_verify.py backend/app/auth/anonymous_models.py backend/app/auth/anonymous_router.py backend/app/auth/audit.py backend/app/auth/csrf.py backend/app/auth/dependencies.py backend/app/auth/errors.py backend/app/auth/key_models.py backend/app/auth/key_registry.py backend/app/auth/key_router.py backend/app/auth/oidc_client.py backend/app/auth/oidc_models.py backend/app/auth/oidc_router.py backend/app/auth/rate_limit.py backend/app/auth/request_limits.py backend/app/auth/router.py backend/app/auth/schemas.py backend/app/auth/security.py backend/app/auth/session_dependencies.py backend/app/auth/session_router.py backend/app/auth/sessions.py backend/app/auth/tokens.py backend/app/config.py backend/app/db.py backend/app/files/__init__.py backend/app/files/crypto.py backend/app/files/deletion.py backend/app/files/envelopes.py backend/app/files/http_support.py backend/app/files/interfaces.py backend/app/files/permissions.py backend/app/files/persistence_models.py backend/app/files/provisioner.py backend/app/files/repository.py backend/app/files/router.py backend/app/files/runtime.py backend/app/files/schemas.py backend/app/files/service.py backend/app/files/sharing_models.py backend/app/files/sharing_router.py backend/app/files/sharing_schemas.py backend/app/files/sharing_service.py backend/app/files/upload_coordinator.py backend/app/files/upload_ports.py backend/app/kms.py backend/app/kms_workloads.py backend/app/main.py backend/app/models.py backend/app/storage.py infra/certificate_live.py infra/check-certificates.py infra/check-environment.py infra/check-minio-tls.py infra/check-persistence.py infra/collect-evidence.py infra/e2e-owner-flow.py infra/file-demo.py infra/file-demo/authentik_client.py infra/file_demo_workloads.py infra/kms-workloads.py infra/local_secrets.py infra/minio-tls.py infra/openbao-recovery.py infra/openbao.py infra/prepare-certificate-renewal.py infra/restricted-access.py infra/setup-auth.py infra/setup-local.py infra/shared-demo.py infra/shared-demo/authentik_setup.py infra/shared_demo_config.py infra/shared_demo_control.py infra/shared_demo_login_test.py infra/shared_demo_material.py infra/shared_demo_probe.py infra/shared_demo_security_test.py infra/shared_demo_tunnel.py infra/stack.py infra/storage_mode.py infra/test_backend_container_config.py infra/test_certificate_live.py infra/test_check_certificates.py infra/test_check_environment.py infra/test_kms_workload_policies.py infra/test_minio_tls.py infra/test_openbao.py infra/test_openbao_recovery.py infra/test_prepare_certificate_renewal.py infra/test_restricted_access.py infra/test_shared_demo.py infra/test_storage_mode.py infra/test_tls_peer_probe.py infra/tls_peer_probe.py integration/demo-ui/audit_tamper_demo.py integration/demo-ui/security_evidence.py integration/demo-ui/test_security_evidence.py
+TIMEOUT SECONDS: 90
+TimeoutExpired: command exceeded bounded execution.
+
+EXIT CODE: TIMEOUT
+ELAPSED SECONDS: 90.062
+
+Finished UTC: 2026-12-01T01:52:49.816846+00:00
+
+Verdict: frontend 99/99 passed with zero skips; crypto gate regressions 6/6 passed. ESLint, crypto contract, source syntax/test prerequisites (203 files), and Ruff all passed. Six commands completed successfully. Bandit on the exact 99 Git-selected source files timed out at the 90-second bound and provides no completed security verdict. No skipped unit tests in this final batch. Backend Audit API tests are recorded separately by the backend agent.

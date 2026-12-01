@@ -13,6 +13,7 @@ from .auth.anonymous_router import router as anonymous_auth_router
 from .auth.session_dependencies import (
     get_file_session_context, get_csrf_file_session_context,
 )
+from .audit_router import router as audit_router
 from .config import settings
 from .db import SessionLocal
 from .files.interfaces import FileServiceError
@@ -60,6 +61,7 @@ def create_app():
         )
     )
     application.include_router(sharing_router)
+    application.include_router(audit_router)
 
     @application.get("/")
     async def root():

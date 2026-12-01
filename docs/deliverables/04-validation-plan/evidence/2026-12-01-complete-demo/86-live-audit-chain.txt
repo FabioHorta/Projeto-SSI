@@ -1,0 +1,54 @@
+Live demo read-only audit-chain verification; private signing key remains under protected secrets/file-demo/browser-evidence.
+AUDIT_DATABASE_URL assembled internally from protected db.env; credentials never printed.
+Started UTC: 2026-12-01T01:57:19.653765+00:00
+
+COMMAND (from backend): ../.venv/Scripts/python.exe -m scripts.audit_verify verify
+STDOUT:
+OK: hash chain of 884 records verified; last record 884, hash 599b051bc30695d2...
+
+STDERR:
+
+EXIT CODE: 0
+OUTPUT ASSERTION: PASS
+
+COMMAND (from backend): ../.venv/Scripts/python.exe -m scripts.audit_verify keygen --private-key C:\Users\fabio\Desktop\Uni\Mestrado\SSI\Projeto\secrets\file-demo\browser-evidence\audit-checkpoint-private.pem --public-key C:\Users\fabio\Desktop\Uni\Mestrado\SSI\Projeto\docs\deliverables\04-validation-plan\evidence\2026-12-01-complete-demo\86-audit-checkpoint-public.pem
+STDOUT:
+Checkpoint key pair created.
+
+STDERR:
+
+EXIT CODE: 0
+OUTPUT ASSERTION: PASS
+
+COMMAND (from backend): ../.venv/Scripts/python.exe -m scripts.audit_verify checkpoint --private-key C:\Users\fabio\Desktop\Uni\Mestrado\SSI\Projeto\secrets\file-demo\browser-evidence\audit-checkpoint-private.pem --out C:\Users\fabio\Desktop\Uni\Mestrado\SSI\Projeto\docs\deliverables\04-validation-plan\evidence\2026-12-01-complete-demo\86-audit-checkpoint.json --chain-id ssi-live-demo-browser-evidence --sequence 1
+STDOUT:
+OK: hash chain of 884 records verified; last record 884, hash 599b051bc30695d2...
+Signed checkpoint written for record 884.
+
+STDERR:
+
+EXIT CODE: 0
+OUTPUT ASSERTION: PASS
+
+COMMAND (from backend): ../.venv/Scripts/python.exe -m scripts.audit_verify verify --checkpoint C:\Users\fabio\Desktop\Uni\Mestrado\SSI\Projeto\docs\deliverables\04-validation-plan\evidence\2026-12-01-complete-demo\86-audit-checkpoint.json --public-key C:\Users\fabio\Desktop\Uni\Mestrado\SSI\Projeto\docs\deliverables\04-validation-plan\evidence\2026-12-01-complete-demo\86-audit-checkpoint-public.pem
+STDOUT:
+OK: hash chain of 884 records verified; last record 884, hash 599b051bc30695d2...
+OK: external checkpoint signature valid and still contained in the log.
+
+STDERR:
+
+EXIT CODE: 0
+OUTPUT ASSERTION: PASS
+Finished UTC: 2026-12-01T01:57:22.984016+00:00
+
+FINAL RECHECK AFTER ENVELOPE AND WORM SCENARIOS COMPLETED
+COMMAND (from backend): ../.venv/Scripts/python.exe -m scripts.audit_verify verify --checkpoint C:\Users\fabio\Desktop\Uni\Mestrado\SSI\Projeto\docs\deliverables\04-validation-plan\evidence\2026-12-01-complete-demo\86-audit-checkpoint.json --public-key C:\Users\fabio\Desktop\Uni\Mestrado\SSI\Projeto\docs\deliverables\04-validation-plan\evidence\2026-12-01-complete-demo\86-audit-checkpoint-public.pem
+STDOUT:
+OK: hash chain of 890 records verified; last record 890, hash 03db8d2b2d57d604...
+OK: external checkpoint signature valid and still contained in the log.
+
+STDERR:
+
+EXIT CODE: 0
+OUTPUT ASSERTION: PASS
+Finished UTC: 2026-12-01T01:57:54.124722+00:00

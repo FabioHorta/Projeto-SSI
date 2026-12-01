@@ -39,8 +39,10 @@ class EvidenceTests(unittest.TestCase):
                 self.evidence.object_missing(client, 'synthetic', 'opaque')
 
     def test_deletion_conclusion_requires_all_three_observations(self):
-        self.evidence.require_deleted('DELETED', 404, True)
-        for values in (('ACTIVE', 404, True), ('DELETED', 200, True), ('DELETED', 404, False)):
+        self.evidence.require_deleted('DELETED', 'DELETED', 404, True)
+        self.evidence.require_deleted('TOMBSTONED', 'DELETED', 404, True)
+        for values in (('ACTIVE', 'DELETED', 404, True), ('DELETED', 'DELETED', 200, True),
+                       ('DELETED', 'DELETED', 404, False), ('TOMBSTONED', 'KE_DESTRUCTION_PENDING', 404, True)):
             with self.assertRaises(RuntimeError):
                 self.evidence.require_deleted(*values)
 

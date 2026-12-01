@@ -108,3 +108,8 @@ export async function approveOpenRequest(requestId, body) {
 }
 export async function openRequestStatus(requestId) { return (await call(`/open-requests/${id(requestId)}`)).body }
 export async function openBundle(requestId) { return (await call(`/open-requests/${id(requestId)}/bundle`)).body }
+
+export async function listAuditEvents(beforeId) {
+    const cursor = beforeId === undefined ? '' : `&before_id=${id(beforeId)}`
+    return (await call(`/audit/events?limit=50${cursor}`)).body
+}

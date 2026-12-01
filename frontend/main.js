@@ -390,6 +390,37 @@ async function sharedFilesPanel(mode = 'threshold') {
     return section
 }
 
+async function auditPanel() {
+    const section = el('section', { cls: 'card_section' })
+    const list = el('div', { cls: 'files_list' })
+    const note = el('p', { cls: 'label', attrs: { role: 'status' } })
+    let nextBeforeId = null
+    const older = button('Older events', 'button_small', async () => {
+        if (nextBeforeId !== null) await load(nextBeforeId)
+        older.hidden = nextBeforeId === null
+    })
+    older.hidden = true
+    async function load(beforeId) {
+        note.textContent = 'Loading audit events?'
+        try {
+            const page = await api.listAuditEvents(beforeId)
+            if (beforeId === undefined) list.replaceChildren()
+            for (const event of page.events) list.append(el('p', { cls: 'label',
+                attrs: { 'data-testid': 'audit-event' },
+                text: `${event.timestamp} | ${event.actor} | ${event.action} | ${event.resource_type}${event.resource_id ? ': ' + event.resource_id : ''} | ${event.outcome}` }))
+            nextBeforeId = page.next_before_id
+            older.hidden = nextBeforeId === null
+            note.textContent = list.children.length ? 'Newest events first.' : 'No audit events.'
+        } catch (error) {
+            note.textContent = describe(error)
+        }
+    }
+    section.append(el('h2', { cls: 'sub_title', text: 'Audit events' }),
+        button('Refresh audit', 'button_small', () => load()), older, note, list)
+    await load()
+    return section
+}
+
 // ---- main screen ------------------------------------------------------------------
 async function mainScreen() {
     statusLine = el('p', { cls: 'label', attrs: { role: 'status' } })
@@ -406,6 +437,7 @@ async function mainScreen() {
     show(page)
     if (vault) page.append(await filesPanel(), await sharedFilesPanel('direct'), await sharedFilesPanel())
     else page.append(await keyPanel(mainScreen))
+    if (['ADMIN', 'AUDITOR'].includes(session.role)) page.append(await auditPanel())
 }
 
 async function start() {

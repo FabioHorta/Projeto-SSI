@@ -1,0 +1,173 @@
+{
+  "origin": "https://extraterritorial-pseudoaristocratic-janiece.ngrok-free.dev",
+  "started_at": "2026-12-01T01:50:08.186Z",
+  "tests": [
+    {
+      "name": "SSO A and browser key registration/unlock",
+      "passed": true,
+      "detail": "ssi-file-demo-user-provafabio"
+    },
+    {
+      "name": "SSO B in an isolated browser profile",
+      "passed": true,
+      "detail": "ssi-file-demo-user-provabenedita"
+    },
+    {
+      "name": "Anonymous identity creation or signed re-login",
+      "passed": true,
+      "detail": "anon-CmW69-rodN6pWP-4"
+    },
+    {
+      "name": "Session cookies are Secure and HttpOnly; invalid CSRF is refused",
+      "passed": true,
+      "detail": {
+        "cookie": "__Host-session",
+        "secure": true,
+        "httpOnly": true,
+        "sameSite": "Lax",
+        "invalid_csrf_status": 403
+      }
+    },
+    {
+      "name": "Owner upload sends ciphertext; verified download equals original bytes",
+      "passed": true,
+      "detail": {
+        "filename": "owner-mx41hxkq.txt",
+        "bytes": 3688,
+        "sha256": "cb29c8a5197d285d54146af29bceb3900bb833889c2bc478905dd0e071de9f25"
+      }
+    },
+    {
+      "name": "Other authenticated accounts cannot read owner metadata or ciphertext",
+      "passed": true,
+      "detail": {
+        "B": 404,
+        "B/content": 404,
+        "C": 404,
+        "C/content": 404
+      }
+    },
+    {
+      "name": "Database and MinIO storage contain encrypted metadata and ciphertext",
+      "passed": true,
+      "detail": {
+        "file_id": "3751c3a4-7dbc-4d64-9b58-211d6a42a8ff"
+      }
+    },
+    {
+      "name": "Direct sharing A to B; B opens independently without approvals",
+      "passed": true,
+      "detail": {
+        "filename": "direct-mx41hxkq.txt",
+        "bytes": 54,
+        "sha256": "464756585702f423731f6cfaaba6d28875c4191cf5e4f6c2325711acd7b486ec"
+      }
+    },
+    {
+      "name": "Anonymous non-recipient is denied all direct-file read endpoints",
+      "passed": true,
+      "detail": {
+        "metadata": 404,
+        "content": 404,
+        "direct-envelope": 404
+      }
+    },
+    {
+      "name": "Direct recipient rejects a changed ciphertext and releases no download",
+      "passed": true,
+      "detail": {
+        "manipulation": "one response byte changed by browser interception, storage unchanged",
+        "downloads": 0,
+        "status": "Encrypted file does not match the signed manifest."
+      }
+    },
+    {
+      "name": "Collective 2-of-3 upload by participant names",
+      "passed": true,
+      "detail": {
+        "file_id": "8a4398aa-dff2-400e-b39e-2353fa2aa217",
+        "threshold": 2,
+        "participants": 3
+      }
+    },
+    {
+      "name": "Collective 2-of-3 refuses opening with only requester share",
+      "passed": true,
+      "detail": {
+        "request_id": "bd1c60a5-0bf9-4601-9d09-cb56346e2063",
+        "shares": 1
+      }
+    },
+    {
+      "name": "B approves collective 2-of-3 for A",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "Collective 2-of-3 opens when quorum is reached; exact bytes",
+      "passed": true,
+      "detail": {
+        "filename": "collective2-mx41hxkq.txt",
+        "bytes": 43,
+        "sha256": "bc41fb88a6bb83d7be33d6cdc35213f67c2c2e8a8ad7aa284d2debe3eebd3bce"
+      }
+    },
+    {
+      "name": "Approval of 2-of-3 does not let the approver retrieve requester's bundle",
+      "passed": true,
+      "detail": {
+        "other_request_bundle_status": 404
+      }
+    },
+    {
+      "name": "B opens the same 2-of-3 file through a separate request approved by C",
+      "passed": true,
+      "detail": {
+        "filename": "collective2-mx41hxkq.txt",
+        "bytes": 43,
+        "sha256": "bc41fb88a6bb83d7be33d6cdc35213f67c2c2e8a8ad7aa284d2debe3eebd3bce"
+      }
+    },
+    {
+      "name": "Collective 3-of-3 upload by participant names",
+      "passed": true,
+      "detail": {
+        "file_id": "63087d91-014f-4ea4-b31e-a547d99c3222",
+        "threshold": 3,
+        "participants": 3
+      }
+    },
+    {
+      "name": "Collective 3-of-3 refuses opening with only requester share",
+      "passed": true,
+      "detail": {
+        "request_id": "1b9f2a79-26bf-40e7-ae37-3fe4337ff1c5",
+        "shares": 1
+      }
+    },
+    {
+      "name": "B approves collective 3-of-3 for A",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "Collective 3-of-3 still refuses k-1 shares",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "Collective 3-of-3 opens when quorum is reached; exact bytes",
+      "passed": false,
+      "error": "page.waitForEvent: Timeout 15000ms exceeded while waiting for event \"download\""
+    }
+  ],
+  "files": {
+    "owner": "3751c3a4-7dbc-4d64-9b58-211d6a42a8ff",
+    "direct": "3dbc65ed-b86c-4754-90ca-df831b786a55",
+    "collective2": "8a4398aa-dff2-400e-b39e-2353fa2aa217",
+    "collective3": "63087d91-014f-4ea4-b31e-a547d99c3222"
+  },
+  "multipart_observation": "Chromium did not expose streaming multipart bytes; no wire-body inspection claim is made.",
+  "page_errors": [],
+  "finished_at": "2026-12-01T01:51:07.988Z"
+}

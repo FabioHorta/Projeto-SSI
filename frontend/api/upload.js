@@ -4,7 +4,7 @@ export async function uploadUntilActive(submit, {
 } = {}) {
     for (let attempt = 0; attempt < 15; attempt++) {
         const result = await submit()
-        if (result.status === 201) return result
+        if (result.status === 200 || result.status === 201) return result
         if (result.status !== 202) throw new Error(`Unexpected upload status (${result.status}).`)
         onPending()
         if (attempt < 14) await wait()

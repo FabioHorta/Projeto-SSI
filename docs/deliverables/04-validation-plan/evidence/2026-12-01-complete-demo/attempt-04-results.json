@@ -1,0 +1,207 @@
+{
+  "origin": "https://extraterritorial-pseudoaristocratic-janiece.ngrok-free.dev",
+  "started_at": "2026-12-01T02:03:18.513Z",
+  "tests": [
+    {
+      "name": "SSO A and browser key registration/unlock",
+      "passed": true,
+      "detail": "ssi-file-demo-user-provafabio"
+    },
+    {
+      "name": "SSO B in an isolated browser profile",
+      "passed": true,
+      "detail": "ssi-file-demo-user-provabenedita"
+    },
+    {
+      "name": "Anonymous identity creation or signed re-login",
+      "passed": true,
+      "detail": "anon-CmW69-rodN6pWP-4"
+    },
+    {
+      "name": "Session cookies are Secure and HttpOnly; invalid CSRF is refused",
+      "passed": true,
+      "detail": {
+        "cookie": "__Host-session",
+        "secure": true,
+        "httpOnly": true,
+        "sameSite": "Lax",
+        "invalid_csrf_status": 403
+      }
+    },
+    {
+      "name": "Owner upload sends ciphertext; verified download equals original bytes",
+      "passed": true,
+      "detail": {
+        "filename": "owner-mx41yve9.txt",
+        "bytes": 3688,
+        "sha256": "b562411360abf4179030b1e589611de86d1d8eb30c516cf0669dd638272db862"
+      }
+    },
+    {
+      "name": "Other authenticated accounts cannot read owner metadata or ciphertext",
+      "passed": true,
+      "detail": {
+        "B": 404,
+        "B/content": 404,
+        "C": 404,
+        "C/content": 404
+      }
+    },
+    {
+      "name": "Database and MinIO storage contain encrypted metadata and ciphertext",
+      "passed": true,
+      "detail": {
+        "file_id": "5c6eb2d0-ca75-492b-b04b-95cfef38c5b0"
+      }
+    },
+    {
+      "name": "Direct sharing A to B; B opens independently without approvals",
+      "passed": true,
+      "detail": {
+        "filename": "direct-mx41yve9.txt",
+        "bytes": 54,
+        "sha256": "a1a20341a14325d223fd44dcc7c2a5fb2932dca9d30b50f721c0b2ee07c15183"
+      }
+    },
+    {
+      "name": "Anonymous non-recipient is denied all direct-file read endpoints",
+      "passed": true,
+      "detail": {
+        "metadata": 404,
+        "content": 404,
+        "direct-envelope": 404
+      }
+    },
+    {
+      "name": "Direct recipient rejects a changed ciphertext and releases no download",
+      "passed": true,
+      "detail": {
+        "manipulation": "one response byte changed by browser interception, storage unchanged",
+        "downloads": 0,
+        "status": "Encrypted file does not match the signed manifest."
+      }
+    },
+    {
+      "name": "Collective 2-of-3 upload by participant names",
+      "passed": true,
+      "detail": {
+        "file_id": "ee9c88dc-91c5-4fe7-b07b-dc8941c1ba56",
+        "threshold": 2,
+        "participants": 3
+      }
+    },
+    {
+      "name": "Collective 2-of-3 refuses opening with only requester share",
+      "passed": true,
+      "detail": {
+        "request_id": "064ed92b-c207-4341-a125-d47cc3325a77",
+        "shares": 1
+      }
+    },
+    {
+      "name": "B approves collective 2-of-3 for A",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "Collective 2-of-3 opens when quorum is reached; exact bytes",
+      "passed": true,
+      "detail": {
+        "filename": "collective2-mx41yve9.txt",
+        "bytes": 43,
+        "sha256": "38cc5f4f99c213f5b7a3594aa256723a76f2d8e9fd71f9d3e33fe6b210153f94"
+      }
+    },
+    {
+      "name": "Approval of 2-of-3 does not let the approver retrieve requester's bundle",
+      "passed": true,
+      "detail": {
+        "other_request_bundle_status": 404
+      }
+    },
+    {
+      "name": "B opens the same 2-of-3 file through a separate request approved by C",
+      "passed": true,
+      "detail": {
+        "filename": "collective2-mx41yve9.txt",
+        "bytes": 43,
+        "sha256": "38cc5f4f99c213f5b7a3594aa256723a76f2d8e9fd71f9d3e33fe6b210153f94"
+      }
+    },
+    {
+      "name": "Collective 3-of-3 upload by participant names",
+      "passed": true,
+      "detail": {
+        "file_id": "f377ef5b-0a87-4d32-8f89-d17394d29357",
+        "threshold": 3,
+        "participants": 3
+      }
+    },
+    {
+      "name": "Collective 3-of-3 refuses opening with only requester share",
+      "passed": true,
+      "detail": {
+        "request_id": "a60db370-e79e-4bbf-a42a-6d2810526b4c",
+        "shares": 1
+      }
+    },
+    {
+      "name": "B approves collective 3-of-3 for A",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "Collective 3-of-3 still refuses k-1 shares",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "Collective 3-of-3 opens when quorum is reached; exact bytes",
+      "passed": true,
+      "detail": {
+        "filename": "collective3-mx41yve9.txt",
+        "bytes": 43,
+        "sha256": "dad05081ec5b02fc835ce66675d7f5aa8dbc9641f9b913ed95c5655a2741014c"
+      }
+    },
+    {
+      "name": "Approval of 3-of-3 does not let the approver retrieve requester's bundle",
+      "passed": true,
+      "detail": {
+        "other_request_bundle_status": 404
+      }
+    },
+    {
+      "name": "Owner rejects actual MinIO ciphertext tampering",
+      "passed": true,
+      "detail": {
+        "file_id": "5c6eb2d0-ca75-492b-b04b-95cfef38c5b0",
+        "downloads": 0,
+        "http_status": 503,
+        "status": "A required service is unavailable. (SERVICE_UNAVAILABLE)",
+        "boundary": "server rejected the altered stored ciphertext; direct-file interception separately tests client validation"
+      }
+    },
+    {
+      "name": "Owner crypto-shredding reaches DELETED; KMS key and ciphertext absent",
+      "passed": true,
+      "detail": {
+        "file_id": "5c6eb2d0-ca75-492b-b04b-95cfef38c5b0",
+        "state": "DELETED"
+      }
+    },
+    {
+      "name": "Anonymous wrong local password refused; correct signed re-login preserves identity",
+      "passed": false,
+      "error": "page.waitForFunction: Timeout 60000ms exceeded."
+    }
+  ],
+  "files": {
+    "owner": "5c6eb2d0-ca75-492b-b04b-95cfef38c5b0",
+    "direct": "716be518-cde8-4f10-94ba-cab174438918",
+    "collective2": "ee9c88dc-91c5-4fe7-b07b-dc8941c1ba56",
+    "collective3": "f377ef5b-0a87-4d32-8f89-d17394d29357"
+  },
+  "page_errors": [],
+  "finished_at": "2026-12-01T02:07:42.058Z"
+}

@@ -12,6 +12,14 @@ test('upload activation returns only after pending becomes active', async () => 
     assert.equal(waits, 2)
 })
 
+test('an already-active idempotent shared upload returns HTTP 200 without retrying', async () => {
+    let submissions = 0
+    const active = { status: 200, body: { status: 'ACTIVE' } }
+    const result = await uploadUntilActive(async () => { submissions++; return active })
+    assert.equal(result, active)
+    assert.equal(submissions, 1)
+})
+
 test('exhausted pending uploads fail instead of reporting success', async () => {
     let submissions = 0
     await assert.rejects(() => uploadUntilActive(async () => { submissions++; return { status: 202 } },

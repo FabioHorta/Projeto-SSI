@@ -1,0 +1,68 @@
+{
+  "origin": "https://extraterritorial-pseudoaristocratic-janiece.ngrok-free.dev",
+  "started_at": "2026-12-01T01:47:28.255Z",
+  "tests": [
+    {
+      "name": "SSO A and browser key registration/unlock",
+      "passed": true,
+      "detail": "ssi-file-demo-user-provafabio"
+    },
+    {
+      "name": "SSO B in an isolated browser profile",
+      "passed": true,
+      "detail": "ssi-file-demo-user-provabenedita"
+    },
+    {
+      "name": "Anonymous identity creation or signed re-login",
+      "passed": true,
+      "detail": "anon-CmW69-rodN6pWP-4"
+    },
+    {
+      "name": "Session cookies are Secure and HttpOnly; invalid CSRF is refused",
+      "passed": true,
+      "detail": {
+        "cookie": "__Host-session",
+        "secure": true,
+        "httpOnly": true,
+        "sameSite": "Lax",
+        "invalid_csrf_status": 403
+      }
+    },
+    {
+      "name": "Owner upload sends ciphertext; verified download equals original bytes",
+      "passed": true,
+      "detail": {
+        "filename": "owner-mx41ei67.txt",
+        "bytes": 3688,
+        "sha256": "7a606319c195a248becde897ce1e84595903bbb42cbf6a5f7b1ba5edadf2ffed"
+      }
+    },
+    {
+      "name": "Other authenticated accounts cannot read owner metadata or ciphertext",
+      "passed": true,
+      "detail": {
+        "B": 404,
+        "B/content": 404,
+        "C": 404,
+        "C/content": 404
+      }
+    },
+    {
+      "name": "Database and MinIO storage contain encrypted metadata and ciphertext",
+      "passed": true,
+      "detail": {
+        "file_id": "abc29d49-ddee-4fa5-96d7-18224822b7d7"
+      }
+    },
+    {
+      "name": "Direct sharing A to B; B opens independently without approvals",
+      "passed": false,
+      "error": "Cannot read properties of null (reading 'includes')"
+    }
+  ],
+  "files": {
+    "owner": "abc29d49-ddee-4fa5-96d7-18224822b7d7"
+  },
+  "page_errors": [],
+  "finished_at": "2026-12-01T01:48:26.667Z"
+}

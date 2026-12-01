@@ -1,0 +1,62 @@
+[
+  {
+    "name": "Audit role provisioning is limited to dedicated test auditor",
+    "passed": true,
+    "detail": "Dedicated test auditor application role: AUDITOR"
+  },
+  {
+    "name": "AUDITOR sees audit panel without file keys; real events rendered",
+    "passed": true,
+    "detail": {
+      "role": "AUDITOR",
+      "event_count": 3,
+      "safe_fields": [
+        "id",
+        "timestamp",
+        "actor",
+        "action",
+        "resource_type",
+        "resource_id",
+        "outcome"
+      ]
+    }
+  },
+  {
+    "name": "USER staff and pseudonymous accounts cannot access global audit",
+    "passed": true,
+    "detail": {
+      "A": 403,
+      "B": 403,
+      "C": 403
+    }
+  },
+  {
+    "name": "Audit cursor pagination has no overlap and enforces bounded limits",
+    "passed": true,
+    "detail": {
+      "pages": 2,
+      "no_overlap": true,
+      "excessive_limit_status": 422
+    }
+  },
+  {
+    "name": "Revoking auditor role is effective immediately without logout",
+    "passed": true,
+    "detail": {
+      "revoked_role_status": 403,
+      "restored_role": "AUDITOR"
+    }
+  },
+  {
+    "name": "Used anonymous invitation cannot enrol another account",
+    "passed": true,
+    "detail": {
+      "status": 401
+    }
+  },
+  {
+    "name": "Idempotent direct upload replay remains ACTIVE and is accepted by client polling",
+    "passed": false,
+    "error": "Expected values to be strictly equal:"
+  }
+]

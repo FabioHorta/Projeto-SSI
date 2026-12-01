@@ -1,0 +1,26 @@
+Started UTC: 2026-12-01T01:56:21.438241+00:00
+
+COMMAND: .venv/Scripts/python.exe integration/demo-ui/audit_tamper_demo.py
+STDOUT:
+1. Five real events written by the backend's audit writer (hash chain)
+$ python -m scripts.audit_verify verify
+OK: hash chain of 5 records verified; last record 5, hash 5b5ae2a8c0d77835...
+
+2. Administrator rewrites record 2 to hide a download:
+$ psql -c "UPDATE audit_log SET action='file.download.denied' WHERE id=2"
+$ python -m scripts.audit_verify verify
+FAIL: audit record 2: record content does not match its hash (modified record)
+
+3. Administrator deletes record 3 instead:
+$ psql -c "DELETE FROM audit_log WHERE id=3"
+$ python -m scripts.audit_verify verify
+FAIL: audit record 4: record is not linked to the previous one (deleted or inserted record)
+
+Dropping the newest records or rewriting the whole chain is caught by the signed external
+checkpoint (unit tests: tests/test_audit_verify.py).
+
+STDERR:
+
+EXIT CODE: 0
+TAMPER DETECTION ASSERTION: PASS (intentional corrupted-chain FAIL lines are expected)
+Finished UTC: 2026-12-01T01:56:25.049646+00:00

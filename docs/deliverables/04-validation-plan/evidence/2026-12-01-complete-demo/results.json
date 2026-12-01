@@ -1,0 +1,214 @@
+{
+  "origin": "https://extraterritorial-pseudoaristocratic-janiece.ngrok-free.dev",
+  "started_at": "2026-12-01T02:08:51.875Z",
+  "tests": [
+    {
+      "name": "SSO A and browser key registration/unlock",
+      "passed": true,
+      "detail": "ssi-file-demo-user-provafabio"
+    },
+    {
+      "name": "SSO B in an isolated browser profile",
+      "passed": true,
+      "detail": "ssi-file-demo-user-provabenedita"
+    },
+    {
+      "name": "Anonymous identity creation or signed re-login",
+      "passed": true,
+      "detail": "anon-CmW69-rodN6pWP-4"
+    },
+    {
+      "name": "Session cookies are Secure and HttpOnly; invalid CSRF is refused",
+      "passed": true,
+      "detail": {
+        "cookie": "__Host-session",
+        "secure": true,
+        "httpOnly": true,
+        "sameSite": "Lax",
+        "invalid_csrf_status": 403
+      }
+    },
+    {
+      "name": "Owner encrypted upload and verified download equals original bytes",
+      "passed": true,
+      "detail": {
+        "filename": "owner-mx4260mb.txt",
+        "bytes": 3688,
+        "sha256": "fbe9ee25e6fc09e7f926d64fb87315d461ad6c415913311fd907b2d2471e0c28"
+      }
+    },
+    {
+      "name": "Other authenticated accounts cannot read owner metadata or ciphertext",
+      "passed": true,
+      "detail": {
+        "B": 404,
+        "B/content": 404,
+        "C": 404,
+        "C/content": 404
+      }
+    },
+    {
+      "name": "Database and MinIO storage contain encrypted metadata and ciphertext",
+      "passed": true,
+      "detail": {
+        "file_id": "f4c3e788-836b-4ae1-b8c7-7c6f7205344f"
+      }
+    },
+    {
+      "name": "Direct sharing A to B; B opens independently without approvals",
+      "passed": true,
+      "detail": {
+        "filename": "direct-mx4260mb.txt",
+        "bytes": 54,
+        "sha256": "712249d8b7d1ebdbc98a4ca07a6bc00477d38b66da013097f61530103b76d534"
+      }
+    },
+    {
+      "name": "Anonymous non-recipient is denied all direct-file read endpoints",
+      "passed": true,
+      "detail": {
+        "metadata": 404,
+        "content": 404,
+        "direct-envelope": 404
+      }
+    },
+    {
+      "name": "Direct recipient rejects a changed ciphertext and releases no download",
+      "passed": true,
+      "detail": {
+        "manipulation": "one response byte changed by browser interception, storage unchanged",
+        "downloads": 0,
+        "status": "Encrypted file does not match the signed manifest."
+      }
+    },
+    {
+      "name": "Collective 2-of-3 upload by participant names",
+      "passed": true,
+      "detail": {
+        "file_id": "ad05ca70-87a3-4473-8128-c306f8cd66ae",
+        "threshold": 2,
+        "participants": 3
+      }
+    },
+    {
+      "name": "Collective 2-of-3 refuses opening with only requester share",
+      "passed": true,
+      "detail": {
+        "request_id": "4c3f750f-56ea-4dba-a938-a50bffe70852",
+        "shares": 1
+      }
+    },
+    {
+      "name": "B approves collective 2-of-3 for A",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "Collective 2-of-3 opens when quorum is reached; exact bytes",
+      "passed": true,
+      "detail": {
+        "filename": "collective2-mx4260mb.txt",
+        "bytes": 43,
+        "sha256": "877a5dd850e599abc0323c00d69b06a31e917993a938a931b1c292109e48dd53"
+      }
+    },
+    {
+      "name": "Approval of 2-of-3 does not let the approver retrieve requester's bundle",
+      "passed": true,
+      "detail": {
+        "other_request_bundle_status": 404
+      }
+    },
+    {
+      "name": "B opens the same 2-of-3 file through a separate request approved by C",
+      "passed": true,
+      "detail": {
+        "filename": "collective2-mx4260mb.txt",
+        "bytes": 43,
+        "sha256": "877a5dd850e599abc0323c00d69b06a31e917993a938a931b1c292109e48dd53"
+      }
+    },
+    {
+      "name": "Collective 3-of-3 upload by participant names",
+      "passed": true,
+      "detail": {
+        "file_id": "324cf129-00c4-4729-a3eb-8f883b564e8b",
+        "threshold": 3,
+        "participants": 3
+      }
+    },
+    {
+      "name": "Collective 3-of-3 refuses opening with only requester share",
+      "passed": true,
+      "detail": {
+        "request_id": "8b945383-b760-4d71-8bc7-3a13e9d33e9c",
+        "shares": 1
+      }
+    },
+    {
+      "name": "B approves collective 3-of-3 for A",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "Collective 3-of-3 still refuses k-1 shares",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "Collective 3-of-3 opens when quorum is reached; exact bytes",
+      "passed": true,
+      "detail": {
+        "filename": "collective3-mx4260mb.txt",
+        "bytes": 43,
+        "sha256": "af6b1f9a424a41079e5c7f2df8d07699923535965c041f1a59ac9a7563ef2549"
+      }
+    },
+    {
+      "name": "Approval of 3-of-3 does not let the approver retrieve requester's bundle",
+      "passed": true,
+      "detail": {
+        "other_request_bundle_status": 404
+      }
+    },
+    {
+      "name": "Owner rejects actual MinIO ciphertext tampering",
+      "passed": true,
+      "detail": {
+        "file_id": "f4c3e788-836b-4ae1-b8c7-7c6f7205344f",
+        "downloads": 0,
+        "http_status": 503,
+        "status": "A required service is unavailable. (SERVICE_UNAVAILABLE)",
+        "boundary": "server rejected the altered stored ciphertext; direct-file interception separately tests client validation"
+      }
+    },
+    {
+      "name": "Owner crypto-shredding reaches DELETED; KMS key and ciphertext absent",
+      "passed": true,
+      "detail": {
+        "file_id": "f4c3e788-836b-4ae1-b8c7-7c6f7205344f",
+        "state": "DELETED"
+      }
+    },
+    {
+      "name": "Anonymous wrong local password refused; correct signed re-login preserves identity",
+      "passed": true,
+      "detail": {
+        "same_identity": true
+      }
+    },
+    {
+      "name": "Old application cookie cannot be replayed after logout",
+      "passed": false,
+      "error": "Expected values to be strictly equal:"
+    }
+  ],
+  "files": {
+    "owner": "f4c3e788-836b-4ae1-b8c7-7c6f7205344f",
+    "direct": "23ec7be2-62b3-4acc-a787-2a3eee59ac5e",
+    "collective2": "ad05ca70-87a3-4473-8128-c306f8cd66ae",
+    "collective3": "324cf129-00c4-4729-a3eb-8f883b564e8b"
+  },
+  "page_errors": [],
+  "finished_at": "2026-12-01T02:11:54.748Z"
+}

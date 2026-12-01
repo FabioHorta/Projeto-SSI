@@ -122,9 +122,9 @@ def deleted(file_id):
     print(f"$ mc stat {bucket()}/{key}")
     missing = object_missing(s3("admin"), bucket(), key)
     print("  ciphertext removed" if missing else "  object still present")
-    require_deleted(status[0] if status else None, code, missing)
+    require_deleted(status[0] if status else None, state[0], code, missing)
     print()
-    print("The file is DELETED, its per-file KMS key is absent and its ciphertext object is absent.")
+    print("Deletion is complete, the file row is tombstoned/deleted, its KE is absent and its ciphertext is absent.")
     print("Old copies of material wrapped by this destroyed KE can no longer be unwrapped.")
 
 
@@ -140,8 +140,8 @@ def object_missing(client, bucket_name, key):
     return False
 
 
-def require_deleted(status, key_status, missing):
-    if status != "DELETED" or key_status != 404 or not missing:
+def require_deleted(status, deletion_state, key_status, missing):
+    if status not in {"TOMBSTONED", "DELETED"} or deletion_state != "DELETED" or key_status != 404 or not missing:
         raise RuntimeError("Deletion evidence is incomplete; cryptographic deletion is unconfirmed.")
 
 

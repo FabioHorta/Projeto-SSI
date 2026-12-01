@@ -1,0 +1,18 @@
+COMMAND: .venv/Scripts/python.exe integration/demo-ui/shared_deletion_evidence.py 7ff9f1e7-369b-4438-a4ac-776c623c9ce1 adaddeec-ad4a-4cfa-a4b7-518c0f7eee97
+
+Shared direct file 7ff9f1e7-369b-4438-a4ac-776c623c9ce1
+  shared_files.status = DELETED
+  shared_file_deletions.state = DELETED
+  OpenBao per-file KE lookup: HTTP 404
+  MinIO ciphertext absent: True
+PASS: deleted state, destroyed KE and absent ciphertext independently confirmed.
+Shared threshold file adaddeec-ad4a-4cfa-a4b7-518c0f7eee97
+  shared_files.status = DELETED
+  shared_file_deletions.state = DELETED
+  OpenBao per-file KE lookup: HTTP 404
+  MinIO ciphertext absent: True
+PASS: deleted state, destroyed KE and absent ciphertext independently confirmed.
+
+STDERR:
+
+EXIT CODE: 0
