@@ -29,6 +29,26 @@ with psycopg.connect(host='127.0.0.1',port=15432,dbname=e['POSTGRES_DB'],user=e[
 print('expired')`
     return execFileSync(PY, ['-c', source], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
 }
+function demoDocker(action, service) {  // isolated file-demo containers only (fault injection)
+    execFileSync('docker', [action, 'perdeu-se-file-demo-files-' + service + '-1'], { stdio: 'ignore' })
+}
+function sharedDeletionState(fileId) {
+    return execFileSync('docker', ['exec', 'perdeu-se-file-demo-files-db-1', 'psql', '-U', 'file_demo_admin', '-d',
+        'cloud_file_demo', '-At', '-c', `SELECT d.state || ' ' || f.status FROM shared_file_deletions d JOIN shared_files f USING (file_id) WHERE file_id = '${fileId}'`],
+        { encoding: 'utf8' }).trim()
+}
+async function waitDeletion(fileId, pattern, seconds) {
+    for (let i = 0; i < seconds / 3; i++) {
+        const state = sharedDeletionState(fileId); if (pattern.test(state)) return state
+        await new Promise(resolve => setTimeout(resolve, 3000))
+    }
+    throw new Error(`deletion of ${fileId} did not reach ${pattern} (last: ${sharedDeletionState(fileId)})`)
+}
+function proveDeleted(fileId) {
+    return execFileSync(PY, ['integration/demo-ui/shared_deletion_evidence.py', fileId],
+        { encoding: 'utf8', }).trim()
+}
+function demoUp() { execFileSync(PY, ['infra/file-demo.py', 'up'], { stdio: 'ignore', timeout: 900000 }) }
 function role(value) {
     const source = `import json,psycopg
 from pathlib import Path
@@ -253,6 +273,35 @@ async function task(name, action, args = {}) {
             assert.deepEqual(seen, expected, 'observed ' + JSON.stringify(seen))
             return { file_id: fileId, ...seen }
         })
+        if (process.env.E2E_FAULTS === '1') {
+            await check('SR-18 KMS outage: unconfirmed KE destruction keeps the file blocked; resumes to DELETED', async () => {
+                const fileId = (await task('A', 'setup', { mode: 'direct', names: [accountB] })).file_id
+                demoDocker('stop', 'openbao')
+                try {
+                    assert.equal((await task('A', 'delete-request', { file_id: fileId })).status, 202)
+                    await new Promise(resolve => setTimeout(resolve, 20000))
+                    const during = sharedDeletionState(fileId); assert.match(during, /^KE_DESTRUCTION_PENDING DELETE_PENDING$/)
+                    const blocked = (await task('B', 'probe', { path: `/shared-files/${fileId}/content` })).status
+                    assert.notEqual(blocked, 200)
+                    demoUp()
+                    const after = await waitDeletion(fileId, /^DELETED /, 240)
+                    return { file_id: fileId, during_outage: during, recipient_read_during_outage: blocked, after_recovery: after, proof: proveDeleted(fileId).split(/\r?\n/) }
+                } finally { demoUp() }
+            })
+            await check('SR-18 storage outage: partial cleanup stays CLEANUP_PENDING; resumes to DELETED', async () => {
+                const fileId = (await task('A', 'setup', { mode: 'direct', names: [accountB] })).file_id
+                demoDocker('stop', 'minio')
+                try {
+                    assert.equal((await task('A', 'delete-request', { file_id: fileId })).status, 202)
+                    const during = await waitDeletion(fileId, /^CLEANUP_PENDING /, 120)
+                    await new Promise(resolve => setTimeout(resolve, 20000))
+                    const still = sharedDeletionState(fileId); assert.match(still, /^CLEANUP_PENDING /)
+                    demoUp()
+                    const after = await waitDeletion(fileId, /^DELETED /, 240)
+                    return { file_id: fileId, during_outage: during, still_after_20s: still, after_recovery: after, proof: proveDeleted(fileId).split(/\r?\n/) }
+                } finally { demoUp() }
+            })
+        }
         await check('Identity administration and internal test/code paths are not public', async () => {
             const statuses = {}
             for (const route of ['/identity/admin/', '/identity/api/v3/core/users/', '/tests/owner-flow.test.mjs', '/secrets/file-demo/oidc.json']) {

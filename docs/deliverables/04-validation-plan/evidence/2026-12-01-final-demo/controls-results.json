@@ -58,7 +58,7 @@
     "name": "Idempotent direct upload replay remains ACTIVE and is accepted by client polling",
     "passed": true,
     "detail": {
-      "file_id": "370f1c2a-5275-4473-b3db-d555829d4ae8",
+      "file_id": "a8f1843d-1f8f-4119-983f-ee506515056d",
       "active_replay_status": 200,
       "helper_error": null
     }
@@ -67,7 +67,7 @@
     "name": "Threshold API setup with three independent key holders",
     "passed": true,
     "detail": {
-      "file_id": "9bbb4ec6-62cf-48d5-bcb0-3060592ec7ad",
+      "file_id": "a2fdff00-f786-4203-93f4-9bcafe4343d5",
       "active_replay_status": 200,
       "helper_error": null
     }
@@ -103,7 +103,7 @@
     "detail": {
       "non_owner": 403,
       "owner": 202,
-      "file_id": "370f1c2a-5275-4473-b3db-d555829d4ae8",
+      "file_id": "a8f1843d-1f8f-4119-983f-ee506515056d",
       "state": "AUTHORIZED"
     }
   },
@@ -111,7 +111,7 @@
     "name": "Collective deletion waits for k-1 OTHER approvals",
     "passed": true,
     "detail": {
-      "file_id": "9bbb4ec6-62cf-48d5-bcb0-3060592ec7ad",
+      "file_id": "a2fdff00-f786-4203-93f4-9bcafe4343d5",
       "request": 201,
       "one_other_approval": 201,
       "still_readable_before_quorum": true,
@@ -123,7 +123,7 @@
     "name": "SR-18 collective deletion: owner, stale and duplicate approvals refused; expired quorum neither deletes nor blocks",
     "passed": true,
     "detail": {
-      "file_id": "94d6b89d-1f42-4291-ad48-70000f1f7801",
+      "file_id": "ef085ff9-5eb8-46cf-bcd3-9b0d2519bd95",
       "request": 201,
       "concurrent_request": 409,
       "owner_self_approval": 403,
@@ -134,6 +134,42 @@
       "approval_after_expiry": 404,
       "readable_after_expiry": 200,
       "new_request_after_expiry": 201
+    }
+  },
+  {
+    "name": "SR-18 KMS outage: unconfirmed KE destruction keeps the file blocked; resumes to DELETED",
+    "passed": true,
+    "detail": {
+      "file_id": "43f66895-7954-4d1c-9be9-b86e7e84fa3e",
+      "during_outage": "KE_DESTRUCTION_PENDING DELETE_PENDING",
+      "recipient_read_during_outage": 404,
+      "after_recovery": "DELETED DELETED",
+      "proof": [
+        "Shared direct file 43f66895-7954-4d1c-9be9-b86e7e84fa3e",
+        "  shared_files.status = DELETED",
+        "  shared_file_deletions.state = DELETED",
+        "  OpenBao per-file KE lookup: HTTP 404",
+        "  MinIO ciphertext absent: True",
+        "PASS: deleted state, destroyed KE and absent ciphertext independently confirmed."
+      ]
+    }
+  },
+  {
+    "name": "SR-18 storage outage: partial cleanup stays CLEANUP_PENDING; resumes to DELETED",
+    "passed": true,
+    "detail": {
+      "file_id": "79535641-1440-4637-a610-d070088df1c3",
+      "during_outage": "CLEANUP_PENDING DELETE_PENDING",
+      "still_after_20s": "CLEANUP_PENDING DELETE_PENDING",
+      "after_recovery": "DELETED DELETED",
+      "proof": [
+        "Shared direct file 79535641-1440-4637-a610-d070088df1c3",
+        "  shared_files.status = DELETED",
+        "  shared_file_deletions.state = DELETED",
+        "  OpenBao per-file KE lookup: HTTP 404",
+        "  MinIO ciphertext absent: True",
+        "PASS: deleted state, destroyed KE and absent ciphertext independently confirmed."
+      ]
     }
   },
   {
