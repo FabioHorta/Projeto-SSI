@@ -33,7 +33,20 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DIRECTORY = ROOT / "secrets/file-demo"
 COMPOSE = ["docker", "compose", "--env-file", str(DIRECTORY / "compose.env"), "-f", str(ROOT / "deploy/file-demo.yaml")]
-ORIGIN = "https://localhost:18443"
+LOCAL_ORIGIN = "https://localhost:18443"
+
+
+def _configured_origin():
+    """Public origin chosen with 'public URL' (stored in compose.env), otherwise the loopback origin."""
+    path = DIRECTORY / "compose.env"
+    if path.exists():
+        for line in path.read_text().splitlines():
+            if line.startswith("FILE_DEMO_PUBLIC_ORIGIN="):
+                return line.partition("=")[2].strip() or LOCAL_ORIGIN
+    return LOCAL_ORIGIN
+
+
+ORIGIN = _configured_origin()
 DATABASE = "cloud_file_demo"
 MC_IMAGE = "perdeu-se-na-cloud/mc:RELEASE.2025-08-13T08-35-41Z"
 
@@ -190,14 +203,14 @@ http {
 
 
 # Only the Authentik routes needed for the OIDC login, each with a verified upstream certificate.
-# Host is fixed so the per-provider issuer is always https://localhost:18443/identity/....
+# Host is the configured origin, so the per-provider issuer is always <origin>/identity/....
 IDENTITY_PROXY = """      proxy_pass https://authentik-server:9443;
       proxy_ssl_verify on;
       proxy_ssl_verify_depth 2;
       proxy_ssl_server_name on;
       proxy_ssl_name localhost;
       proxy_ssl_trusted_certificate /run/ca/authentik.pem;
-      proxy_set_header Host localhost:18443;
+      proxy_set_header Host @PUBLIC_HOST@;
       proxy_set_header X-Forwarded-Proto https;
       proxy_set_header X-Forwarded-For "";
       proxy_set_header Forwarded "";
@@ -217,7 +230,7 @@ IDENTITY_ROUTES = [
 ]
 NGINX = NGINX.replace("@IDENTITY@", "\n".join(
     f"    location {match} {{\n      limit_except {methods} {{ deny all; }}\n{IDENTITY_PROXY}\n    }}"
-    for match, methods in IDENTITY_ROUTES))
+    for match, methods in IDENTITY_ROUTES)).replace("@PUBLIC_HOST@", ORIGIN.split("://", 1)[1])
 
 # ---- up -------------------------------------------------------------------------------------------
 
@@ -350,9 +363,17 @@ def storage():
              "policy", "attach", "local", policy, "--user", user], env=environment, check=False)
 
 
+def write_oidc_bundle():
+    """Demo CA + public CAs, so the backend can reach the issuer locally or through the public ngrok domain."""
+    import certifi
+    bundle = (DIRECTORY / "tls/ca.pem").read_text() + "\n" + Path(certifi.where()).read_text()
+    (DIRECTORY / "tls/oidc-bundle.pem").write_text(bundle)
+
+
 def up():
     if not (DIRECTORY / "compose.env").exists():
         raise SystemExit("Run 'prepare' first.")
+    write_oidc_bundle()
     (DIRECTORY / "nginx.conf").write_text(NGINX)
     renewed = renew_tls_if_needed()
     run(COMPOSE + ["up", "-d", "--wait", "files-db"], timeout=600)
@@ -371,12 +392,12 @@ def status():
     context = ssl.create_default_context(cafile=str(DIRECTORY / "tls/ca.pem"))
     for path in ("/", "/auth/session"):
         try:
-            code = urllib.request.urlopen(ORIGIN + path, context=context, timeout=5).status
+            code = urllib.request.urlopen(LOCAL_ORIGIN + path, context=context, timeout=5).status
         except urllib.error.HTTPError as error:
             code = error.code
         except OSError:
             code = "unreachable"
-        print(f"{ORIGIN}{path} -> {code}")
+        print(f"{LOCAL_ORIGIN}{path} -> {code}")
 
 
 def session():
@@ -447,6 +468,36 @@ def oidc():
     run(COMPOSE + ["up", "-d", "--force-recreate", "files-ingress"], timeout=300)
     print("PASS: separate Authentik client 'ssi-file-demo' with two synthetic users; login at "
           f"{ORIGIN}/auth/oidc/login. Passwords are in secrets/file-demo/oidc.json (not printed).")
+
+
+def set_origin(origin):
+    """Switch the whole demo (backend origin, Authentik issuer host, callbacks) to `origin`."""
+    import re
+    if origin != LOCAL_ORIGIN and not re.fullmatch(r"https://[a-z0-9-]+(\.[a-z0-9-]+)+", origin):
+        raise SystemExit("Use a bare https origin such as https://name.ngrok-free.dev (no path, no trailing slash).")
+    path = DIRECTORY / "compose.env"
+    lines = [line for line in path.read_text().splitlines() if not line.startswith("FILE_DEMO_PUBLIC_ORIGIN=")]
+    if origin != LOCAL_ORIGIN:
+        lines.append(f"FILE_DEMO_PUBLIC_ORIGIN={origin}")
+    path.write_text("\n".join(lines) + "\n")
+    nginx = NGINX.replace(ORIGIN.split("://", 1)[1], origin.split("://", 1)[1]) if ORIGIN != origin else NGINX
+    write_oidc_bundle()
+    state_path = DIRECTORY / "oidc-state.json"
+    if state_path.exists():
+        origins = [LOCAL_ORIGIN] + ([origin] if origin != LOCAL_ORIGIN else [])
+        authentik({"action": "set-redirects", "state": json.loads(state_path.read_text()), "origins": origins})
+        values = {line.split("=", 1)[0]: line.split("=", 1)[1]
+                  for line in (DIRECTORY / "backend.env").read_text().splitlines() if "=" in line}
+        set_backend_oidc({key: values[key] for key in OIDC_ENV_KEYS if key in values}
+                         | {"OIDC_ISSUER": origin + "/identity/application/o/ssi-file-demo/"})
+    (DIRECTORY / "nginx.conf").write_text(nginx)
+    run(COMPOSE + ["up", "-d", "--force-recreate", "--wait", "files-backend"], timeout=600)
+    run(COMPOSE + ["up", "-d", "--force-recreate", "files-ingress"], timeout=300)
+    print(f"Demo origin is now {origin}.")
+    if origin != LOCAL_ORIGIN:
+        print(f"Start the tunnel:  ngrok http {LOCAL_ORIGIN} --url={origin}")
+        print("Everyone, including you, must use that URL (CSRF and OIDC checks use this origin).")
+        print("Return to local-only mode with:  python infra/file-demo.py local")
 
 
 def oidc_remove():
@@ -583,16 +634,20 @@ SCENARIOS = {"envelopes": scenario_envelopes, "worm": scenario_worm}
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("action", choices=["prepare", "up", "status", "session", "oidc", "oidc-remove", "login-test", "scenario",
+    parser.add_argument("action", choices=["prepare", "up", "status", "session", "oidc", "oidc-remove", "login-test", "scenario", "public", "local",
                                            "down",
                                            "destroy"])
     parser.add_argument("--yes", action="store_true", help="confirm destroy")
-    parser.add_argument("name", nargs="?", choices=sorted(SCENARIOS), help="scenario to run")
+    parser.add_argument("name", nargs="?", help="scenario to run, or the public origin for 'public'")
     args = parser.parse_args()
     if args.action == "prepare":
         prepare()
     elif args.action == "up":
         up()
+    elif args.action == "public":
+        set_origin(args.name or "")
+    elif args.action == "local":
+        set_origin(LOCAL_ORIGIN)
     elif args.action == "status":
         status()
     elif args.action == "session":
@@ -604,7 +659,7 @@ def main():
     elif args.action == "login-test":
         login_test()
     elif args.action == "scenario":
-        if not args.name:
+        if args.name not in SCENARIOS:
             raise SystemExit("Choose a scenario: " + ", ".join(sorted(SCENARIOS)))
         SCENARIOS[args.name]()
     elif args.action == "down":

@@ -1,0 +1,9 @@
+User B is signed in with a valid session but is not the owner of 8f806169-478f-4dce-a65d-0b3c622ac422.
+
+$ curl -b <user B session> /files/8f806169-478f-4dce-a65d-0b3c622ac422
+  HTTP 404  {"code":"NOT_FOUND","message":"The requested resource was not found.","request_id":"50d71a1a-3ad6-4054-9d47-4e8e4f719e15"}
+
+$ curl -b <user B session> /files/8f806169-478f-4dce-a65d-0b3c622ac422/content
+  HTTP 404  {"code":"NOT_FOUND","message":"The requested resource was not found.","request_id":"566d1031-118e-4571-9ab2-29d09ec3f7c6"}
+
+Both requests are refused and audited; B cannot even learn whether the file exists.

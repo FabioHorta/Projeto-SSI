@@ -1,0 +1,21 @@
+$ psql -c "select * from encrypted_files where id = '8f806169-478f-4dce-a65d-0b3c622ac422'"
+  id                 8f806169-478f-4dce-a65d-0b3c622ac422
+  owner_id           ba037870-e41a-46ad-9d80-743c60d94d44
+  status/mode        ACTIVE / owner_only
+  object_key         files/8f806169-478f-4dce-a65d-0b3c622ac422/1/content.bin            <- opaque name, no filename
+  canonical_metadata {format_version: 1, nonce: bOqkAj5qWMesnnvc, ciphertext: qhmFIqFhDKwJr_3yhix2q9l6F5gl7z6a...}   <- filename/MIME encrypted
+  protected_envelope vault:v1:b5uDp461U/5//Oj7F4PJ6LzBUICVv0s...   <- RSA-wrapped DEK, wrapped again by the per-file KMS key
+  plaintext filename/DEK columns: none
+
+$ mc cat cloud-ciphertext/files/8f806169-478f-4dce-a65d-0b3c622ac422/1/content.bin | xxd | head -6        (5968 bytes stored in MinIO)
+  00000000: 61 65 cc 7d 38 7b 4b 6c 4b 10 fc 89 f8 f9 3b 17  ae.}8{KlK.....;.
+  00000010: f8 5f ca ea 6d d8 c4 90 bc ef 5b 8b 8b b2 b1 9c  ._..m.....[.....
+  00000020: 0d db 00 9a 7a a1 03 8c 34 19 14 c2 f3 88 23 84  ....z...4.....#.
+  00000030: e9 c7 5c a3 14 da 49 01 5e 04 38 ed ef c1 3c 2a  ..\...I.^.8...<*
+  00000040: 83 97 42 d0 b3 78 3c 55 ac e8 ce af 99 74 13 e0  ..B..x<U.....t..
+  00000050: cf ff fb e2 b5 9d 0a 5b 67 fe 3d 56 b5 fe 40 a5  .......[g.=V..@.
+  Shannon entropy of stored object: 7.97 bits/byte (random data ~8; the original English text ~4.3)
+  search 'Confidential' in stored object: not found
+  search 'Synthetic' in stored object: not found
+  search 'source-report' in stored object: not found
+  search '.txt' in stored object: not found

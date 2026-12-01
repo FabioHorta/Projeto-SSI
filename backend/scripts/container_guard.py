@@ -20,7 +20,9 @@ OPTIONAL_FIELDS = {'OIDC_ENABLED', 'OIDC_ISSUER', 'OIDC_CLIENT_ID', 'OIDC_CLIENT
                    'FILE_SERVICE_ENABLED', 'UPLOAD_LEASE_SECONDS', 'UPLOAD_MAX_PENDING',
                    'UPLOAD_MAX_ACTIVE', 'ALLOW_PASSWORD_PROTOTYPE'}
 # Local backend profile and the isolated HTTPS file demo (deploy/file-demo.yaml); nothing public.
-ALLOWED_ORIGINS = frozenset({'http://localhost:8000', 'https://localhost:18443'})
+# The project's reserved ngrok domain is the only public origin (file demo 'public' mode, infra/AUTHENTIK.md).
+ALLOWED_ORIGINS = frozenset({'http://localhost:8000', 'https://localhost:18443',
+                             'https://extraterritorial-pseudoaristocratic-janiece.ngrok-free.dev'})
 FIXED_FIELDS = {
     'POSTGRES_HOST': 'postgres', 'POSTGRES_PORT': '5432',
     'MINIO_ENDPOINT': 'https://minio:9000', 'MINIO_BUCKET': 'cloud-ciphertext',

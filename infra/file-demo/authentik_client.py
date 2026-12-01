@@ -71,6 +71,20 @@ def create(payload):
                 "signing_key_id": str(pair.pk)}
 
 
+def set_redirects(payload):
+    """Replace the strict callback list of the file-demo provider only (e.g. localhost + public origin)."""
+    from authentik.providers.oauth2.api.providers import OAuth2ProviderSerializer
+    from authentik.providers.oauth2.models import OAuth2Provider
+
+    provider = OAuth2Provider.objects.get(pk=payload["state"]["provider_id"], client_id=NAME)
+    serializer = OAuth2ProviderSerializer(provider, partial=True, data={"redirect_uris": [
+        {"matching_mode": "strict", "url": origin + "/auth/callback", "redirect_uri_type": "authorization"}
+        for origin in payload["origins"]]})
+    serializer.is_valid(raise_exception=True)
+    serializer.save()
+    return {"redirects": [origin + "/auth/callback" for origin in payload["origins"]]}
+
+
 def remove(state):
     from django.db import transaction
     from authentik.core.models import Application, User
@@ -88,7 +102,13 @@ def remove(state):
 if __name__ == "__main__":
     try:
         request = json.load(sys.stdin)
-        result = create(request) if request["action"] == "create" else remove(request["state"])
+        action = request["action"]
+        if action == "create":
+            result = create(request)
+        elif action == "set-redirects":
+            result = set_redirects(request)
+        else:
+            result = remove(request["state"])
         print("SSI_FILE_DEMO_RESULT=" + json.dumps(result))
     except Exception as error:
         print("SSI_FILE_DEMO_FAILED=" + type(error).__name__)
