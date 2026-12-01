@@ -3,7 +3,7 @@
 \metaitem{Project}{Perdeu-se na Cloud}
 \metaitem{Coordinator}{Matilde; supporting reviewers: Alessandra and Daniel}
 \metaitem{Version}{Working draft, 2026-11-27. Human validation pending.}
-\aideclaration{Fábio used Codex to organise existing requirements and attack analysis into this draft. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document. This includes the anonymity/traceability analysis that informs FR-02. The requirement IDs below are editorial identifiers for traceability, not additional team-approved functionality. See Deliverable 5.}
+\aideclaration{Fábio used Codex to organise existing requirements and attack analysis into this draft. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document. This includes the anonymity/traceability analysis that informs FR-02. The requirement IDs below are editorial identifiers for traceability, not additional team-approved functionality. See Deliverable 5. Daniel used OpenAI Codex for drafting and editorial review. Deliverable 5.}
 \begin{document}
 \makereporttitle
 
@@ -55,7 +55,7 @@ FR-10 & The team can reproduce an isolated local deployment and carry out contro
 \section{Security requirements}
 
 
-SR-17 to SR-19 and AT-15/AT-16 were added on 2026-11-27 from the corrected DEC4–DEC6 diagrams; they are design requirements pending DEC-owner review. Implementation status: SR-18 is implemented for owner-only files (collective parts pending); SR-17 and SR-19 are not implemented.
+SR-17 to SR-19 and AT-15/AT-16 were added on 2026-11-27 from corrected DEC4–DEC6 diagrams. The demo evidences selected deletion paths and the source has a file-session key gate. Full acceptance of SR-17 to SR-19 is tracked under T25 to T27 in Deliverable 4\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}REPORT.\allowbreak{}md}}.
 
 
 {\small
@@ -128,22 +128,22 @@ The priorities below are qualitative review priorities, not measured probabiliti
 \tableheader{ID / priority} & \tableheader{Attack and consequence} & \tableheader{Controls / validation} & \tableheader{Residual risk} \\
 \tablemid
 \endhead
-AT-01 / High & IDOR: user B substitutes user A's file/operation ID. & Scope lookups and key removal to authorised identity; T04. & A stolen authorised session still acts as that user. \\
-AT-02 / High & XSS through filenames, labels, errors or unsafe UI rendering steals browser plaintext or acts through the session. & Text-only rendering, no unsafe HTML interpolation, CSP/dependency review; T18. & HttpOnly cannot stop injected code from acting through a session or reading unlocked plaintext. \\
-AT-03 / High & SQL/shell injection in IDs, search fields, labels or diagnostic parameters. & Strict schemas, bound queries, fixed argument arrays and no dynamic evaluation; T18. & Each real integration must be tested; framework choice is insufficient evidence. \\
-AT-04 / High & Ciphertext, manifest, key ID or recipient substitution. & Signed canonical context, trusted key versions, hashes, GCM and AAD; T01/T02/T21/T24. & Compromised registered private keys permit impersonation; public-key directory compromise remains serious. \\
-AT-05 / High & Forged/replayed OIDC callback, pseudonymous challenge or collective approval. & State/nonce/PKCE, token validation, purpose/expiry binding and atomic consumption; T07/T11/T12. & Identity-provider compromise and unresolved challenge-consumption design need explicit review. \\
-AT-06 / High & Fewer than k users collude or an owner uses an alternative full DEK wrapper. & Correct Shamir construction, distinct share validation and no threshold bypass; T06. & k colluding holders can reconstruct; copied secrets cannot be recalled. \\
-AT-07 / High & Restore KE snapshots after a claimed deletion. & Review KMS recovery/backups; destroy relevant per-file KE versions; T09/T10. & Host or backup administrator may retain copies; deletion is conditional. \\
-AT-08 / High & Edit/truncate/rewrite an audit chain and its local signing material. & Restricted append, signed external checkpoints, independent trusted verifier state; T13/T15. & Events never emitted and the unanchored tail may remain undetectable; external admin trust persists. \\
-AT-09 / High & Race retries/recovery/deletion to activate stale data or duplicate success. & Unique constraints, persistent reservations, worker fencing and tombstones; T14/T19. & Transactions do not span S3/KMS/database; reconciliation is essential. \\
-AT-10 / Medium & Oversized/chunked multipart or high-rate challenges exhaust memory/CPU. & Receipt-time and per-part limits, bounded work/rate limiting; T20/T12. & Deliberate denial of service and a single shared PC remain availability limits. \\
-AT-11 / High & Steal runtime secrets or exploit excess database/S3/KMS privilege. & Separate runtime/provisioning/deletion roles, no root fallback, protected files; T17. & Host root can read local material; staging all recovery shares on one host is not independent custody. \\
-AT-12 / Medium & Replay an older valid file revision or public-key binding. & Versioned signed manifests and independently trusted latest commitments; T08/T15/T21. & Without fresh trusted state, valid historical ciphertext may be indistinguishable. \\
-AT-13 / High & Malicious web delivery replaces crypto JavaScript and exfiltrates keys. & Trusted hosting/update pipeline, restricted dependencies and review; T22 supports prevention. & Browser encryption alone cannot protect against a compromised application delivering malicious JavaScript. \\
-AT-14 / Medium & Link pseudonyms through IP addresses, timing, invitations or audit metadata. & Minimise collected fields and restrict audit access; T12/T15 review. & The design offers credential pseudonymity, not traffic-analysis resistance. \\
-AT-15 / High & Make the audit service unavailable, or replay an event ID with altered content, to perform operations that are never recorded. & Durable contingency, suspension of auditable operations, event-ID conflict raised as incident (SR-17); T25. & Events suppressed by an administrator controlling every copy remain undetectable before the next checkpoint. \\
-AT-16 / Medium & Stall or race a deletion (expired quorum, stale approvals, partial S3 cleanup) to leave data accessible while it is reported as deleted. & Deletion state machine with \texttt{LIMPEZA\_\allowbreak{}PENDENTE} and reconciliation (SR-18); T26. & Copies made before deletion are out of scope. \\
+AT-01 / High & IDOR: user B substitutes user A's file/operation ID. & Scope lookups and key removal to authorised identity; T04. SR-03/SR-19. & A stolen authorised session still acts as that user. \\
+AT-02 / High & XSS through filenames, labels, errors or unsafe UI rendering steals browser plaintext or acts through the session. & Text-only rendering, no unsafe HTML interpolation, CSP/dependency review; T18. SR-06/SR-14. & HttpOnly cannot stop injected code from acting through a session or reading unlocked plaintext. \\
+AT-03 / High & SQL/shell injection in IDs, search fields, labels or diagnostic parameters. & Strict schemas, bound queries, fixed argument arrays and no dynamic evaluation; T18. SR-07. & Each real integration must be tested; framework choice is insufficient evidence. \\
+AT-04 / High & Ciphertext, manifest, key ID or recipient substitution. & Signed canonical context, trusted key versions, hashes, GCM and AAD; T01/T02/T21/T24. SR-02/SR-04/SR-16. & Compromised registered private keys permit impersonation; public-key directory compromise remains serious. \\
+AT-05 / High & Forged/replayed OIDC callback, pseudonymous challenge or collective approval. & State/nonce/PKCE, token validation, purpose/expiry binding and atomic consumption; T07/T11/T12. SR-05/SR-06. & Identity-provider compromise and unresolved challenge-consumption design need explicit review. \\
+AT-06 / High & Fewer than k users collude or an owner uses an alternative full DEK wrapper. & Correct Shamir construction, distinct share validation and no threshold bypass; T06. SR-15. & k colluding holders can reconstruct; copied secrets cannot be recalled. \\
+AT-07 / High & Restore KE snapshots after a claimed deletion. & Review KMS recovery/backups; destroy relevant per-file KE versions; T09/T10. SR-09. & Host or backup administrator may retain copies; deletion is conditional. \\
+AT-08 / High & Edit/truncate/rewrite an audit chain and its local signing material. & Restricted append, signed external checkpoints, independent trusted verifier state; T13/T15. SR-08/SR-10/SR-16. & Events never emitted and the unanchored tail may remain undetectable; external admin trust persists. \\
+AT-09 / High & Race retries/recovery/deletion to activate stale data or duplicate success. & Unique constraints, persistent reservations, worker fencing and tombstones; T14/T19. SR-12/SR-18. & Transactions do not span S3/KMS/database; reconciliation is essential. \\
+AT-10 / Medium & Oversized/chunked multipart or high-rate challenges exhaust memory/CPU. & Receipt-time and per-part limits, bounded work/rate limiting; T20/T12. SR-05/SR-11. & Deliberate denial of service and a single shared PC remain availability limits. \\
+AT-11 / High & Steal runtime secrets or exploit excess database/S3/KMS privilege. & Separate runtime/provisioning/deletion roles, no root fallback, protected files; T17. SR-08/SR-13/SR-14. & Host root can read local material; staging all recovery shares on one host is not independent custody. \\
+AT-12 / Medium & Replay an older valid file revision or public-key binding. & Versioned signed manifests and independently trusted latest commitments; T08/T15/T21. SR-02/SR-10/SR-16. & Without fresh trusted state, valid historical ciphertext may be indistinguishable. \\
+AT-13 / High & Malicious web delivery replaces crypto JavaScript and exfiltrates keys. & Trusted hosting/update pipeline, restricted dependencies and review; T22 supports prevention. SR-01/SR-04/SR-06/SR-13. & Browser encryption alone cannot protect against a compromised application delivering malicious JavaScript. \\
+AT-14 / Medium & Link pseudonyms through IP addresses, timing, invitations or audit metadata. & Minimise collected fields and restrict audit access; T12/T15 review. SR-10/SR-14. & The design offers credential pseudonymity, not traffic-analysis resistance. \\
+AT-15 / High & Make the audit service unavailable, or replay an event ID with altered content, to perform operations that are never recorded. & Durable contingency, suspension of auditable operations, event-ID conflict raised as incident (SR-17); T25. SR-10/SR-12/SR-17. & Events suppressed by an administrator controlling every copy remain undetectable before the next checkpoint. \\
+AT-16 / Medium & Stall or race a deletion (expired quorum, stale approvals, partial S3 cleanup) to leave data accessible while it is reported as deleted. & Deletion state machine with \texttt{LIMPEZA\_\allowbreak{}PENDENTE} and reconciliation (SR-18); T26. SR-09/SR-15/SR-18. & Copies made before deletion are out of scope. \\
 \tableend
 \end{longtable}}
 
@@ -178,6 +178,32 @@ OR
 
 
 Branch 4 of the audit tree is addressed by failing verification on missing/stale evidence; an outage must not be displayed as a successful integrity check. Likewise a stolen HTTP session alone does not necessarily reveal file plaintext when the attacker lacks the corresponding local key capability.
+
+
+\subsection{Audit and identity scenarios reviewed for validation}
+
+\sectionauthors{Daniel (AI-assisted draft)}{pending}
+
+
+For these scenarios, protected assets include event evidence, the latest externally observed commitment, the signing key/key history, identity-to-public-key bindings, active session authority and the privacy of the relationship between activity and identity. The browser, issuer, application database, signer and external store are distinct trust boundaries. A normal user, a participant or operator with partial access, or a compromised application account can cross different subsets of these boundaries.
+
+
+{\small
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.147\linewidth}>{\raggedright\arraybackslash}p{0.172\linewidth}>{\raggedright\arraybackslash}p{0.279\linewidth}>{\raggedright\arraybackslash}p{0.260\linewidth}}
+\tablestart
+\tableheader{Scenario} & \tableheader{Adversary and asset} & \tableheader{Mechanism and acceptance} & \tableheader{Residual risk} \\
+\tablemid
+\endhead
+AT-08 — modified history and omitted tail & A database operator or compromised application host can alter local history. Protect ordered events and the verifier's latest accepted commitment. & SR-10/SR-16. Hash linkage detects an inconsistent row or middle gap. T15 must also reject the omitted anchored tail or a different hash at an already trusted sequence. & Activity omitted before emission and events later than the last independently retained checkpoint can go undetected. \\
+AT-08/AT-11 — compromised checkpoint custody & An operator can control one store or the application host. Protect signed checkpoint availability, signer trust and monotonic observation. & SR-08/SR-10. T15/T17 separate uploader, signer and reader. Test denial of replacement, key mismatch, old references and conflicting commitments. & An external administrator can impair availability. An adversary with signer and all observed references can invalidate the assurance. \\
+AT-14 — pseudonym correlation & An authorised observer or insider can correlate timestamps, network metadata or invitations. Protect identity privacy and the ability to trace activity to one credential. & SR-14 and FR-02. T12/T15/T17 check consistent credential identity across sessions, restricted access and a minimal audit projection. & A stable alias is intentionally linkable within the system. IP, timing and external context can link it to a person. \\
+AT-04/AT-16 — disputed approval or deletion & A recipient or an operator claims another registered key authorised a specific operation or a request completed. Protect the signed context and intent/result history. & SR-02/SR-05/SR-09/SR-10/SR-18. T07/T09/T15/T26 relate verified key and operation context, the quorum, completion and the ledger. & A stolen private key can act for its holder. Application-recorded evidence alone does not establish who physically controlled a device. \\
+AT-05 — stale session or proof & A party with obsolete session evidence or an old signed proof attempts to regain authority. Protect current session and approval state. & SR-05/SR-06. T07/T11/T12 verify freshness, one-time consumption, scope, CSRF and server-side invalidation. The later browser run recorded a logout replay failure. & Identity-provider compromise and a still-valid stolen session remain outside the protection of challenge freshness alone. \\
+\tableend
+\end{longtable}}
+
+
+The full attack-to-requirement and test matrix\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}TRACEABILITY.\allowbreak{}md}} maps AT-01 through AT-16 to the mechanisms in Deliverable 3 and to the final validation IDs.
 
 
 \section{Design constraints and unresolved items}
