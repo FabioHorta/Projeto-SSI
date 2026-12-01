@@ -1,7 +1,7 @@
 # Deliverable 5 — AI Usage Documentation and Critical Analysis
 
 **Project:** Perdeu-se na Cloud  
-**Responsible for AI-assisted product-quality justification:** Benedita and Fábio
+**AI quality leads:** Benedita and Fábio
 
 **Independent human critics:** Matilde, Chloe, Alessandra and Daniel  
 **Version:** Working draft, 2026-11-27. Human critical review and comparison with original conversations pending.
@@ -155,8 +155,8 @@ and are proposed as the main ones; the remaining dated records stay as supportin
 
 ### 5.3 Critical comparison prepared for Daniel's review
 
-- **Fábio's Claude Code metadata-read optimisation.** The recommendation usefully separates metadata browsing from large file reads. The recorded benchmark used service doubles and its initial baseline and double required corrections. Use the regression tests for integrity scope and treat the performance result as illustrative. The proposed acceptance is conditional on verifying the ciphertext on every content release and clearly reporting late content faults.
-- **Fábio's Codex audit verifier and checkpoints.** The recorded writer/verifier agreement is supported by successful local verification and tamper fixtures. Sharing serialisation cannot establish independent compatibility. Local signing and separate WORM demonstrations leave external custody, rollback/fork detection and checkpoint freshness unverified. The proposed correction limits the claim to the executed cases and keeps those tests open.
+- **Fábio's Claude Code metadata-read optimisation.** The output separates metadata browsing from large file reads. The benchmark used service doubles and its initial baseline and double required corrections. The owner-service regressions exercise signed metadata integrity and content verification. The proposed acceptance requires per-release ciphertext verification and clear reporting of late content faults. [Original session](fabio-interactions/2026-11-27-claude-code-session.md) · [Regression tests](../../../backend/tests/test_owner_file_service.py).
+- **Fábio's Codex audit verifier and checkpoints.** The output adds a verifier and shares the writer's serialiser. The archived runs verify the local chain and detect changes to individual records. That agreement does not establish DEC-06 canonical interoperability, because the prototype hash omits the sequence prefix. Local signature and separate WORM results do not establish independently retained Supabase anchors, rollback/fork detection or freshness. The proposed decision accepts the scoped observations and keeps the independent tests open. [Original session](fabio-interactions/2026-11-30-demo-ui-completion.md) · [Verifier run](../04-validation-plan/evidence/2026-12-01-complete-demo/86-live-audit-chain.txt).
 
 Both entries were prepared with Codex in this documentation contribution and await Daniel's own decision and date. The [interaction review](2026-12-01-daniel-documentation-review.md) links the actual outputs, checks and proposed dispositions.
 

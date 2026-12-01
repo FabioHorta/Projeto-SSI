@@ -10,7 +10,7 @@
 
 Validate the [requirements](../02-requirements-threat-model/REPORT.md) and challenge the security assumptions of the full design. The assignment requests the definition of necessary tests. The team also executes available component/demo tests and records their actual results, without making a full implementation a prerequisite for writing the plan.
 
-Use these result states: **PASS**, **FAIL**, **BLOCKED**, **NOT EXECUTED**. A component test passing does not mark its broader end-to-end scenario as PASS. An unavailable dependency is BLOCKED when execution was attempted and prevented; a future unattempted scenario is NOT EXECUTED. Skips must be visible. Planned cryptographic tests must use independently understood vectors, not only two implementations with the same mistake.
+A **defined** test has a procedure and criteria. **Executed** records the case, environment and evidence. **PASS** meets the criteria for its executed scope. **FAIL** records an unmet criterion. **PARTIAL** means a named subset was observed. **INSUFFICIENT** means available artifacts cannot establish the assertion. **BLOCKED** means an attempted execution was prevented by a prerequisite. **NOT EXECUTED** marks an unattempted case. Skips remain visible. Planned cryptographic tests must use independently understood vectors, not only two implementations with the same mistake.
 
 ## 2. Environment, safety and evidence
 
@@ -26,12 +26,12 @@ The T01–T18 identifiers follow the consolidated decisions. T19–T24 cover rec
 
 | Test / requirement | Preconditions and procedure | Expected outcome / evidence | Owners |
 | --- | --- | --- | --- |
-| T01 — FR-03/04, SR-01/02 | A has registered keys and a valid session. Encrypt synthetic bytes and metadata in the browser, upload and download; alter one ciphertext/tag/AAD byte in separate cases. Inspect API/storage fixtures. | Original bytes round-trip exactly; invalid authentication fails before usable download; original filename/MIME/DEK are absent from server payloads. Save hashes, sanitised capture and failure outputs. | Alessandra + Chloe |
+| T01 — FR-03/04, SR-01/02 | A has registered keys and a valid session. Encrypt synthetic bytes and metadata in the browser, upload and download; compare separate inconsistent ciphertext, nonce, tag and AAD fixtures. Inspect API, DB and storage fixtures, including direct read with the approved disposable MinIO role. | Original bytes round-trip exactly; invalid authentication fails before usable download; original filename/MIME/DEK are absent from server payloads. Save hashes, sanitised capture and failure outputs. | Alessandra + Chloe |
 | T02 — SR-02/16 | Generate independent encryptions; check distinct content/metadata nonces under one DEK. Substitute file ID, purpose/revision and an old valid revision. | Context mismatch fails; no nonce reuse in tested operations. Old valid data is rejected only when a trusted latest reference exists; document that dependency. | Alessandra + Daniel |
 | T03 — SR-04 | Create a key vault with synthetic keys; restart browser; unlock with correct/incorrect password; inspect IndexedDB; alter salt/parameters/ciphertext. | Correct recovery, wrong-password/tamper failure, no persisted plaintext private keys. Measure initial PBKDF2 cost on stated devices; do not claim secure memory wiping. | Alessandra + Chloe |
 | T04 — FR-04/09, SR-03 | A uploads; B and unauthenticated clients try A's list/metadata/content/status IDs. Repeat for pending, failed and deleted states. | Denied without revealing protected objects/wrappers; only A can inspect A's upload status; normal file routes expose only active authorised data. | Matilde + Daniel |
 | T05 — FR-05, SR-03/04 | Direct-sharing implementation and trusted A/B/C keys available. A shares with B; C tries access; swap recipient key/wrapper/policy. | B recovers exact bytes; C and substituted key/policy fail. Record API and client verification evidence. | Alessandra + Matilde |
-| T06 — FR-06, SR-15 | A reviewed 3-of-5 distribution exists. Reconstruct with three distinct valid shares, two shares, duplicates and mixed distributions. Inspect for an alternative full DEK wrapper. | Three reconstruct; two/duplicate/mixed cases fail or are rejected before use. No owner-only bypass. Share authentication is tested separately from polynomial reconstruction. | Alessandra + Daniel |
+| T06 — FR-06, SR-15 | A reviewed synthetic 3-of-5 distribution exists. Compare two shares, two distinct three-share groups, all five, duplicates and mixed distributions. Inspect for an alternative full DEK wrapper. | Three reconstruct; two/duplicate/mixed cases fail or are rejected before use. No owner-only bypass. Share authentication is tested separately from polynomial reconstruction. | Alessandra + Daniel |
 | T07 — FR-06, SR-05/15 | Collective request protocol available. Replay approval, alter destination/file/revision/purpose, expire request, race duplicate contributions. | Only fresh correctly bound distinct approvals count; one intended effect; rejection is audited. No unapproved destination obtains reusable shares. | Matilde + Daniel |
 | T08 — FR-05/06, SR-16 | Shared file has two revisions. Revoke B, rotate/distribute new keys and publish new authenticated revision; B retains old data. | B cannot obtain new protected revision through the system; old copied plaintext/keys remain recoverable and are explicitly outside revocation claims. | Alessandra + Daniel |
 | T09 — FR-07, SR-09/15 | Isolated disposable KMS/files only. Try owner-only and collective deletion with insufficient, sufficient, expired and replayed approvals; race a stale upload worker. | No unauthorised KE destruction; collective owner+k−1 is enforced; approved deletion destroys relevant KE, retains tombstone and prevents stale reactivation. | Alessandra + Daniel + Fábio |
@@ -54,7 +54,7 @@ The T01–T18 identifiers follow the consolidated decisions. T19–T24 cover rec
 | T27 — FR-01, SR-19 | Institutional OIDC session for a user without registered keys (DEC5). Attempt list/upload/download before registering keys, then register and retry. | File operations are denied while the session is limited; after audited key association they are allowed. | Matilde + Chloe |
 | T24 — FR-03/04, SR-02/11 | Shared synthetic vector and actual browser/Python crypto implementations. Test canonical bytes, raw/DER signature conversion, digests, padding, duplicate JSON fields, invalid Unicode/sparse arrays and OAEP parameters. | Implementations agree on exact bytes and reject negative cases; do not infer full JCS conformance from ASCII examples or gate fixtures. | Alessandra + Benedita + Chloe |
 
-**Execution status:** the [per-requirement matrix](TRACEABILITY.md) records partial observations, the failed T11 logout assertion and unexecuted complete cases. Section 5 identifies the original logs and their scope.
+**Execution status:** section 4.2 maps the per-requirement observations, the failed T11 logout assertion and the unexecuted complete cases. Section 5 identifies the recorded environments and their scope.
 
 ## 4. Requirements-to-tests coverage
 
@@ -70,17 +70,8 @@ The T01–T18 identifiers follow the consolidated decisions. T19–T24 cover rec
 | FR-08 | T13, T15, T16, T25 |
 | FR-09 | T04, T14, T19 |
 | FR-10 | T10, T17, T23 |
-| SR-01 / SR-02 | T01; T01, T02, T21, T24 respectively |
-| SR-03 / SR-04 | T04, T05; T03, T05, T12, T21 respectively |
-| SR-05 / SR-06 | T07, T11, T12; T11, T18 respectively |
-| SR-07 / SR-08 | T18, T22; T17 respectively |
-| SR-09 / SR-10 | T09, T10; T13, T15, T16 respectively |
-| SR-11 / SR-12 | T19, T20, T24; T13, T14, T16, T19 respectively |
-| SR-13 / SR-14 | T23; T17, T22 respectively |
-| SR-15 / SR-16 | T06, T07, T09; T02, T08, T15, T21 respectively |
-| SR-17 / SR-18 / SR-19 | T25; T26; T27 respectively (added 2026-11-27 from DEC4–DEC6) |
 
-Each SR links to a procedure in §3. Every AT-01 through AT-16 maps to a requirement, mechanism and negative case in the [traceability matrix](TRACEABILITY.md). For detailed preconditions, explicit pass/fail criteria and observations for all 19 SR, use the same matrix.
+Security requirements are mapped individually in section 4.2. The threat cross-reference in section 4.3 records the negative checks.
 
 ### 4.1 Daniel's audit validation
 <!-- author: Daniel (AI-assisted draft); reviewer: pending -->
@@ -89,20 +80,238 @@ Use isolated fixtures throughout. The verifier's signer key and last accepted ex
 
 | Procedure and scope | Pass and fail criteria | Evidence |
 | --- | --- | --- |
-| T15 / SR-10 / AT-08 — verify a known good chain, then compare fixtures with an inconsistent record and a missing middle event. | Pass if the valid chain verifies and the invalid copies identify the failing row or link. Fail if an invalid copy verifies. | Executed in the disposable audit check. |
-| T15 / SR-10, SR-16 / AT-08, AT-12 — independently retain checkpoint N, observe a valid extension, then present fixture snapshots with an omitted anchored tail, an old reference, an inconsistent fork or a wrong key. | Pass if the extension verifies, covered inconsistencies show failure, and stale/missing evidence or unanchored tail is reported as such. Fail if a rollback or divergent anchored history is accepted as current. | Local signature and chain verification recorded. Complete external case unexecuted. |
-| T15/T17 / SR-08, SR-10 / AT-08, AT-11 — configure isolated write-only and verifier roles; verify writer insertion, duplicate/replacement/deletion denial and reader availability. | Pass if a legitimately signed commitment is independently visible and the uploader cannot update/delete/upsert it. Fail if the writer replaces/removes it or a conflicting observation is reported as current. | WORM retention demo executed in MinIO. Hosted Supabase and independent reader case unverified. |
-| T12/T15 / FR-02, SR-10, SR-14 / AT-14 — use the same synthetic pseudonymous credential in two fresh sessions, record allowed activities, compare the ledger's actor ID and scoped view, and use an unauthorised viewer as a negative control. | Pass if activities bind consistently to the credential, with no protected identity/content leak or unauthorised view. Fail on identity drift, disclosure or excess access. | Re-login continuity, a reduced audit view and role controls are recorded. Complete cross-operation data minimisation unverified. |
+| T15 / SR-10 / AT-08 — verify a known good chain, then compare fixtures with an inconsistent record, a missing middle event and reordered events. | Pass if the valid chain verifies and the invalid copies identify the failing row or link. Fail if an invalid copy verifies. | Modified record and middle gap executed. No separately identified reordering run. [Disposable audit check](evidence/2026-12-01-complete-demo/84-audit-tamper-disposable.txt). |
+| T15 / SR-10, SR-16 / AT-08, AT-12 — retain checkpoint N in independent test custody, verify a valid extension, then compare fixtures with a truncated anchored tail, absent checkpoint, full rewrite, equal-sequence fork and stale reference. | Pass if the extension verifies, covered inconsistencies show failure, and stale/missing evidence or unanchored tail is reported as such. Fail if a rollback or divergent anchored history is accepted as current. | Local signature/chain observed. Source tests specify truncated and rewritten fixtures. Complete external case unexecuted. [Verification](evidence/2026-12-01-complete-demo/86-live-audit-chain.txt). |
+| T15/T17 / SR-08, SR-10 / AT-08, AT-11 — use isolated writer, verifier and storage/admin fixtures. Verify scoped insertion, duplicate/upsert/delete denial and availability to the independent reader. Repeat with a missing reference and a conflicting reference from the administrative test fixture. | Pass if a legitimately signed commitment is independently visible and the uploader cannot update/delete/upsert it. Fail if the writer replaces/removes it or a conflicting observation is reported as current. | WORM retention demonstrated in MinIO. Hosted Supabase and independent reader case unverified. [E4 WORM](evidence/2026-12-01-complete-demo/85-kms-envelopes-worm.txt). |
+| T15 / SR-10, SR-16 / AT-08, AT-11 — verify a correctly signed synthetic checkpoint, then compare an invalid signature, an unexpected key, a same-sequence conflict and a test key-rotation/custody loss fixture against the external prior observation. | Pass if the trusted signature verifies, unknown/invalid signatures fail, and conflicting or unavailable prior state is identified. Fail if prior anchored state is silently replaced or an unverifiable run reports success. | The local positive is recorded and source tests specify a forged signature. Independent continuity and key-compromise fixtures remain unexecuted. |
+| T12/T15 / FR-02, SR-10, SR-14 / AT-14 — use the same synthetic pseudonymous credential in two fresh sessions, record allowed activities, compare the ledger's actor ID and scoped view, and use an unauthorised viewer as a negative control. | Pass if activities bind consistently to the credential, with no protected identity/content leak or unauthorised view. Fail on identity drift, disclosure or excess access. | Re-login continuity and audit-role controls recorded. Complete auditing/minimisation across all operations unverified. [Browser](evidence/2026-12-01-complete-demo/results.json) · [Controls](evidence/2026-12-01-complete-demo/controls-results.json). |
 | T13/T25 / SR-12, SR-17 / AT-15 — use controlled audit availability fixtures before and after a critical intent. Record operation state, durable contingency, resumption and matching/conflicting event-ID receipts. | Pass if no success is unaudited, the contingency survives restart and is validated before resumption, and conflicting IDs produce an incident. Fail on loss, silent conflict or premature success. | Transactional tests support a subset. Complete E2E case unexecuted. |
 | T16 / SR-10, SR-12 / AT-08, AT-15 — control verifier clock, phase completion, checkpoint visibility and monitor heartbeat. | Pass if the visible health state changes and alerts identify the stale checkpoint, unmatched intent and missing monitor within configured intervals. Fail if silence is reported as healthy. | Complete timed acceptance case unexecuted. |
 
 [Evidence review](EVIDENCE-REVIEW.md) · [Threat scenarios](../02-requirements-threat-model/REPORT.md#52-audit-and-identity-scenarios-reviewed-for-validation)
 
+### 4.2 Validation records by security requirement
+
+The linked files are archived observations. Where a single requirement relies on several tests, broader acceptance requires all applicable conditions below. A recorded pass for one assertion does not extend to an unexecuted case.
+
+#### SR-01 Confidentiality and direct storage inspection
+
+**Controls and tests.** M-01/M-03 · T01/T17 · AT-11/AT-13. The title states the validation objective.
+
+**Preconditions and procedure.** Use a registered synthetic owner, a known file and disposable object/DB fixtures. 1. Upload and download. 2. Compare recovered bytes. 3. Inspect the representative object directly with the authorised storage role, and inspect API, DB and audit fields.
+
+**Criteria.** Pass if the browser alone recovers the original data and persisted objects and records contain no plaintext content, original name/MIME or plaintext DEK. Fail on exposure or byte mismatch.
+
+**Observation.** PARTIAL. Storage ciphertext and owner flow observed. Full boundary capture and producer-field inspection outstanding. [05-storage-ciphertext.txt](evidence/2026-12-01-complete-demo/05-storage-ciphertext.txt) · [results.json](evidence/2026-12-01-complete-demo/results.json)
+
+#### SR-02 Authenticated content and signed context
+
+**Controls and tests.** M-01/M-02 · T01/T02/T21/T24 · AT-04/AT-12. The title states the validation objective.
+
+**Preconditions and procedure.** Use a known authentic bundle, trusted key versions and independent expected bytes. 1. Verify and open the control. 2. Compare separate synthetic fixtures with changed ciphertext, nonce, tag, AAD or manifest/key context. 3. Observe whether usable plaintext is released.
+
+**Criteria.** Pass if the valid control opens and every inconsistent fixture is rejected before use. Fail on accepted mismatch or plaintext release.
+
+**Observation.** PARTIAL. Twenty-four synthetic adverse cases passed and a browser rejected modified stored content. A full live nonce/tag/AAD matrix and independent canonical vector remain open. [87-adversarial-crypto.txt](evidence/2026-12-01-complete-demo/87-adversarial-crypto.txt) · [results.json](evidence/2026-12-01-complete-demo/results.json)
+
+#### SR-03 Identity-scoped file access
+
+**Controls and tests.** M-06/M-07 · T04/T05 · AT-01. The title states the validation objective.
+
+**Preconditions and procedure.** Prepare active/inactive files, owner, authorised recipient, uninvited user and unauthenticated/limited sessions. 1. Check permitted list/read/status/update operations. 2. Check equivalent scope for other actors. 3. Inspect responses and auditable denials.
+
+**Criteria.** Pass if legitimate access works and out-of-scope requests reveal no protected objects or wrappers. Fail if a disallowed actor receives data or changes state.
+
+**Observation.** PARTIAL. Cross-user API denial and positive owner/direct flows observed. Inactive and limited session combinations remain incomplete. [e2e.txt](evidence/2026-11-30/e2e.txt) · [results.json](evidence/2026-12-01-complete-demo/results.json)
+
+#### SR-04 Local private-key protection and binding
+
+**Controls and tests.** M-02/M-03/M-06 · T03/T05/T12/T21 · AT-04/AT-13. The title states the validation objective.
+
+**Preconditions and procedure.** Use a synthetic key vault and registered/incorrect test credentials. 1. Reopen the vault with correct and incorrect passwords. 2. Compare an invalid vault and wrong key binding. 3. Inspect browser and server persistence.
+
+**Criteria.** Pass if only correct recovery and authorised binding succeed and private keys never persist in plaintext. Fail if invalid material unlocks, registers or persists in clear.
+
+**Observation.** PARTIAL. Wrong-password and wrong-key/version cases recorded. Full vault inspection and device migration need targeted evidence. [results.json](evidence/2026-12-01-complete-demo/results.json) · [87-adversarial-crypto.txt](evidence/2026-12-01-complete-demo/87-adversarial-crypto.txt)
+
+#### SR-05 Fresh proof, replay and logout
+
+**Controls and tests.** M-02/M-04/M-06 · T07/T11/T12 · AT-05/AT-10. The title states the validation objective.
+
+**Preconditions and procedure.** Use a synthetic IdP, active/expired sessions and distinct approval fixtures. 1. Exercise valid proofs. 2. Compare invalid, expired, repeated and concurrent proofs. 3. Check stale session authority after logout and count successful effects.
+
+**Criteria.** Pass if a fresh valid proof has one effect and stale/invalid authority is rejected. Fail on repeated effect or successful post-logout use.
+
+**Observation.** FAIL for the later T11 old-cookie assertion. The older login run succeeded and the control run supports some proof checks. The recorded assertion does not isolate a cause. [results.json](evidence/2026-12-01-complete-demo/results.json) · [demo-login.txt](evidence/2026-11-30/demo-login.txt) · [controls-results.json](evidence/2026-12-01-complete-demo/controls-results.json)
+
+#### SR-06 Browser and CSRF controls
+
+**Controls and tests.** M-06/M-11 · T11/T18 · AT-02/AT-05/AT-13. The title states the validation objective.
+
+**Preconditions and procedure.** Use an active synthetic session and controlled test origins. 1. Compare authenticated mutations with valid, missing and invalid CSRF/Origin. 2. Render inert markup-like input. 3. Check effects and policy responses.
+
+**Criteria.** Pass when legitimate mutations succeed, invalid context is denied, and displayed input remains text. Fail on state change outside policy or executable output.
+
+**Observation.** PARTIAL. CSRF guard observed. Negative rendering and CSP coverage for all sinks remain incomplete. [demo-login.txt](evidence/2026-11-30/demo-login.txt) · [e2e.txt](evidence/2026-11-30/e2e.txt)
+
+#### SR-07 Bound data and paths
+
+**Controls and tests.** M-11 · T18/T22 · AT-03. The title states the validation objective.
+
+**Preconditions and procedure.** Use disposable data services and inert syntax-marker fixtures. 1. Inspect bound queries and schema/path builders. 2. Check valid and out-of-contract data handling. 3. Verify that only intended rows/paths are affected.
+
+**Criteria.** Pass when data stays data and allowed calls work. Fail on input selecting extra commands, unintended queries or arbitrary paths.
+
+**Observation.** INSUFFICIENT for integrated acceptance. Static checks completed, but functional SQL/path assertions need case-specific output. [quality-gate.txt](evidence/2026-11-30/quality-gate.txt) · [83-final-frontend-static-checks.txt](evidence/2026-12-01-complete-demo/83-final-frontend-static-checks.txt)
+
+#### SR-08 Distinct privileges and checkpoint writer scope
+
+**Controls and tests.** M-07/M-09 · T17/T15 · AT-08/AT-11. The title states the validation objective.
+
+**Preconditions and procedure.** Provision isolated runtime, migration, KMS/cleanup and checkpoint roles. 1. Check intended operations. 2. Compare attempts outside their allowed scope, including audit and anchor replacement. 3. Re-read with the independent verifier.
+
+**Criteria.** Pass if intended operations succeed, ordinary runtime cannot administer or rewrite, and writer replacement is refused. Fail on excess privilege or admin fallback.
+
+**Observation.** PARTIAL. Restricted E2E and WORM checks observed. The hosted insert-only Supabase policy and application-host isolation remain unverified. [e2e.txt](evidence/2026-11-30/e2e.txt) · [85-kms-envelopes-worm.txt](evidence/2026-12-01-complete-demo/85-kms-envelopes-worm.txt)
+
+#### SR-09 Crypto-shredding and backup boundary
+
+**Controls and tests.** M-05 · T09/T10 · AT-07/AT-16. The title states the validation objective.
+
+**Preconditions and procedure.** Use disposable KE versions and separate synthetic application-only and KMS backups. 1. Record valid pre-deletion access. 2. Verify authorised destruction and loss of access. 3. Restore the application-only copy. 4. Assess recoverable KE backups separately.
+
+**Criteria.** Pass if controlled application backups remain unreadable and KE custody is recorded. Fail if an in-scope backup restores access. Existing external copies are a stated limit.
+
+**Observation.** PARTIAL. Destruction, unreadable envelopes and cleanup observed. No full backup/restore or independent recovery-custody proof. [demo-envelopes.txt](evidence/2026-11-30/demo-envelopes.txt) · [88-shared-deletion-completed.txt](evidence/2026-12-01-complete-demo/88-shared-deletion-completed.txt)
+
+#### SR-10 Audit integrity and freshness
+
+**Controls and tests.** M-08/M-09/M-10 · T13/T15/T16 · AT-08/AT-12/AT-15. The title states the validation objective.
+
+**Preconditions and procedure.** Use an ordered synthetic export, trusted signer and externally kept latest state. 1. Verify the valid control. 2. Compare the invalid and stale cases in section 4.1. 3. Check alerts and unresolved intent states.
+
+**Criteria.** Pass if valid anchored history verifies and bad, absent, stale or divergent evidence is distinguishable. Fail on false valid status or missing required alert.
+
+**Observation.** PARTIAL. Live local chain/checkpoint and disposable altered/missing middle events checked. Independent latest state, fork and freshness remain unverified. [84-audit-tamper-disposable.txt](evidence/2026-12-01-complete-demo/84-audit-tamper-disposable.txt) · [86-live-audit-chain.txt](evidence/2026-12-01-complete-demo/86-live-audit-chain.txt)
+
+#### SR-11 Streaming bounds and inactive object safety
+
+**Controls and tests.** M-11 · T19/T20/T24 · AT-10. The title states the validation objective.
+
+**Preconditions and procedure.** Use explicit limits and valid/incomplete synthetic files. 1. Compare boundary-sized and oversized input. 2. Check incomplete requests including absent Content-Length. 3. Read back only active state and observe parser bounds.
+
+**Criteria.** Pass if accepted inputs stay within limits, rejected inputs stop within bounds and incomplete data is inaccessible. Fail on availability-limit bypass or partial active data.
+
+**Observation.** INSUFFICIENT for full deployed coverage. Aggregate backend passed, without a case-specific final no-Content-Length record. [82-final-backend-with-audit.txt](evidence/2026-12-01-complete-demo/82-final-backend-with-audit.txt)
+
+#### SR-12 Consistent retries and failure recovery
+
+**Controls and tests.** M-05/M-08/M-10/M-11 · T13/T14/T16/T19 · AT-09/AT-15. The title states the validation objective.
+
+**Preconditions and procedure.** Use disposable PostgreSQL and dependency fault fixtures. 1. Compare identical/conflicting retries and concurrent workers. 2. Interrupt activation or dependency confirmation. 3. Inspect logical operation, audit and terminal state after recovery.
+
+**Criteria.** Pass with one scoped success, rejected conflict and no stale or unaudited activation. Fail on duplicates, lost required audit or reported success after failure.
+
+**Observation.** PARTIAL. Direct upload retry and restricted activation were observed. Complete cross-store recovery and timed alerts are outstanding. [controls-results.json](evidence/2026-12-01-complete-demo/controls-results.json) · [e2e.txt](evidence/2026-11-30/e2e.txt)
+
+#### SR-13 Peer authentication and exposure
+
+**Controls and tests.** M-07 · T23 · AT-11/AT-13. The title states the validation objective.
+
+**Preconditions and procedure.** Use approved test origins, expected certificate chain and public/internal interfaces. 1. Confirm intended positive routes. 2. Check disallowed exposure and untrusted TLS fixtures. 3. Compare results with deployment policy.
+
+**Criteria.** Pass when intended peers validate and private ports/administration stay private. Fail on wrong-peer acceptance or unintended exposure.
+
+**Observation.** PARTIAL. TLS service E2E and a public administration posture control passed in their setups. Full certificate/interface matrix needs final deployment evidence. [e2e.txt](evidence/2026-11-30/e2e.txt) · [controls-results.json](evidence/2026-12-01-complete-demo/controls-results.json)
+
+#### SR-14 Secret hygiene and correlation limits
+
+**Controls and tests.** M-07/M-11 · T17/T22/T15 · AT-02/AT-11/AT-14. The title states the validation objective.
+
+**Preconditions and procedure.** Use synthetic secret markers and role-limited logs. 1. Inspect responses, logs, repo and screen captures. 2. Verify scanner results on inert fixtures. 3. Compare verifier/auditor and ordinary account projections.
+
+**Criteria.** Pass for exercised surfaces when secrets and sensitive file values are absent and audit fields are scoped. Fail on sensitive disclosure or unexpected visibility.
+
+**Observation.** PARTIAL. Security suite has five skips and audit projection controls passed. Producer fields/IP retention and artefact review remain separate. [security.txt](evidence/2026-11-30/security.txt) · [controls-results.json](evidence/2026-12-01-complete-demo/controls-results.json)
+
+#### SR-15 Minimum coalition
+
+**Controls and tests.** M-04 · T06/T07/T09 · AT-06/AT-16. The title states the validation objective.
+
+**Preconditions and procedure.** Use distinct authorised test key holders and a versioned share distribution. 1. Compare k−1 and k valid shares. 2. Check duplicate/wrong-distribution fixtures and alternative wrapper paths. 3. Verify the deletion quorum separately.
+
+**Criteria.** Pass if fewer than k cannot recover, k can recover matching bytes, and no owner or administrative shortcut works. Fail on sub-threshold access or unauthorised reconstruction.
+
+**Observation.** PARTIAL. 2-of-3 and 3-of-3 browser positives/denials recorded. Three-of-five combinations, exhaustive wrapper routes and expiry remain planned. [results.json](evidence/2026-12-01-complete-demo/results.json) · [controls-results.json](evidence/2026-12-01-complete-demo/controls-results.json)
+
+#### SR-16 Revocation and rollback resistance
+
+**Controls and tests.** M-02/M-04/M-09 · T02/T08/T15/T21 · AT-12/AT-08. The title states the validation objective.
+
+**Preconditions and procedure.** Use two valid revisions, older keys/recipient state and a trusted latest checkpoint. 1. Confirm matching historical and current controls. 2. Compare stale material in a newer context. 3. Check a former recipient's authority for the new revision.
+
+**Criteria.** Pass if stale material and revoked recipients cannot satisfy the new context. Fail if rollback or revoked access succeeds. Prior plaintext copies remain outside scope.
+
+**Observation.** PARTIAL. Mismatched old-key/context cases rejected offline; full live revocation/rekey and retained-checkpoint rollback remain unverified. [87-adversarial-crypto.txt](evidence/2026-12-01-complete-demo/87-adversarial-crypto.txt)
+
+#### SR-17 Audit continuity during outage
+
+**Controls and tests.** M-10 · T25 · AT-15. The title states the validation objective.
+
+**Preconditions and procedure.** Use a disposable durable contingency, synthetic outage and known event ID. 1. Interrupt append during a critical operation. 2. Observe suspension and restart. 3. Recover and validate the contingency. 4. Compare matching and conflicting event receipts.
+
+**Criteria.** Pass if required evidence survives, no unaudited action succeeds, resumption follows validation and a conflict is reported. Fail on evidence loss, premature success or a silent conflict.
+
+**Observation.** NOT EXECUTED as a complete scenario. Backend aggregate supports narrower transactional behavior only. [82-final-backend-with-audit.txt](evidence/2026-12-01-complete-demo/82-final-backend-with-audit.txt)
+
+#### SR-18 Deletion state and failure semantics
+
+**Controls and tests.** M-05 · T26 · AT-09/AT-16. The title states the validation objective.
+
+**Preconditions and procedure.** Use disposable owner and shared files with a controllable worker and isolated KMS/storage. 1. Check normal and expired quorum. 2. Compare stale approvals and unconfirmed KE destruction. 3. Observe incomplete cleanup and subsequent completion.
+
+**Criteria.** Pass if expiry has no destructive effect, invalid approvals are refused, unconfirmed KE destruction blocks access and incomplete cleanup cannot look complete. Fail on a false state.
+
+**Observation.** PARTIAL. Threshold and two completed shared deletions observed. Full expiry/staleness/cleanup matrix remains open. [controls-results.json](evidence/2026-12-01-complete-demo/controls-results.json) · [88-shared-deletion-completed.txt](evidence/2026-12-01-complete-demo/88-shared-deletion-completed.txt)
+
+#### SR-19 Limited institutional session
+
+**Controls and tests.** M-06 · T27 · AT-01. The title states the validation objective.
+
+**Preconditions and procedure.** Use an institutional synthetic account without keys. 1. Check allowed key setup and denied file operations. 2. Perform authenticated association. 3. Repeat with registered keys and correlate the audit transition.
+
+**Criteria.** Pass if file operations are denied before association and permitted afterward within scope. Fail on premature file access, blocked intended setup or unrecorded transition.
+
+**Observation.** INSUFFICIENT for the dedicated before/after case. The source guard and SSO/key-association capture support only parts. [01-fabio-sso-keys.png](evidence/2026-12-01-complete-demo/01-fabio-sso-keys.png) · [results.json](evidence/2026-12-01-complete-demo/results.json)
+
+### 4.3 Threat-to-control and negative-test cross-reference
+
+For assumptions, objectives and residual risks, see Deliverable 2 section 5. For the mechanism names and rationale, see Deliverable 3 sections 1 and 8.
+
+| Threat | Requirements | Mechanisms and tests | Negative assertion |
+| --- | --- | --- | --- |
+| AT-01 | SR-03/SR-19 | M-06/M-07 · T04/T05/T27 | Disallowed owner/recipient and limited-session access. |
+| AT-02 | SR-06/SR-14 | M-06/M-11 · T18/T22 | Inert markup safely rendered; unsafe context denied. |
+| AT-03 | SR-07 | M-11 · T18/T22 | Inert input remains bounded data at persistence boundary. |
+| AT-04 | SR-02/SR-04/SR-16 | M-01/M-02 · T01/T02/T21/T24 | Changed context, signature or recipient binding rejected. |
+| AT-05 | SR-05/SR-06 | M-02/M-04/M-06 · T07/T11/T12 | Invalid/reused proofs and stale session authority rejected. |
+| AT-06 | SR-15 | M-04 · T06/T07 | Sub-threshold, duplicate or wrong-distribution shares rejected. |
+| AT-07 | SR-09 | M-05 · T09/T10 | Restored application-only copy stays unreadable after key destruction. |
+| AT-08 | SR-08/SR-10/SR-16 | M-07/M-08/M-09/M-10 · T13/T15/T16/T17 | Invalid history, missing checkpoint, different signer or fork reported. |
+| AT-09 | SR-12/SR-18 | M-05/M-08/M-11 · T13/T14/T19/T26 | Stale work, changed retry and partial activation rejected. |
+| AT-10 | SR-05/SR-11 | M-06/M-11 · T12/T20 | Oversize input and expired or repeated challenges rejected. |
+| AT-11 | SR-01/SR-08/SR-10/SR-13/SR-14 | M-01/M-03/M-07/M-09 · T01/T15/T17/T22/T23 | Out-of-scope privileges denied; direct storage sample is ciphertext. |
+| AT-12 | SR-02/SR-10/SR-16 | M-02/M-04/M-09 · T02/T08/T15/T21 | Historical revision or reference refused as current. |
+| AT-13 | SR-01/SR-04/SR-06/SR-13 | M-01/M-03/M-07/M-11 · T03/T18/T22/T23 | Untrusted delivery, UI sinks and dependency gates checked. |
+| AT-14 | SR-10/SR-14 | M-06/M-07/M-11 · T12/T15/T17 | Unauthorised audit access and sensitive-field exposure checked. |
+| AT-15 | SR-10/SR-12/SR-17 | M-08/M-10 · T13/T16/T25 | Suspension and conflicting-event rejection during recovery. |
+| AT-16 | SR-09/SR-15/SR-18 | M-04/M-05/M-08 · T09/T10/T26 | Expired quorum, stale approvals and incomplete cleanup checked. |
+
 ## 5. Available partial evidence
 
 The [2026-11-30 evidence collection](evidence/2026-11-30/INDEX.md) records 404 backend passes and 25 subtests, 82 frontend passes, 78 infrastructure cases and 25 security cases discovered (20 passed, five skipped). Its 25/25 owner-only integration checks ran against disposable PostgreSQL, MinIO and OpenBao. The collection states its revision had local changes.
 
-The [later evidence review](EVIDENCE-REVIEW.md) covers the December browser runs, controls and suites. It includes a failed logout assertion, passing threshold and audit-role controls, verifier detection of modified/missing middle events, a local signed checkpoint, WORM retention checks, and completed shared deletion outcomes. The newest suite logs record 425 backend passes plus 25 subtests and 99 frontend passes. Bandit timed out and therefore provides no verdict. Exact final-revision execution remains unverified because Docker is unavailable to run the collector in the documentation review environment.
+The [later evidence review](EVIDENCE-REVIEW.md) covers the December browser runs, controls and suites. It includes a failed logout assertion, passing threshold and audit-role controls, verifier detection of modified/missing middle events, a local signed checkpoint, WORM retention checks, and completed shared deletion outcomes. The newest suite logs record 425 backend passes plus 25 subtests and 99 frontend passes. The later browser run recorded 25 passed assertions and one failed assertion. The separate controls run recorded 14 passes. Earlier retained attempts each contain one failure, so those attempts do not certify the later full flow. Bandit timed out and therefore provides no verdict. The collector requires Docker, which was unavailable in the documentation environment. Run `python infra/collect-evidence.py` in a clean checkout of the final integrated commit with the CI dependencies, Node and the isolated demo dependencies installed. The collector writes a UTC-dated evidence directory and has no output-directory option. Before running, select an isolated checkout with no historical output at the current UTC date and a free disposable PostgreSQL container name/port. Preserve the existing collections and label the new run by its checked-out commit. Repeat after integration if source changes.
 
 | Evidence / recorded scope | Recorded result | What it does not establish |
 | --- | --- | --- |
