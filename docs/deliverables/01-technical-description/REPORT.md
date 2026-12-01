@@ -5,7 +5,7 @@
 **Coordinator:** Benedita; contributors: Fábio and Chloe, with specialist input from the team  
 **Version:** Working draft, 2026-11-27. Human review and final submission formatting pending.
 
-**AI usage declaration:** Fábio used Codex to consolidate this draft from the assignment, team decisions and repository documentation. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document ([record](../05-ai-usage/fabio-interactions/2026-11-27-claude-code-session.md)). This document is not evidence of independent human review. Interactions and remaining review are described in [Deliverable 5](../05-ai-usage/REPORT.md). Daniel used OpenAI Codex to prepare his 2026-12-01 contribution. Its scope and human confirmations are recorded in [Deliverable 5](../05-ai-usage/2026-12-01-daniel-documentation-review.md).
+**AI usage declaration:** Fábio used Codex to consolidate this draft from the assignment, team decisions and repository documentation. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document ([record](../05-ai-usage/fabio-interactions/2026-11-27-claude-code-session.md)). This document is not evidence of independent human review. Interactions and remaining review are described in [Deliverable 5](../05-ai-usage/REPORT.md). Daniel used OpenAI Codex for drafting and editorial review. [Deliverable 5](../05-ai-usage/2026-12-01-daniel-documentation-review.md).
 
 ## 1. Purpose and scope
 
@@ -153,7 +153,7 @@ stateDiagram-v2
 The deletion workflow has explicit fail-safe states. If a collective quorum is not valid before its deadline, the request closes **without destroying or blocking** the file. If the revision or policy changed after approvals were collected, those approvals are invalidated and new confirmations are required. Otherwise, one transaction blocks access and records the intent, fixes the tombstone and KE generation, and prevents a late upload from recreating the key. If KE destruction cannot be confirmed, the file stays blocked and is reconciled. If S3 cleanup is incomplete, the file is marked **`LIMPEZA_PENDENTE`** (cleanup pending) and retried; `ELIMINADO` (deleted) is confirmed only after completion is recorded. *(Added from the corrected DEC4 diagram, 2026-11-27, pending review by the DEC owner. The owner-only states — access blocked with the intent, fixed KE generation, unconfirmed destruction kept blocked, `CLEANUP_PENDING`/`LIMPEZA_PENDENTE`, `DELETED` — are implemented; quorum expiry and stale-approval invalidation need collective sharing and are not.)*
 
 ### 5.7 Audit and checkpoints
-<!-- author: Daniel (with declared AI assistance); reviewer: pending -->
+<!-- author: Daniel (AI-assisted draft); reviewer: pending -->
 
 **Observed flow (source baseline 8e5a703).**
 

@@ -3,7 +3,7 @@
 \metaitem{Project}{Perdeu-se na Cloud}
 \metaitem{Coordinator}{Alessandra; contributors: Fábio, Matilde and Daniel}
 \metaitem{Version}{Working draft, 2026-11-27. Cryptographic and human review pending.}
-\aideclaration{Fábio used Codex to consolidate this mechanism analysis from team decisions and technical documentation. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document. It does not establish that the described controls are all implemented or independently reviewed. See Deliverable 5. Daniel used OpenAI Codex to prepare his 2026-12-01 contribution. Its scope and human confirmations are recorded in Deliverable 5.}
+\aideclaration{Fábio used Codex to consolidate this mechanism analysis from team decisions and technical documentation. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document. It does not establish that the described controls are all implemented or independently reviewed. See Deliverable 5. Daniel used OpenAI Codex for drafting and editorial review. Deliverable 5.}
 \begin{document}
 \makereporttitle
 
@@ -163,7 +163,7 @@ File authorisation derives identity from a validated session and checks policy/s
 
 \section{Audit integrity and independent verification}
 
-\sectionauthors{Daniel (with declared AI assistance)}{pending}
+\sectionauthors{Daniel (AI-assisted draft)}{pending}
 
 
 \textbf{Local chain (FR-08, SR-10).} In the demo baseline, the event writer serialises appends in PostgreSQL and computes SHA-256 over the preceding 32-byte digest followed by the UTF-8 bytes of a deterministically serialised event, starting at an all-zero digest. Local consistency is checked using the same serialiser. The report-guide contract is H\_i = SHA-256(i || H\_(i−1) || R\_i) with a canonical record R\_i. A portable encoding uses an unsigned 64-bit big-endian sequence, 32 raw predecessor bytes and UTF-8 bytes of RFC 8785 canonical JSON. A versioned contract and independent vectors are required before advertising interoperability. The prototype formula above has no explicit sequence prefix. Python key sorting is evidence of this implementation's internal agreement, and does not establish RFC 8785 compatibility. Audit may store labels and IPs. The role-limited view drops raw IPs, actor IDs and event metadata, and hides email-shaped institutional usernames. Validate the wider event producers and retention before making an anonymity or minimisation claim. Writer\footnote{Repository file: \texttt{backend/\allowbreak{}app/\allowbreak{}auth/\allowbreak{}audit.\allowbreak{}py}} · Verifier\footnote{Repository file: \texttt{backend/\allowbreak{}app/\allowbreak{}audit\_\allowbreak{}verify.\allowbreak{}py}}

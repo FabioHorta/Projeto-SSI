@@ -1,8 +1,10 @@
-﻿# Daniel — AI assistance and critical comparison
+﻿# Daniel — AI use and critical analysis
 
 Date: 2026-12-01. Documentation source baseline: 8e5a703. Course context: [TASKS-NOW](../../sprints/TASKS-NOW.pdf) and [REPORT-GUIDE-PT](../../sprints/REPORT-GUIDE-PT.pdf).
 
-Daniel used OpenAI Codex to draft and check his documentation contribution. He instructed it to follow the current task split, base conclusions on existing material, preserve Matilde's identifiers, compare at least two recorded outputs, recommend a metadata-route decision and prepare a review handoff. Codex inspected source and archived output, drafted text for the five reports, and distinguished design, demonstrated controls and outstanding validation. The direct AI use declared here concerns this documentation delivery. Historical code evidence and AI records retain their original attribution.
+**Request summary.** Prepare and revise Daniel's documentation using the repository evidence, preserve the requirement IDs and compare two recorded AI outputs.
+
+**AI contribution.** OpenAI Codex drafted and edited sections of the five deliverables, compared source and recorded results, proposed a recommendation on the metadata endpoint and prepared the §6 entry. Daniel's personal review is pending.
 
 ## Output 1 — metadata read without fetching file ciphertext
 
@@ -22,4 +24,4 @@ Daniel used OpenAI Codex to draft and check his documentation contribution. He i
 
 ## Confirmation for §6
 
-Codex prepared the comparisons and proposed dispositions. Daniel records the final assessment of each output, what he personally checked or changed and the review date after reviewing the sources. The two entries do not attribute any unrecorded human choice to Daniel or Alessandra. [Human review register](REPORT.md#6-human-review-register).
+Daniel's decisions, corrections and review date remain pending in the [human review register](REPORT.md#6-human-review-register).

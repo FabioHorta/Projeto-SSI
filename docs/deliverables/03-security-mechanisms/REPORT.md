@@ -4,7 +4,7 @@
 **Coordinator:** Alessandra; contributors: Fábio, Matilde and Daniel  
 **Version:** Working draft, 2026-11-27. Cryptographic and human review pending.
 
-**AI usage declaration:** Fábio used Codex to consolidate this mechanism analysis from team decisions and technical documentation. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document ([record](../05-ai-usage/fabio-interactions/2026-11-27-claude-code-session.md)). It does not establish that the described controls are all implemented or independently reviewed. See [Deliverable 5](../05-ai-usage/REPORT.md). Daniel used OpenAI Codex to prepare his 2026-12-01 contribution. Its scope and human confirmations are recorded in [Deliverable 5](../05-ai-usage/2026-12-01-daniel-documentation-review.md).
+**AI usage declaration:** Fábio used Codex to consolidate this mechanism analysis from team decisions and technical documentation. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document ([record](../05-ai-usage/fabio-interactions/2026-11-27-claude-code-session.md)). It does not establish that the described controls are all implemented or independently reviewed. See [Deliverable 5](../05-ai-usage/REPORT.md). Daniel used OpenAI Codex for drafting and editorial review. [Deliverable 5](../05-ai-usage/2026-12-01-daniel-documentation-review.md).
 
 ## 1. Mechanism selection and traceability
 
@@ -120,7 +120,7 @@ Pseudonymous users sign fresh purpose-bound challenges with a registered ECDSA k
 File authorisation derives identity from a validated session and checks policy/state on every lookup. For owner-only files, the signed `owner_id` must match the session; a client-supplied owner never grants authority. Missing and inaccessible resources use a generic response convention to reduce enumeration.
 
 ## 8. Audit integrity and independent verification
-<!-- author: Daniel (with declared AI assistance); reviewer: pending -->
+<!-- author: Daniel (AI-assisted draft); reviewer: pending -->
 
 **Local chain (FR-08, SR-10).** In the demo baseline, the event writer serialises appends in PostgreSQL and computes SHA-256 over the preceding 32-byte digest followed by the UTF-8 bytes of a deterministically serialised event, starting at an all-zero digest. Local consistency is checked using the same serialiser. The report-guide contract is H_i = SHA-256(i || H_(i−1) || R_i) with a canonical record R_i. A portable encoding uses an unsigned 64-bit big-endian sequence, 32 raw predecessor bytes and UTF-8 bytes of RFC 8785 canonical JSON. A versioned contract and independent vectors are required before advertising interoperability. The prototype formula above has no explicit sequence prefix. Python key sorting is evidence of this implementation's internal agreement, and does not establish RFC 8785 compatibility. Audit may store labels and IPs. The role-limited view drops raw IPs, actor IDs and event metadata, and hides email-shaped institutional usernames. Validate the wider event producers and retention before making an anonymity or minimisation claim. [Writer](../../../backend/app/auth/audit.py) · [Verifier](../../../backend/app/audit_verify.py)
 
