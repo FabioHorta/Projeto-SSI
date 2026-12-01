@@ -1,0 +1,6 @@
+# Repository quality gate
+# commit 826ea6e, 2026-12-01 22:09 UTC
+# command (from .): python.exe security/check_quality.py
+# exit code 0
+
+PASS: syntax and test prerequisites for 209 source files.

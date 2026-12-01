@@ -1,0 +1,11 @@
+# Isolated file demo: WORM audit-checkpoint anchor refuses rewrite/deletion
+# commit 826ea6e, 2026-12-01 22:09 UTC
+# command (from .): python.exe infra/file-demo.py scenario worm
+# exit code 0
+
+1. Anchor writer stored checkpoint ssi-demo/001796163136-ff20c74bfed89799e0ed273c86708ff4a4aa24163fa4046606a1c48075b4655a.json (COMPLIANCE retention, 1 day)
+2. Writing the same checkpoint again -> refused (write-once)
+3. MinIO administrator deletes the locked version -> refused: Object is WORM protected and cannot be overwritten
+3. MinIO administrator deletes it with the governance bypass -> refused: Object is WORM protected and cannot be overwritten
+3. MinIO administrator shortens the retention -> refused: Object is WORM protected and cannot be overwritten
+4. Original checkpoint bytes still intact -> True
