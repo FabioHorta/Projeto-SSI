@@ -12,7 +12,9 @@ const crypto = require('node:crypto')
 const { execFileSync } = require('node:child_process')
 const { chromium } = require(path.join(process.cwd(), '.tools/browser-tests/node_modules/playwright'))
 
-const ORIGIN = 'https://localhost:18443'
+const ORIGIN = process.env.DEMO_ORIGIN || 'https://localhost:18443'
+// ngrok shows an interstitial to browsers unless this header is sent.
+const NGROK = { 'ngrok-skip-browser-warning': '1' }
 const out = process.argv[2] || path.join(process.cwd(), '.tools/demo-ui-evidence')
 fs.mkdirSync(out, { recursive: true })
 const PY = path.join(process.cwd(), '.venv/Scripts/python.exe')
@@ -49,7 +51,7 @@ async function render(browser, name, title, text) {
 }
 
 async function ssoUser(browser, username, { registerKeys = true } = {}) {
-    const context = await browser.newContext({ ignoreHTTPSErrors: true, acceptDownloads: true, viewport: { width: 1280, height: 900 } })
+    const context = await browser.newContext({ ignoreHTTPSErrors: true, extraHTTPHeaders: NGROK, acceptDownloads: true, viewport: { width: 1280, height: 900 } })
     const page = await context.newPage()
     page.on('dialog', dialog => dialog.accept())
     await page.goto(ORIGIN)

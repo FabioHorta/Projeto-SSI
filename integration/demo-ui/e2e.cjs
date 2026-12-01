@@ -9,11 +9,13 @@ const path = require('node:path')
 const crypto = require('node:crypto')
 const { chromium } = require(path.join(process.cwd(), '.tools/browser-tests/node_modules/playwright'))
 
-const ORIGIN = 'https://localhost:18443'
+const ORIGIN = process.env.DEMO_ORIGIN || 'https://localhost:18443'
+// ngrok shows an interstitial to browsers unless this header is sent.
+const NGROK = { 'ngrok-skip-browser-warning': '1' }
 const out = process.argv[2] || path.join(process.cwd(), '.tools/demo-ui-evidence')
 fs.mkdirSync(out, { recursive: true })
 const users = JSON.parse(fs.readFileSync('secrets/file-demo/oidc.json', 'utf8')).users
-const [username] = Object.keys(users)
+const username = Object.keys(users)[Number(process.env.DEMO_USER_INDEX || 0)]
 
 async function login(page) {
     await page.goto(ORIGIN)
@@ -40,7 +42,7 @@ async function waitStatus(page, pattern, timeout = 60000) {
     const results = {}
     let page
     try {
-        const context = await browser.newContext({ ignoreHTTPSErrors: true, acceptDownloads: true, viewport: { width: 1280, height: 900 } })
+        const context = await browser.newContext({ ignoreHTTPSErrors: true, extraHTTPHeaders: NGROK, acceptDownloads: true, viewport: { width: 1280, height: 900 } })
         page = await context.newPage()
         const failures = []
         page.on('pageerror', e => failures.push('pageerror: ' + e.message))

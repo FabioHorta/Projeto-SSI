@@ -149,7 +149,7 @@ def test_session_returns_user_and_csrf_token(client, live):
     r = client.get("/auth/session", headers=cookie(live["raw"]))
     assert r.status_code == 200
     body = r.json()
-    assert set(body) == {"id", "pseudonym", "role", "csrf_token"}
+    assert set(body) == {"id", "pseudonym", "name", "role", "csrf_token"}
     assert body["csrf_token"] == live["csrf"] and body["role"] == "USER"
     assert r.headers["cache-control"] == "no-store"
     assert "password" not in r.text and live["raw"] not in r.text

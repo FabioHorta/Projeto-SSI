@@ -52,16 +52,18 @@ function describe(error) {
 const show = screen => root.replaceChildren(screen)
 
 // ---- login screen ---------------------------------------------------------------
+// Two choices only: institutional SSO, or anonymous (pseudonymous) access. Errors explain themselves.
 function loginScreen(note) {
-    const sso = el('div', {}, [
-        el('h2', { cls: 'sub_title', text: 'Institutional account (SSO / OIDC)' }),
-        button('Sign in with SSO', 'button_sso', async () => api.redirectOidcLogin())
-    ])
     statusLine = el('p', { cls: 'label', attrs: { role: 'status' } })
     show(el('div', { cls: 'main_container' }, [
         el('h1', { cls: 'title', text: 'Perdeu-se na Cloud' }),
-        el('p', { cls: 'label', text: note || 'Connect to a secure workspace.' }),
-        el('div', { cls: 'button_container' }, [sso, anonymousSection()]),
+        note ? el('p', { cls: 'label', text: note }) : '',
+        el('div', { cls: 'card_section', attrs: { style: 'max-width:420px;width:100%' } }, [
+            el('h2', { cls: 'sub_title', text: 'Agency staff' }),
+            button('Sign in with SSO', 'button_sso', async () => api.redirectOidcLogin()),
+            el('h2', { cls: 'sub_title', text: 'Anonymous', attrs: { style: 'margin-top:1.5rem' } }),
+            anonymousSection()
+        ]),
         statusLine
     ]))
 }
@@ -77,52 +79,63 @@ function rememberPseudonym(pseudonym, userId) {
 function anonymousSection() {
     const input = (placeholder, type = 'text') =>
         el('input', { cls: 'input', attrs: { type, placeholder, autocomplete: 'off' } })
-    const invitation = input('One-time invitation')
-    const newPassword = input('New local key password (min. 12 chars)', 'password')
-    const pseudonym = input('Your pseudonym (anon-…)')
-    const password = input('Local key password', 'password')
     const known = Object.keys(knownPseudonyms())
-    if (known.length) pseudonym.value = known[known.length - 1]
+    const box = el('div')
 
-    return el('div', {}, [
-        el('h2', { cls: 'sub_title', text: 'Anonymous (pseudonymous) access' }),
-        el('p', { cls: 'label', text: 'First time, with an invitation:' }),
-        invitation, newPassword,
-        button('Create pseudonymous identity', 'button', async () => {
-            if (newPassword.value.length < 12) throw new Error('Use at least 12 characters.')
-            status('Generating keys in the browser and signing the challenge…')
-            const { account, rsa, signing, rsaJwk, signingJwk } =
-                await enrollAnonymous({ invitation: invitation.value.trim(), api: api.anonymousApi })
-            await store.create({
-                version: 1, user_id: account.id, phase: 'registered',
-                rsa_private_blob: await exportPrivateKeyEncrypted(rsa.privateKey, newPassword.value, 'rsa'),
-                signing_private_blob: await exportPrivateKeyEncrypted(signing.privateKey, newPassword.value, 'ecdsa'),
-                rsa_public_jwk: rsaJwk, signing_public_jwk: signingJwk,
-                rsa_key_id: account.key_ids.rsa_key_id, signing_key_id: account.key_ids.signing_key_id,
-                challenge_id: null
-            })
-            rememberPseudonym(account.pseudonym, account.id)
-            vault = await unlockKeyVault({ userId: account.id, password: newPassword.value, store })
-            newPassword.value = ''
-            session = await api.getSession()
-            await mainScreen()
-            status(`Identity ${account.pseudonym} created. Keep the pseudonym and password: there is no recovery.`)
-        }),
-        el('p', { cls: 'label', text: 'Returning:' }),
-        pseudonym, password,
-        button('Sign in with signature', 'button', async () => {
-            const userId = knownPseudonyms()[pseudonym.value.trim()]
-            if (!userId) throw new Error('This browser holds no keys for that pseudonym.')
-            const unlocked = await unlockKeyVault({ userId, password: password.value, store })
-            password.value = ''
-            await loginAnonymous({ pseudonym: pseudonym.value.trim(),
-                signingPrivateKey: unlocked.signingPrivateKey, api: api.anonymousApi })
-            vault = unlocked
-            session = await api.getSession()
-            await mainScreen()
-            status('Signed in by ECDSA challenge-response; no civil identity was used.')
-        })
-    ])
+    // Returning: pseudonyms whose keys are in THIS browser, chosen from a list.
+    function signInForm() {
+        const pseudonym = el('select', { cls: 'input', attrs: { 'aria-label': 'Your pseudonym' } },
+            known.slice().reverse().map(p => el('option', { text: p, attrs: { value: p } })))
+        const password = input('Local key password', 'password')
+        box.replaceChildren(pseudonym, password,
+            button('Sign in with signature', 'button', async () => {
+                const userId = knownPseudonyms()[pseudonym.value]
+                if (!userId) throw new Error('This browser holds no keys for that pseudonym.')
+                if (!password.value) throw new Error('Enter your local key password.')
+                const unlocked = await unlockKeyVault({ userId, password: password.value, store })
+                password.value = ''
+                await loginAnonymous({ pseudonym: pseudonym.value,
+                    signingPrivateKey: unlocked.signingPrivateKey, api: api.anonymousApi })
+                vault = unlocked
+                session = await api.getSession()
+                await mainScreen()
+                status('Signed in by ECDSA challenge-response; no civil identity was used.')
+            }),
+            button('I have a new invitation', 'button_small', async () => enrolForm()))
+    }
+
+    // First time: one-time invitation code + a new local password.
+    function enrolForm() {
+        const invitation = input('One-time invitation')
+        const newPassword = input('New local key password (min. 12 chars)', 'password')
+        box.replaceChildren(invitation, newPassword,
+            button('Create pseudonymous identity', 'button', async () => {
+                if (!/^[A-Za-z0-9_-]{32,128}$/.test(invitation.value.trim()))
+                    throw new Error('That is not an invitation code. Paste the code you received (about 43 characters).')
+                if (newPassword.value.length < 12) throw new Error('The password needs at least 12 characters.')
+                status('Creating your keys…')
+                const { account, rsa, signing, rsaJwk, signingJwk } =
+                    await enrollAnonymous({ invitation: invitation.value.trim(), api: api.anonymousApi })
+                await store.create({
+                    version: 1, user_id: account.id, phase: 'registered',
+                    rsa_private_blob: await exportPrivateKeyEncrypted(rsa.privateKey, newPassword.value, 'rsa'),
+                    signing_private_blob: await exportPrivateKeyEncrypted(signing.privateKey, newPassword.value, 'ecdsa'),
+                    rsa_public_jwk: rsaJwk, signing_public_jwk: signingJwk,
+                    rsa_key_id: account.key_ids.rsa_key_id, signing_key_id: account.key_ids.signing_key_id,
+                    challenge_id: null
+                })
+                rememberPseudonym(account.pseudonym, account.id)
+                vault = await unlockKeyVault({ userId: account.id, password: newPassword.value, store })
+                newPassword.value = ''
+                session = await api.getSession()
+                await mainScreen()
+                status(`You are ${account.pseudonym}. Keep this name and your password: there is no recovery.`)
+            }),
+            ...(known.length ? [button('Back to sign in', 'button_small', async () => signInForm())] : []))
+    }
+
+    if (known.length) signInForm(); else enrolForm()
+    return box
 }
 
 // ---- key vault panel ------------------------------------------------------------

@@ -9,7 +9,9 @@ const path = require('node:path')
 const crypto = require('node:crypto')
 const { chromium } = require(path.join(process.cwd(), '.tools/browser-tests/node_modules/playwright'))
 
-const ORIGIN = 'https://localhost:18443'
+const ORIGIN = process.env.DEMO_ORIGIN || 'https://localhost:18443'
+// ngrok shows an interstitial to browsers unless this header is sent.
+const NGROK = { 'ngrok-skip-browser-warning': '1' }
 const out = process.argv[2] || path.join(process.cwd(), '.tools/demo-ui-evidence')
 fs.mkdirSync(out, { recursive: true })
 const invitation = process.env.INVITATION
@@ -23,7 +25,7 @@ const waitStatus = (page, pattern, timeout = 60000) => page.waitForFunction(
     const results = {}
     let page
     try {
-        const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 1280, height: 1000 } })
+        const context = await browser.newContext({ ignoreHTTPSErrors: true, extraHTTPHeaders: NGROK, viewport: { width: 1280, height: 1000 } })
         page = await context.newPage()
         const errors = []
         page.on('pageerror', e => errors.push(e.message))
@@ -34,7 +36,7 @@ const waitStatus = (page, pattern, timeout = 60000) => page.waitForFunction(
         await page.getByPlaceholder('New local key password (min. 12 chars)').fill(password)
         await page.screenshot({ path: path.join(out, '11-anonymous-enrol.png') })
         await page.getByRole('button', { name: 'Create pseudonymous identity' }).click()
-        await waitStatus(page, /Identity anon-/)
+        await waitStatus(page, /You are anon-/)
         const header = await page.locator('.header').innerText()
         results.pseudonym = (header.match(/anon-[A-Za-z0-9_-]+/) || [])[0]
         results.enrolled = Boolean(results.pseudonym)

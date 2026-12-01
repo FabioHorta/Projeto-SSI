@@ -185,7 +185,7 @@ class OidcProvider:
     def authorization_url(self, *, state: str, nonce: str, verifier: str) -> str:
         meta = self.metadata()
         with OAuth2Client(
-            self.client_id, redirect_uri=self.callback, scope="openid", code_challenge_method="S256"
+            self.client_id, redirect_uri=self.callback, scope="openid profile", code_challenge_method="S256"
         ) as client:
             url, _ = client.create_authorization_url(
                 meta["authorization_endpoint"], state=state, nonce=nonce, code_verifier=verifier

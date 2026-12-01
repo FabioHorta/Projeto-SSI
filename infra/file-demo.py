@@ -470,6 +470,39 @@ def oidc():
           f"{ORIGIN}/auth/oidc/login. Passwords are in secrets/file-demo/oidc.json (not printed).")
 
 
+def invite():
+    """Print one single-use anonymous invitation (24 h) for the file demo."""
+    values = dict(line.split("=", 1) for line in (DIRECTORY / "db.env").read_text().splitlines() if "=" in line)
+    url = (f"postgresql+psycopg://{values['POSTGRES_USER']}:{values['POSTGRES_PASSWORD']}"
+           f"@127.0.0.1:15432/{values['POSTGRES_DB']}")
+    result = subprocess.run([sys.executable, "-m", "scripts.issue_invitation"], cwd=ROOT / "backend",
+                            env={**os.environ, "INVITATION_DATABASE_URL": url}, capture_output=True, text=True)
+    if result.returncode:
+        raise SystemExit("FAILED: invitation not created.")
+    print("One-time invitation (valid 24 h, single use):")
+    print(result.stdout.strip())
+
+
+def add_user(suffix):
+    """Add one SSO user 'ssi-file-demo-user-<suffix>' to the demo client; password saved in oidc.json only."""
+    import re
+    if not suffix or not re.fullmatch(r"[a-z0-9]{1,20}", suffix):
+        raise SystemExit("Usage: python infra/file-demo.py add-user <suffix>  (lowercase letters/digits, e.g. 3 or benedita)")
+    state_path, secrets_path = DIRECTORY / "oidc-state.json", DIRECTORY / "oidc.json"
+    if not state_path.exists():
+        raise SystemExit("Run 'oidc' first.")
+    username, password = f"ssi-file-demo-user-{suffix}", secrets.token_urlsafe(18)
+    state = json.loads(state_path.read_text())
+    result = authentik({"action": "add-user", "state": state, "username": username, "password": password})
+    state["user_ids"].append(result["user_id"])  # so 'oidc-remove' also removes this user
+    state_path.write_text(json.dumps(state))
+    stored = json.loads(secrets_path.read_text())
+    stored["users"][username] = password
+    secrets_path.write_text(json.dumps(stored))
+    print(f"PASS: SSO user '{username}' created (non-admin, file demo only). "
+          "Its password is in secrets/file-demo/oidc.json (not printed).")
+
+
 def set_origin(origin):
     """Switch the whole demo (backend origin, Authentik issuer host, callbacks) to `origin`."""
     import re
@@ -634,7 +667,7 @@ SCENARIOS = {"envelopes": scenario_envelopes, "worm": scenario_worm}
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("action", choices=["prepare", "up", "status", "session", "oidc", "oidc-remove", "login-test", "scenario", "public", "local",
+    parser.add_argument("action", choices=["prepare", "up", "status", "session", "oidc", "oidc-remove", "login-test", "scenario", "public", "local", "add-user", "invite",
                                            "down",
                                            "destroy"])
     parser.add_argument("--yes", action="store_true", help="confirm destroy")
@@ -648,6 +681,10 @@ def main():
         set_origin(args.name or "")
     elif args.action == "local":
         set_origin(LOCAL_ORIGIN)
+    elif args.action == "invite":
+        invite()
+    elif args.action == "add-user":
+        add_user(args.name or "")
     elif args.action == "status":
         status()
     elif args.action == "session":

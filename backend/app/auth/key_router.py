@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.exc import SQLAlchemyError
 from app.db import get_db
 from app.files.upload_ports import UploadDependencyUnavailable
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from app.auth.key_models import RegisteredKey
 from app.models import User
 from app.auth.session_dependencies import get_csrf_protected_session, get_session_context
@@ -68,6 +68,21 @@ def register(body: RegistrationRequest, loaded=Depends(get_csrf_protected_sessio
     return _invoke(lambda: KeyRegistry(db).register(loaded.user.id, loaded.session.id, body.challenge_id, body.proof))
 
 
+@router.get("/directory")
+def key_directory_by_name(name: str, loaded=Depends(get_session_context), db=Depends(get_db)):
+    """Find an account by its institutional username or its pseudonym (anon-...), case-insensitive."""
+    if not 1 <= len(name) <= 150:
+        raise HTTPException(404, "Unknown account.")
+    try:
+        user = db.scalar(select(User).where(or_(func.lower(User.username) == name.lower(),
+                                                User.pseudonym == name)))
+    except SQLAlchemyError:
+        raise HTTPException(503, "Key directory unavailable.") from None
+    if user is None:
+        raise HTTPException(404, "Unknown account.")
+    return key_directory(user.id, loaded, db)
+
+
 @router.get("/directory/{user_id}")
 def key_directory(user_id: UUID, loaded=Depends(get_session_context), db=Depends(get_db)):
     """Active public keys of one account, so an owner can encrypt shares for it.
@@ -87,7 +102,7 @@ def key_directory(user_id: UUID, loaded=Depends(get_session_context), db=Depends
                                           "fingerprint": key.fingerprint})
         if set(keys) != {"rsa-oaep", "ecdsa-signing"}:
             raise HTTPException(404, "Account has no registered keys.")
-        return {"id": str(user.id), "pseudonym": user.pseudonym,
+        return {"id": str(user.id), "pseudonym": user.pseudonym, "name": user.username or user.pseudonym,
                 "rsa": keys["rsa-oaep"], "signing": keys["ecdsa-signing"]}
     except SQLAlchemyError:
         raise HTTPException(503, "Key directory unavailable.") from None

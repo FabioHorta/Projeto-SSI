@@ -76,6 +76,7 @@ class User(Base):
         ),
         Index("uq_users_pseudonym_lower", func.lower(text("pseudonym")), unique=True),
         Index("uq_users_email_lower", func.lower(text("email")), unique=True),
+        Index("uq_users_username_lower", func.lower(text("username")), unique=True),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -87,6 +88,8 @@ class User(Base):
     sso_subject: Mapped[Optional[str]] = mapped_column(Text)
     email: Mapped[Optional[str]] = mapped_column(Text)
     pseudonym: Mapped[Optional[str]] = mapped_column(Text)
+    # Institutional username from the IdP (OIDC preferred_username); never used for authentication.
+    username: Mapped[Optional[str]] = mapped_column(Text)
     password_hash: Mapped[Optional[str]] = mapped_column(Text)
     public_key: Mapped[Optional[str]] = mapped_column(Text)
     role: Mapped[Role] = mapped_column(

@@ -10,7 +10,9 @@ const path = require('node:path')
 const crypto = require('node:crypto')
 const { chromium } = require(path.join(process.cwd(), '.tools/browser-tests/node_modules/playwright'))
 
-const ORIGIN = 'https://localhost:18443'
+const ORIGIN = process.env.DEMO_ORIGIN || 'https://localhost:18443'
+// ngrok shows an interstitial to browsers unless this header is sent.
+const NGROK = { 'ngrok-skip-browser-warning': '1' }
 const out = process.argv[2] || path.join(process.cwd(), '.tools/demo-ui-evidence')
 fs.mkdirSync(out, { recursive: true })
 const users = JSON.parse(fs.readFileSync('secrets/file-demo/oidc.json', 'utf8')).users
@@ -22,7 +24,7 @@ const waitStatus = (page, pattern, timeout = 90000) => page.waitForFunction(
 const accountId = async page => (await page.getByText(/My account ID/).innerText()).match(/[0-9a-f-]{36}/)[0]
 
 async function ssoUser(browser, username, pages, name) {
-    const context = await browser.newContext({ ignoreHTTPSErrors: true, acceptDownloads: true, viewport: { width: 1280, height: 1400 } })
+    const context = await browser.newContext({ ignoreHTTPSErrors: true, extraHTTPHeaders: NGROK, acceptDownloads: true, viewport: { width: 1280, height: 1400 } })
     const page = await context.newPage()
     pages[name] = page
     await page.goto(ORIGIN)
@@ -44,7 +46,7 @@ async function ssoUser(browser, username, pages, name) {
 }
 
 async function anonymousUser(browser, pages) {
-    const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 1280, height: 1400 } })
+    const context = await browser.newContext({ ignoreHTTPSErrors: true, extraHTTPHeaders: NGROK, viewport: { width: 1280, height: 1400 } })
     const page = await context.newPage()
     pages.C = page
     await page.goto(ORIGIN)

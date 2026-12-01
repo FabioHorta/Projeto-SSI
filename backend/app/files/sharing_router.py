@@ -705,6 +705,11 @@ def threshold_share_envelope(file_id: str, request: Request, loaded=Depends(get_
         return _problem(ErrorCode.SERVICE_UNAVAILABLE)
 
 
+def _display_name(db, user_id):
+    user = db.get(User, user_id)
+    return (user.username or user.pseudonym) if user else None
+
+
 @router.get("/shared-files")
 def list_shared_files(loaded=Depends(get_file_session_context), db=Depends(get_db)):
     """Active shared files in which the caller is a listed participant (owner included)."""
@@ -718,6 +723,7 @@ def list_shared_files(loaded=Depends(get_file_session_context), db=Depends(get_d
             "threshold_k": (file.policy_payload or {}).get("threshold_k"),
             "total_n": (file.policy_payload or {}).get("total_n"),
             "share_index": recipient.share_index, "is_owner": file.owner_id == loaded.user.id,
+            "owner_name": _display_name(db, file.owner_id),
         } for file, recipient in rows]
         record_audit_event(
             db, actor_id=loaded.user.id, actor_label=loaded.user.pseudonym,
@@ -754,6 +760,7 @@ def list_open_requests(loaded=Depends(get_file_session_context), db=Depends(get_
             result.append({
                 "request_id": str(operation.id), "file_id": str(file.file_id),
                 "initiator_id": str(operation.initiator_id), "state": operation.state,
+                "initiator_name": _display_name(db, operation.initiator_id),
                 "approval_count": len(approvers), "required": file.policy_payload["threshold_k"],
                 "approved_by_me": loaded.user.id in approvers,
                 "expires_at": operation.expires_at.isoformat(), "signed_request": operation.payload,

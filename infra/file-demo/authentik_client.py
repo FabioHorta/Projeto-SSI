@@ -71,6 +71,31 @@ def create(payload):
                 "signing_key_id": str(pair.pk)}
 
 
+def add_user(payload):
+    """One more non-admin user allowed only into the file-demo application (path 'ssi-file-demo')."""
+    from django.apps import apps
+    from django.db import transaction
+    from authentik.core.models import Application, User
+
+    PolicyBinding = apps.get_model("authentik_policies", "PolicyBinding")
+    username = payload["username"]
+    if not username.startswith(USER + "-") or not username.replace("-", "").isalnum():
+        raise ValueError("Demo usernames must start with ssi-file-demo-user-.")
+    with transaction.atomic():
+        if User.objects.filter(username=username).exists():
+            raise ValueError("User already exists.")
+        application = Application.objects.get(pk=payload["state"]["application_id"], slug=NAME)
+        user = User.objects.create(username=username, name=payload.get("name") or username, type="external",
+                                   is_active=True, path="ssi-file-demo")
+        user.set_password(payload["password"])
+        user.save()
+        if user.is_superuser:
+            raise ValueError("Demonstration identity must not be an administrator.")
+        order = PolicyBinding.objects.filter(target=application).count() + 1
+        PolicyBinding.objects.create(target=application, user=user, order=order, enabled=True)
+        return {"user_id": user.pk}
+
+
 def set_redirects(payload):
     """Replace the strict callback list of the file-demo provider only (e.g. localhost + public origin)."""
     from authentik.providers.oauth2.api.providers import OAuth2ProviderSerializer
@@ -107,6 +132,8 @@ if __name__ == "__main__":
             result = create(request)
         elif action == "set-redirects":
             result = set_redirects(request)
+        elif action == "add-user":
+            result = add_user(request)
         else:
             result = remove(request["state"])
         print("SSI_FILE_DEMO_RESULT=" + json.dumps(result))
