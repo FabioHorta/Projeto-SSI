@@ -1,8 +1,9 @@
 /**
- * Real demo UI (owner-only flow + deletion), built on Chloe's layout/CSS and the crypto library.
+ * Encrypted files, direct/collective sharing and deletion, built on Chloe's layout/CSS.
  * Plaintext, file keys and private keys never leave the browser; untrusted text is rendered with textContent only.
  */
 import * as api from './api/client.js'
+import { uploadUntilActive } from './api/upload.js'
 import { createIndexedDbKeyStore } from './crypto/src/key-store.js'
 import {
     registerNewKeyPair, hasKeyVault, unlockKeyVault, discardUnregisteredVault,
@@ -18,6 +19,13 @@ const root = document.getElementById('app')
 const store = createIndexedDbKeyStore()
 let session = null
 let vault = null
+
+function clearAuthState() {
+    vault?.lock()
+    vault = null
+    session = null
+    myRequests.clear()
+}
 
 // ---- small DOM helpers (no innerHTML anywhere) ---------------------------------
 function el(tag, { cls, text, attrs = {} } = {}, children = []) {
@@ -44,7 +52,11 @@ function status(text, isError = false) {
 }
 function describe(error) {
     if (error instanceof api.ApiError) {
-        if (error.status === 401) { setTimeout(start, 0); return 'Session expired. Sign in again.' }
+        if (error.status === 401) {
+            clearAuthState()
+            setTimeout(start, 0)
+            return 'Session expired. Sign in again.'
+        }
         return `${error.message} (${error.code || error.status})`
     }
     return error?.message || 'Action failed.'
@@ -52,8 +64,8 @@ function describe(error) {
 const show = screen => root.replaceChildren(screen)
 
 // ---- login screen ---------------------------------------------------------------
-// Two choices only: institutional SSO, or anonymous (pseudonymous) access. Errors explain themselves.
 function loginScreen(note) {
+    clearAuthState()
     statusLine = el('p', { cls: 'label', attrs: { role: 'status' } })
     show(el('div', { cls: 'main_container' }, [
         el('h1', { cls: 'title', text: 'Perdeu-se na Cloud' }),
@@ -82,7 +94,6 @@ function anonymousSection() {
     const known = Object.keys(knownPseudonyms())
     const box = el('div')
 
-    // Returning: pseudonyms whose keys are in THIS browser, chosen from a list.
     function signInForm() {
         const pseudonym = el('select', { cls: 'input', attrs: { 'aria-label': 'Your pseudonym' } },
             known.slice().reverse().map(p => el('option', { text: p, attrs: { value: p } })))
@@ -104,7 +115,6 @@ function anonymousSection() {
             button('I have a new invitation', 'button_small', async () => enrolForm()))
     }
 
-    // First time: one-time invitation code + a new local password.
     function enrolForm() {
         const invitation = input('One-time invitation')
         const newPassword = input('New local key password (min. 12 chars)', 'password')
@@ -162,8 +172,11 @@ async function keyPanel(onReady) {
             const unlocked = await unlockKeyVault({ userId: session.id, password: password.value, store })
             password.value = ''
             if (!unlocked.registered) {
+                const record = await store.get(session.id)
                 unlocked.lock()
-                throw new Error('This browser has unregistered keys. Discard them and create new ones.')
+                throw new Error(record?.rsa_key_id || record?.signing_key_id
+                    ? 'Key registration is incomplete. Keep these keys; their server registration must be checked before recovery.'
+                    : 'These keys have not been registered. Discard them and create new ones.')
             }
             vault = unlocked
             status('Keys unlocked in memory.')
@@ -198,7 +211,9 @@ async function filesPanel() {
             if (!file) throw new Error('Choose a file first.')
             status('Encrypting in the browser (AES-256-GCM)…')
             const prepared = await prepareOwnerOnlyUpload({ vault, ...(await fileToUploadInput(file)) })
-            await submitUntilActive(prepared)
+            await uploadUntilActive(() => api.uploadFile(buildUploadRequest(prepared, { csrfToken: api.getCsrfToken() })),
+                { onPending: () => status('Upload pending (per-file KMS key being provisioned)…') })
+            status('Upload complete: only ciphertext was sent.')
             picker.value = ''
             await refresh()
         })]),
@@ -207,17 +222,6 @@ async function filesPanel() {
     )
     await refresh()
     return section
-}
-
-/** Resubmits the same prepared bytes (same Idempotency-Key) while the server is still provisioning. */
-async function submitUntilActive(prepared) {
-    for (let attempt = 0; attempt < 15; attempt++) {
-        const result = await api.uploadFile(buildUploadRequest(prepared, { csrfToken: api.getCsrfToken() }))
-        if (result.status === 201) { status('Upload complete: only ciphertext was sent.'); return }
-        status('Upload pending (per-file KMS key being provisioned)…')
-        await new Promise(resolve => setTimeout(resolve, 2000))
-    }
-    throw new Error('Upload still pending. Try again later with the same file.')
 }
 
 function fileRow(fileId, refresh) {
@@ -235,10 +239,7 @@ function fileRow(fileId, refresh) {
         button('Decrypt and download', 'button_small', async () => {
             const file = await open()
             name.textContent = `${file.filename} (${fileId})`
-            const url = URL.createObjectURL(new Blob([file.bytes], { type: 'application/octet-stream' }))
-            const link = el('a', { attrs: { href: url, download: file.filename.replace(/[\\/]/g, '_') } })
-            link.click()
-            setTimeout(() => URL.revokeObjectURL(url), 1000)
+            download(file.filename, file.bytes)
             status('Signature, hashes and GCM tags verified before release.')
         }),
         button('Delete (crypto-shredding)', 'button_small button_danger', async () => {
@@ -256,7 +257,7 @@ function fileRow(fileId, refresh) {
     return row
 }
 
-// ---- collective k-of-n files -------------------------------------------------------
+// ---- shared files -------------------------------------------------------
 // Ephemeral private keys of my open requests live only in this page's memory.
 const myRequests = new Map()
 
@@ -271,21 +272,35 @@ async function verifiedMeta(fileId) {
     return shared.verifySharedMetadata(meta, await api.keyDirectory(meta.manifest.owner_id))
 }
 
-async function collectivePanel() {
+async function sharedFilesPanel(mode = 'threshold') {
+    const direct = mode === 'direct'
     const section = el('section', { cls: 'card_section' })
-    const picker = el('input', { cls: 'input', attrs: { type: 'file', 'aria-label': 'File to share collectively' } })
+    const picker = el('input', { cls: 'input', attrs: { type: 'file',
+        'aria-label': direct ? 'File to share directly' : 'File to share collectively' } })
     const others = el('textarea', { cls: 'input', attrs: { rows: '3',
-        'aria-label': 'Participant names',
-        placeholder: 'Other participants: institutional usernames or anon-… pseudonyms, one per line (you are included automatically)' } })
+        'aria-label': direct ? 'Direct recipient names' : 'Participant names',
+        placeholder: `${direct ? 'Direct recipients' : 'Other participants'}: institutional usernames or anon-… pseudonyms, one per line (you are included automatically)` } })
     const k = el('input', { cls: 'input', attrs: { type: 'number', min: '2', max: '10', value: '2', 'aria-label': 'Threshold k' } })
     const list = el('div', { cls: 'files_list' })
     const approvals = el('div', { cls: 'files_list' })
 
     async function refresh() {
         list.replaceChildren()
-        for (const f of await api.listSharedFiles()) {
+        for (const f of (await api.listSharedFiles()).filter(file => file.sharing_mode === mode)) {
             const row = el('div', { cls: 'file_row' }, [el('span', { cls: 'label',
-                text: `${f.file_id} — ${f.threshold_k}-of-${f.total_n}, my share #${f.share_index}${f.is_owner ? ' (owner)' : ''}` })])
+                text: `${f.file_id} — ${direct ? 'direct access' : `${f.threshold_k}-of-${f.total_n}, my share #${f.share_index}`}${f.is_owner ? ' (owner)' : f.owner_name ? ` (owner: ${f.owner_name})` : ''}` })])
+            if (direct) {
+                row.append(button('Open direct file', 'button_small', async () => {
+                    const meta = await api.sharedMetadata(f.file_id)
+                    const file = await shared.openDirectFile({ vault, fileId: f.file_id, meta,
+                        ownerDirectoryEntry: await api.keyDirectory(meta.manifest.owner_id),
+                        envelope: await api.directEnvelope(f.file_id), content: await api.sharedContent(f.file_id) })
+                    download(file.filename, file.bytes)
+                    status(`${file.filename} decrypted in this browser; no approvals needed.`)
+                }))
+                list.append(row)
+                continue
+            }
             row.append(el('div', { cls: 'file_actions' }, [
                 button('Request opening', 'button_small', async () => {
                     const meta = await verifiedMeta(f.file_id)
@@ -314,6 +329,7 @@ async function collectivePanel() {
             ]))
             list.append(row)
         }
+        if (direct) return
         approvals.replaceChildren()
         for (const r of await api.listOpenRequests()) {
             if (r.approved_by_me || r.state !== 'PENDING') continue
@@ -338,37 +354,37 @@ async function collectivePanel() {
     }
 
     section.append(
-        el('h2', { cls: 'sub_title', text: 'Collective files (k-of-n, Shamir)' }),
-        el('p', { cls: 'label', attrs: { 'data-testid': 'sharing-name' },
+        el('h2', { cls: 'sub_title', text: direct ? 'Direct sharing' : 'Collective files (k-of-n, Shamir)' }),
+        el('p', { cls: 'label', attrs: { 'data-testid': direct ? 'direct-sharing-name' : 'sharing-name' },
             text: session.name || session.pseudonym
                 ? `My sharing name (give it to other participants): ${session.name || session.pseudonym}`
                 : 'Sharing name unavailable. Sign out and sign in with SSO again.' }),
-        picker, others, el('label', { cls: 'label', text: 'Minimum participants k:' }), k,
-        button('Encrypt and share with threshold', 'button_action', async () => {
+        ...(direct ? [el('p', { cls: 'label', text: 'Each recipient can open independently, without approvals.' })] : []),
+        picker, others,
+        ...(direct ? [] : [el('label', { cls: 'label', text: 'Minimum participants k:' }), k]),
+        button(direct ? 'Encrypt and share directly' : 'Encrypt and share with threshold', 'button_action', async () => {
             const file = picker.files[0]
             if (!file) throw new Error('Choose a file first.')
             const participants = await shared.resolveParticipants(session.id, others.value, api)
-            if (!Number.isInteger(Number(k.value)) || Number(k.value) < 2 || Number(k.value) > participants.length
-                || participants.length > 10)
-                throw new Error('Choose 2 to 10 distinct participants and a threshold between 2 and the number of participants.')
-            status('Splitting the file key with Shamir and encrypting one share per participant…')
+            if (participants.length < 2 || participants.length > 10)
+                throw new Error('Choose 1 to 9 other recipients; you are included automatically.')
+            if (!direct && (!Number.isInteger(Number(k.value)) || Number(k.value) < 2 || Number(k.value) > participants.length))
+                throw new Error('Choose a threshold between 2 and the number of participants.')
+            status(direct ? 'Encrypting the file key separately for each recipient…'
+                : 'Splitting the file key with Shamir and encrypting one share per participant…')
             const { bytes, filename, mime } = await fileToUploadInput(file)
-            const { body } = await shared.prepareThresholdUpload({ vault, bytes, filename, mime, participants,
+            const prepare = direct ? shared.prepareDirectUpload : shared.prepareThresholdUpload
+            const { body } = await prepare({ vault, bytes, filename, mime, participants,
                 k: Number(k.value) })
-            for (let attempt = 0; attempt < 15; attempt++) {
-                const result = await api.uploadShared(body)
-                if (result.status !== 202) break
-                await new Promise(resolve => setTimeout(resolve, 2000))
-            }
+            await uploadUntilActive(() => api.uploadShared(body))
             picker.value = ''
-            status(`Shared ${k.value}-of-${participants.length}. Key fingerprints: ` +
+            status(`${direct ? 'Shared directly' : `Shared ${k.value}-of-${participants.length}`}. Key fingerprints: ` +
                 participants.map(p => `${p.name || p.pseudonym || p.id.slice(0, 8)} ${p.rsa.fingerprint.slice(0, 12)}`).join(', '))
             await refresh()
         }),
-        button('Refresh', 'button_small', refresh),
+        button(direct ? 'Refresh direct files' : 'Refresh', 'button_small', refresh),
         list,
-        el('h2', { cls: 'sub_title', text: 'Requests waiting for my approval' }),
-        approvals
+        ...(direct ? [] : [el('h2', { cls: 'sub_title', text: 'Requests waiting for my approval' }), approvals])
     )
     await refresh()
     return section
@@ -381,22 +397,25 @@ async function mainScreen() {
         el('h1', { cls: 'header_title', text: 'Perdeu-se na Cloud' }),
         el('span', { cls: 'label', text: session.pseudonym ? `Pseudonym: ${session.pseudonym}` : `Account: ${session.name || 'Sign in again to load your name'}` }),
         button('Log out', 'button_out', async () => {
-            vault?.lock(); vault = null
+            clearAuthState()
             await api.logout().catch(() => {})
             loginScreen('Signed out.')
         })
     ])
     const page = el('div', { cls: 'main_container main_page_layout' }, [header, statusLine])
     show(page)
-    if (vault) page.append(await filesPanel(), await collectivePanel())
+    if (vault) page.append(await filesPanel(), await sharedFilesPanel('direct'), await sharedFilesPanel())
     else page.append(await keyPanel(mainScreen))
 }
 
 async function start() {
     try {
-        session = await api.getSession()
+        const nextSession = await api.getSession()
+        if (session?.id !== nextSession.id || (vault && vault.ownerId !== nextSession.id)) clearAuthState()
+        session = nextSession
         await mainScreen()
     } catch (error) {
+        clearAuthState()
         if (error instanceof api.ApiError && error.status === 401) loginScreen()
         else loginScreen('Service unavailable. No action was completed.')
     }

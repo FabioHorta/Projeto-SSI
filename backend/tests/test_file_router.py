@@ -4,6 +4,8 @@ import asyncio
 from datetime import datetime, timezone
 from types import SimpleNamespace
 import unittest
+import pytest
+from fastapi.responses import Response
 from unittest.mock import Mock, patch
 from uuid import UUID, uuid4
 
@@ -175,3 +177,30 @@ class FileRouterTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+@pytest.mark.parametrize("maximum, expected", [(3, 413), (4, 200)])
+def test_multipart_bounds_belong_to_each_protocol(maximum, expected):
+    from app.files.http_support import BoundedMultiPartParser, PartTooLarge
+    app = FastAPI()
+
+    @app.post("/multipart")
+    async def parse_protocol(request: Request):
+        parser = BoundedMultiPartParser(
+            request.headers, request.stream(), part_limits={"signature": maximum},
+            default_part_limit=1, max_files=0, max_fields=1,
+        )
+        try:
+            form = await parser.parse()
+            try:
+                return {"signature": form["signature"]}
+            finally:
+                await form.close()
+        except PartTooLarge:
+            return Response(status_code=413)
+
+    with TestClient(app) as client:
+        response = client.post("/multipart", files={"signature": (None, "abcd")})
+    assert response.status_code == expected
+    if expected == 200:
+        assert response.json() == {"signature": "abcd"}

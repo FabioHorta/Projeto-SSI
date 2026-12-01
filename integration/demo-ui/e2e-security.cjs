@@ -12,18 +12,13 @@ const crypto = require('node:crypto')
 const { execFileSync } = require('node:child_process')
 const { chromium } = require(path.join(process.cwd(), '.tools/browser-tests/node_modules/playwright'))
 
-const ORIGIN = process.env.DEMO_ORIGIN || 'https://localhost:18443'
-// ngrok shows an interstitial to browsers unless this header is sent.
-const NGROK = { 'ngrok-skip-browser-warning': '1' }
-const out = process.argv[2] || path.join(process.cwd(), '.tools/demo-ui-evidence')
-fs.mkdirSync(out, { recursive: true })
+const { NGROK, waitStatus: sharedWaitStatus, outputDirectory, loadUsers, login, statusOf } = require('./browser_helpers.cjs')
+const out = outputDirectory()
+const waitStatus = (page, pattern, timeout = 90000) => sharedWaitStatus(page, pattern, timeout)
 const PY = path.join(process.cwd(), '.venv/Scripts/python.exe')
-const users = JSON.parse(fs.readFileSync('secrets/file-demo/oidc.json', 'utf8')).users
+const users = loadUsers()
 const [userA, userB] = Object.keys(users)
 const evidence = (...args) => execFileSync(PY, ['integration/demo-ui/security_evidence.py', ...args], { encoding: 'utf8' })
-const statusOf = page => page.locator('[role=status]').innerText()
-const waitStatus = (page, pattern, timeout = 90000) => page.waitForFunction(
-    p => new RegExp(p).test(document.querySelector('[role=status]')?.textContent || ''), pattern.source, { timeout })
 
 function dbEnv() {
     return Object.fromEntries(fs.readFileSync('secrets/file-demo/db.env', 'utf8').split(/\r?\n/)
@@ -54,16 +49,7 @@ async function ssoUser(browser, username, { registerKeys = true } = {}) {
     const context = await browser.newContext({ ignoreHTTPSErrors: true, extraHTTPHeaders: NGROK, acceptDownloads: true, viewport: { width: 1280, height: 900 } })
     const page = await context.newPage()
     page.on('dialog', dialog => dialog.accept())
-    await page.goto(ORIGIN)
-    await page.getByRole('button', { name: 'Sign in with SSO' }).click()
-    await page.locator('input[name="uidField"]').fill(username)
-    await page.locator('input[name="uidField"]').press('Tab')
-    await page.waitForTimeout(500)
-    await page.getByRole('button', { name: /log in/i }).click()
-    await page.locator('ak-stage-password input[name="password"]').fill(users[username])
-    await page.locator('ak-stage-password input[name="password"]').press('Tab')
-    await page.waitForTimeout(500)
-    await page.getByRole('button', { name: /log in|continue/i }).click()
+    await login(page, username, users[username])
     const keyButton = page.getByRole('button', { name: /Create and register my keys|Unlock my keys/ })
     await keyButton.waitFor({ timeout: 60000 })
     if (!registerKeys) return page // already has active server keys; only needs a session

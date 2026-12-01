@@ -4,21 +4,15 @@
  *
  *   INVITATION=<one-time secret> node integration/demo-ui/e2e-anonymous.cjs <screenshot-dir>
  */
-const fs = require('node:fs')
 const path = require('node:path')
 const crypto = require('node:crypto')
 const { chromium } = require(path.join(process.cwd(), '.tools/browser-tests/node_modules/playwright'))
 
-const ORIGIN = process.env.DEMO_ORIGIN || 'https://localhost:18443'
-// ngrok shows an interstitial to browsers unless this header is sent.
-const NGROK = { 'ngrok-skip-browser-warning': '1' }
-const out = process.argv[2] || path.join(process.cwd(), '.tools/demo-ui-evidence')
-fs.mkdirSync(out, { recursive: true })
+const { ORIGIN, NGROK, waitStatus, outputDirectory } = require('./browser_helpers.cjs')
+const out = outputDirectory()
 const invitation = process.env.INVITATION
 if (!invitation) throw new Error('Set INVITATION.')
 
-const waitStatus = (page, pattern, timeout = 60000) => page.waitForFunction(
-    p => new RegExp(p).test(document.querySelector('[role=status]')?.textContent || ''), pattern.source, { timeout })
 
 ;(async () => {
     const browser = await chromium.launch({ headless: true })

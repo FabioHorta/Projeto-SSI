@@ -67,7 +67,7 @@ Record AI contributions and the corresponding human review in deliverable 5. Nev
 
 ## Current status
 
-Infrastructure/adapters, backend/session foundations, owner-only contracts and Chloe's mock UI are available in the integrated source. A complete authenticated encrypted-file workflow is not running yet. See [current integration](docs/sprints/CURRENT-INTEGRATION.md) for tests, limitations, excluded crypto work and remaining responsibilities.
+The integrated source includes session authentication, browser key-vault registration and unlocking, encrypted owner-only uploads/downloads and signed deletion requests. Sharing supports complete DEK envelopes for direct recipients and Shamir shares with collective opening approvals. Chloe's original in-memory UI remains a separate teaching prototype. Source and automated checks do not establish that the full workflow has passed real-browser end-to-end testing. See [current integration](docs/sprints/CURRENT-INTEGRATION.md) for tests, limitations, excluded crypto work and remaining responsibilities.
 
 ## Run your own test environment
 

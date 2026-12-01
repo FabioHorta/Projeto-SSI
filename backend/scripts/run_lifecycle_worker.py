@@ -22,8 +22,7 @@ from sqlalchemy.orm import sessionmaker
 from app.files.deletion import DeletionWorker
 from app.files.provisioner import KeyProvisioningWorker
 from app.files.repository import SqlUploadRepository
-from app.files.runtime import load_workload_profile
-from app.kms_workloads import AppRoleSession, KeyDestroyer, KeyProvisioner
+from app.kms_workloads import AppRoleSession, KeyDestroyer, KeyProvisioner, load_workload_profile
 from app.storage import create_storage
 
 POLL_SECONDS = 2

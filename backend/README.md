@@ -4,10 +4,10 @@ Owner: Matilde.
 
 Python/FastAPI API, authentication, access control, and integration with the other components.
 
-Status: OIDC callback, cookie sessions/CSRF, trusted public-key registration and the
-persistent owner-only file service are implemented in source. Start with the
+Status: OIDC callback, cookie sessions/CSRF, trusted public-key registration,
+encrypted owner-only files, direct sharing and collective threshold sharing are implemented. Start with the
 [current integration guide](docs/BACKEND-COMPLETION.md) and its deployment gates.
-Live Authentik/browser integration and independent human review remain pending.
+Deployment validation and independent human review are recorded separately from source tests.
 Password/JWT endpoints below are a disabled-by-default historical prototype.
 
 ## Running the backend locally

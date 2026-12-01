@@ -43,22 +43,6 @@ def checked_origin(value):
     return "https://" + parsed.hostname
 
 
-def public_path(path, method):
-    """Mirror the proxy's explicit method/path policy for synthetic negative tests."""
-    if "%" in path or "//" in path or any(part in {".", ".."} for part in path.split("/")):
-        return False
-    if method in {"GET", "HEAD"}:
-        if path in GET_PATHS or any(path == f"/identity/if/flow/{flow}/" for flow in FLOWS):
-            return True
-        if re.fullmatch(r"/identity/static/[A-Za-z0-9_./-]+", path):
-            return True
-    if method == "POST" and path in POST_PATHS:
-        return True
-    return method in {"GET", "HEAD", "POST"} and any(
-        path == f"/identity/api/v3/flows/executor/{flow}/" for flow in FLOWS
-    )
-
-
 def nginx_config(origin):
     """Render fixed upstreams, exact locations and no secret-bearing access logs."""
     host = urlsplit(checked_origin(origin)).hostname

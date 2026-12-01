@@ -1,10 +1,9 @@
 """Expose owner-only routes through mandatory service/session/CSRF dependencies; no production defaults."""
-import asyncio
 import base64
 import binascii
 from datetime import datetime
 import json
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, Response
@@ -12,74 +11,24 @@ from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 from starlette.exceptions import HTTPException
-from starlette.formparsers import MultiPartException, MultiPartParser
+from starlette.formparsers import MultiPartException
 
+from .http_support import BoundedMultiPartParser, PartTooLarge, problem, unique_json, read_bounded_body
 from .interfaces import FileServiceError, UploadResult
-from .permissions import ResourceNotAccessible, require_file_read, require_upload_status, owned_active_files
+from .permissions import ResourceNotAccessible, require_file_read, require_owner, owned_active_files
 from .schemas import (CONTENT_MAX_BYTES, CONTENT_MIN_BYTES, ENCRYPTED_METADATA_MAX_BYTES,
     FILE_CURSOR_MAX_LENGTH, FILE_PAGE_DEFAULT_LIMIT, FILE_PAGE_MAX_LIMIT,
     MANIFEST_MAX_BYTES, SIGNATURE_ENCODED_LENGTH, WRAPPED_KEY_ENCODED_LENGTH,
     TOTAL_REQUEST_MAX_BYTES, OwnerOnlyUploadParts, FileRef, FileListResponse,
     SignedOwnerDeletion,
     FileMetadataResponse, UploadAcceptedResponse, PendingUploadStatus, CompletedUploadStatus,
-    FailedUploadStatus, ErrorCode, ErrorResponse, validate_multipart_part_names, validate_part_payload_size)
+    FailedUploadStatus, ErrorCode, validate_multipart_part_names, validate_part_payload_size)
 
 MAX_BODY_BYTES = TOTAL_REQUEST_MAX_BYTES
 BODY_READ_SECONDS = 30
 _MAX_PARTS = {'content': CONTENT_MAX_BYTES, 'encrypted_metadata': ENCRYPTED_METADATA_MAX_BYTES,
               'manifest': MANIFEST_MAX_BYTES, 'signature': SIGNATURE_ENCODED_LENGTH,
               'wrapped_key': WRAPPED_KEY_ENCODED_LENGTH}
-_ERRORS = {
-    ErrorCode.INVALID_REQUEST: (400, 'The request is invalid.'),
-    ErrorCode.AUTH_REQUIRED: (401, 'Authentication is required.'),
-    ErrorCode.REQUEST_FORBIDDEN: (403, 'The request is forbidden.'),
-    ErrorCode.NOT_FOUND: (404, 'The requested resource was not found.'),
-    ErrorCode.UPLOAD_CONFLICT: (409, 'The upload conflicts with an existing operation.'),
-    ErrorCode.PAYLOAD_TOO_LARGE: (413, 'The request exceeds its size limit.'),
-    ErrorCode.INVALID_UPLOAD: (422, 'The upload is invalid.'),
-    ErrorCode.TOO_MANY_REQUESTS: (429, 'Too many requests.'),
-    ErrorCode.SERVICE_UNAVAILABLE: (503, 'A required service is unavailable.'),
-    ErrorCode.UPLOAD_FAILED: (503, 'The upload failed.'),
-}
-
-
-class _PartTooLarge(MultiPartException):
-    """Keep size failures distinct from malformed multipart without matching error text."""
-
-
-class _BoundedMultiPartParser(MultiPartParser):
-    """Apply the known per-part byte bounds while using the pinned parser's file cleanup."""
-    async def parse(self):
-        self._completed = False
-        form = await super().parse()
-        if not self._completed:
-            for stream in self._files_to_close_on_error:
-                stream.close()
-            raise MultiPartException('Incomplete multipart data.')
-        return form
-
-    def on_end(self):
-        self._completed = True
-        super().on_end()
-
-    def on_part_begin(self):
-        super().on_part_begin()
-        self._received_part_bytes = 0
-
-    def on_part_data(self, data, start, end):
-        self._received_part_bytes += end - start
-        maximum = _MAX_PARTS.get(self._current_part.field_name, MANIFEST_MAX_BYTES)
-        if self._received_part_bytes > maximum:
-            raise _PartTooLarge('Multipart part exceeds its limit.')
-        super().on_part_data(data, start, end)
-
-
-def _problem(code):
-    """Build a fixed safe error response with a server-generated request identifier."""
-    code = ErrorCode(code)
-    status, message = _ERRORS[code]
-    body = ErrorResponse(code=code, message=message, request_id=uuid4())
-    return JSONResponse(body.model_dump(mode='json'), status_code=status, headers={'Cache-Control': 'no-store'})
 
 
 def _uuid(value):
@@ -134,16 +83,6 @@ def _ref(resource):
     return FileRef(file_id=resource.id, revision=resource.revision, sharing_mode=resource.sharing_mode)
 
 
-def _unique_json(pairs):
-    """Reject duplicate JSON fields before interpreting signed upload data."""
-    value = {}
-    for key, item in pairs:
-        if key in value:
-            raise ValueError('Duplicate JSON key')
-        value[key] = item
-    return value
-
-
 async def _parts(request):
     """Receive and parse exactly five size-bounded parts within the request deadline."""
     types = request.headers.getlist('content-type')
@@ -154,31 +93,17 @@ async def _parts(request):
         raise FileServiceError(ErrorCode.INVALID_UPLOAD)
     if lengths and int(lengths[0]) > MAX_BODY_BYTES:
         raise FileServiceError(ErrorCode.PAYLOAD_TOO_LARGE)
-    chunks, total = [], 0
     try:
-        async with asyncio.timeout(BODY_READ_SECONDS):
-            async for chunk in request.stream():
-                total += len(chunk)
-                if total > MAX_BODY_BYTES:
-                    raise FileServiceError(ErrorCode.PAYLOAD_TOO_LARGE)
-                chunks.append(chunk)
+        bounded = await read_bounded_body(request, MAX_BODY_BYTES, BODY_READ_SECONDS)
+    except PartTooLarge:
+        raise FileServiceError(ErrorCode.PAYLOAD_TOO_LARGE) from None
     except TimeoutError:
         raise FileServiceError(ErrorCode.SERVICE_UNAVAILABLE) from None
-    # Bound receipt before multipart spooling/parsing. This small prototype keeps
-    # at most the approved request in memory; server concurrency needs its own cap.
-    body = b''.join(chunks)
-    sent = False
-    async def receive():
-        nonlocal sent
-        if sent:
-            return {'type': 'http.disconnect'}
-        sent = True
-        return {'type': 'http.request', 'body': body, 'more_body': False}
-    bounded = Request(request.scope, receive=receive)
     values = {}
     try:
-        parser = _BoundedMultiPartParser(bounded.headers, bounded.stream(), max_files=5,
-                                        max_fields=4, max_part_size=MANIFEST_MAX_BYTES)
+        parser = BoundedMultiPartParser(bounded.headers, bounded.stream(), max_files=5,
+                                        max_fields=4, max_part_size=MANIFEST_MAX_BYTES,
+                                        part_limits=_MAX_PARTS, default_part_limit=MANIFEST_MAX_BYTES)
         form = await parser.parse()
         try:
             items = form.multi_items()
@@ -197,13 +122,13 @@ async def _parts(request):
         finally:
             await form.close()
         for name in ('manifest', 'encrypted_metadata'):
-            values[name] = json.loads(values[name].decode('utf-8'), object_pairs_hook=_unique_json)
+            values[name] = json.loads(values[name].decode('utf-8'), object_pairs_hook=unique_json)
         for name in ('signature', 'wrapped_key'):
             values[name] = values[name].decode('ascii')
         return OwnerOnlyUploadParts.model_validate(values)
     except FileServiceError:
         raise
-    except _PartTooLarge:
+    except PartTooLarge:
         raise FileServiceError(ErrorCode.PAYLOAD_TOO_LARGE) from None
     except (MultiPartException, HTTPException, ValueError, UnicodeError, ValidationError):
         raise FileServiceError(ErrorCode.INVALID_UPLOAD) from None
@@ -243,11 +168,11 @@ def create_file_router(*, service_dependency, session_dependency, csrf_dependenc
             return JSONResponse(result.model_dump(mode='json'), status_code=201,
                 headers={'Location': '/files/' + str(result.file_id), 'Cache-Control': 'no-store'})
         except FileServiceError as error:
-            return _problem(error.code)
+            return problem(error.code)
         except ResourceNotAccessible:
-            return _problem(ErrorCode.NOT_FOUND)
+            return problem(ErrorCode.NOT_FOUND)
         except Exception:
-            return _problem(ErrorCode.SERVICE_UNAVAILABLE)
+            return problem(ErrorCode.SERVICE_UNAVAILABLE)
 
     @router.post('/files/{file_id}/deletion', status_code=202)
     def request_deletion(file_id: str, body: SignedOwnerDeletion,
@@ -262,11 +187,11 @@ def create_file_router(*, service_dependency, session_dependency, csrf_dependenc
                 headers={"Cache-Control": "no-store"},
             )
         except FileServiceError as error:
-            return _problem(error.code)
+            return problem(error.code)
         except ResourceNotAccessible:
-            return _problem(ErrorCode.NOT_FOUND)
+            return problem(ErrorCode.NOT_FOUND)
         except Exception:
-            return _problem(ErrorCode.SERVICE_UNAVAILABLE)
+            return problem(ErrorCode.SERVICE_UNAVAILABLE)
 
     @router.get('/files')
     def list_files(limit: str | None = None, cursor: str | None = None,
@@ -284,9 +209,9 @@ def create_file_router(*, service_dependency, session_dependency, csrf_dependenc
             )
             return JSONResponse(result.model_dump(mode='json'), headers={'Cache-Control': 'no-store'})
         except FileServiceError as error:
-            return _problem(error.code)
+            return problem(error.code)
         except Exception:
-            return _problem(ErrorCode.SERVICE_UNAVAILABLE)
+            return problem(ErrorCode.SERVICE_UNAVAILABLE)
 
     @router.get('/files/{file_id}')
     def metadata(file_id: str, loaded=Depends(session_dependency), service=Depends(service_dependency)):
@@ -303,11 +228,11 @@ def create_file_router(*, service_dependency, session_dependency, csrf_dependenc
                 raise RuntimeError('Inconsistent metadata')
             return JSONResponse(result.model_dump(mode='json'), headers={'Cache-Control': 'no-store'})
         except FileServiceError as error:
-            return _problem(error.code)
+            return problem(error.code)
         except ResourceNotAccessible:
-            return _problem(ErrorCode.NOT_FOUND)
+            return problem(ErrorCode.NOT_FOUND)
         except Exception:
-            return _problem(ErrorCode.SERVICE_UNAVAILABLE)
+            return problem(ErrorCode.SERVICE_UNAVAILABLE)
 
     @router.get('/files/{file_id}/content')
     def content(file_id: str, loaded=Depends(session_dependency), service=Depends(service_dependency)):
@@ -325,18 +250,18 @@ def create_file_router(*, service_dependency, session_dependency, csrf_dependenc
                 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
                 'Content-Disposition': 'attachment; filename="content.bin"'})
         except FileServiceError as error:
-            return _problem(error.code)
+            return problem(error.code)
         except ResourceNotAccessible:
-            return _problem(ErrorCode.NOT_FOUND)
+            return problem(ErrorCode.NOT_FOUND)
         except Exception:
-            return _problem(ErrorCode.SERVICE_UNAVAILABLE)
+            return problem(ErrorCode.SERVICE_UNAVAILABLE)
 
     @router.get('/uploads/{operation_id}')
     def operation_status(operation_id: str, loaded=Depends(session_dependency), service=Depends(service_dependency)):
         """Return only the authenticated owner's normative pending or terminal upload status."""
         try:
             owner, identifier = _owner(loaded), _uuid(operation_id)
-            record = require_upload_status(service.get_operation(owner, identifier), owner)
+            record = require_owner(service.get_operation(owner, identifier), owner)
             if record.id != identifier:
                 raise RuntimeError('Operation identifier mismatch')
             status = getattr(record.status, 'value', record.status)
@@ -352,10 +277,10 @@ def create_file_router(*, service_dependency, session_dependency, csrf_dependenc
                 raise RuntimeError('Unknown operation state')
             return JSONResponse(result.model_dump(mode='json'), headers={'Cache-Control': 'no-store'})
         except FileServiceError as error:
-            return _problem(error.code)
+            return problem(error.code)
         except ResourceNotAccessible:
-            return _problem(ErrorCode.NOT_FOUND)
+            return problem(ErrorCode.NOT_FOUND)
         except Exception:
-            return _problem(ErrorCode.SERVICE_UNAVAILABLE)
+            return problem(ErrorCode.SERVICE_UNAVAILABLE)
 
     return router

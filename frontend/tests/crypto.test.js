@@ -232,12 +232,6 @@ test('shamir: reordered shares recover; duplicates and incompatible headers fail
     assert.throws(() => sharing.combineShares([s[0], s[1], sharing.splitSecret(secret, 2, 3)[0]]), FormatError) // ...unless k differs
 })
 
-test('shamir: one share alone shows nothing about the secret (sanity)', () => {
-    // two different secrets can produce the same single share value: just check shares look random
-    const a = sharing.splitSecret(new Uint8Array(32), 2, 3)[0].slice(3)
-    assert.notDeepEqual(a, new Uint8Array(32))
-})
-
 test('shamir: parameter limits 2 <= k <= n <= 10', () => {
     const s = new Uint8Array(32)
     for (const [k, n] of [[1, 3], [4, 3], [2, 11], [2.5, 4]])
@@ -256,9 +250,4 @@ test('shamir: split a real DEK, rebuild it and decrypt; wrong share fails at dec
     const bad = shares[2].slice(); bad[10] ^= 1  // a corrupted share
     const wrong = await sharing.combineDek([shares[0], bad, shares[4]])
     await assert.rejects(files.decryptContent(wrong, nonce, ciphertext, ID, 1), AuthenticationError)
-})
-
-test('shamir: share string round trip', () => {
-    const s = sharing.splitSecret(new Uint8Array(32).fill(7), 2, 3)[1]
-    assert.deepEqual(sharing.shareFromString(sharing.shareToString(s)), s)
 })

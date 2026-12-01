@@ -10,33 +10,19 @@ const path = require('node:path')
 const crypto = require('node:crypto')
 const { chromium } = require(path.join(process.cwd(), '.tools/browser-tests/node_modules/playwright'))
 
-const ORIGIN = process.env.DEMO_ORIGIN || 'https://localhost:18443'
-// ngrok shows an interstitial to browsers unless this header is sent.
-const NGROK = { 'ngrok-skip-browser-warning': '1' }
-const out = process.argv[2] || path.join(process.cwd(), '.tools/demo-ui-evidence')
-fs.mkdirSync(out, { recursive: true })
-const users = JSON.parse(fs.readFileSync('secrets/file-demo/oidc.json', 'utf8')).users
+const { ORIGIN, NGROK, waitStatus: sharedWaitStatus, outputDirectory, loadUsers, login, statusOf } = require('./browser_helpers.cjs')
+const out = outputDirectory()
+const waitStatus = (page, pattern, timeout = 90000) => sharedWaitStatus(page, pattern, timeout)
+const users = loadUsers()
 const [userA, userB] = Object.keys(users)
 
-const statusOf = page => page.locator('[role=status]').innerText()
-const waitStatus = (page, pattern, timeout = 90000) => page.waitForFunction(
-    p => new RegExp(p).test(document.querySelector('[role=status]')?.textContent || ''), pattern.source, { timeout })
 const sharingName = async page => (await page.getByTestId('sharing-name').innerText()).split(': ').at(-1)
 
 async function ssoUser(browser, username, pages, name) {
     const context = await browser.newContext({ ignoreHTTPSErrors: true, extraHTTPHeaders: NGROK, acceptDownloads: true, viewport: { width: 1280, height: 1400 } })
     const page = await context.newPage()
     pages[name] = page
-    await page.goto(ORIGIN)
-    await page.getByRole('button', { name: 'Sign in with SSO' }).click()
-    await page.locator('input[name="uidField"]').fill(username)
-    await page.locator('input[name="uidField"]').press('Tab')
-    await page.waitForTimeout(500)
-    await page.getByRole('button', { name: /log in/i }).click()
-    await page.locator('ak-stage-password input[name="password"]').fill(users[username])
-    await page.locator('ak-stage-password input[name="password"]').press('Tab')
-    await page.waitForTimeout(500)
-    await page.getByRole('button', { name: /log in|continue/i }).click()
+    await login(page, username, users[username])
     const keyButton = page.getByRole('button', { name: /Create and register my keys|Unlock my keys/ })
     await keyButton.waitFor({ timeout: 60000 })
     await page.getByPlaceholder(/Local key password/).fill('local-' + crypto.randomBytes(8).toString('hex'))

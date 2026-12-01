@@ -10,8 +10,8 @@
  * |    This is just an isolated PROOF OF CONCEPT (phase 2). It's a     |
  * |    small own implementation over GF(2^8) so the interface and the  |
  * |    tests can exist now. The team rule is "reviewed library, no     |
- * |    custom primitives": when the library is chosen, replace ONLY    |
- * |    splitSecret/combineShares below and keep the rest + the tests.  |
+ * |    custom primitives": production uses shamir-library.js; this    |
+ * |    module remains an isolated teaching implementation.            |
  * |                                                                    |
  * | Limits that Shamir does NOT solve (see review point R02):          |
  * |  - A share is not verifiable here. A wrong/malicious share gives   |
@@ -23,10 +23,10 @@
 
 import {
     AES_GCM, AES_KEY_LENGTH_BITS, DEK_LENGTH_BYTES,
-    SHAMIR_MIN_THRESHOLD, SHAMIR_MAX_PARTICIPANTS, SHAMIR_SHARE_VERSION
+    SHAMIR_MAX_PARTICIPANTS, SHAMIR_SHARE_VERSION
 } from './params.js'
 import { FormatError, UnsupportedVersionError } from './errors.js'
-import { toBase64Url, fromBase64Url } from './encoding.js'
+import { validateSharingParams } from './sharing-params.js'
 
 // ---- GF(2^8) arithmetic (AES polynomial x^8+x^4+x^3+x+1 = 0x11b) --------------
 // Addition and subtraction are both XOR. Multiplication uses log/exp tables
@@ -50,20 +50,6 @@ const gfMul = (a, b) => (a === 0 || b === 0) ? 0 : EXP[LOG[a] + LOG[b]]
 const gfDiv = (a, b) => {
     if (b === 0) throw new FormatError('division by zero in GF(256)')
     return a === 0 ? 0 : EXP[LOG[a] + 255 - LOG[b]]
-}
-
-// ---- parameters ------------------------------------------------------------------
-
-/**
- * Checks the sharing parameters: integers with 2 <= k <= n <= 10.
- * (The owner is one of the n participants; that is policy, enforced elsewhere.)
- * @throws {FormatError}
- */
-export function validateSharingParams(k, n) {
-    if (!Number.isInteger(k) || !Number.isInteger(n))
-        throw new FormatError('k and n must be integers')
-    if (k < SHAMIR_MIN_THRESHOLD || n > SHAMIR_MAX_PARTICIPANTS || k > n)
-        throw new FormatError(`need ${SHAMIR_MIN_THRESHOLD} <= k <= n <= ${SHAMIR_MAX_PARTICIPANTS}`)
 }
 
 // ---- Shamir over bytes ------------------------------------------------------------
@@ -185,9 +171,3 @@ export async function combineDek(shares) {
     raw.fill(0)
     return key
 }
-
-// ---- transport ----------------------------------------------------------------------
-// Shares go to participants only after being protected for them (RSA-wrapped, see
-// key-vault.js). These helpers just give a JSON-safe form.
-export const shareToString = (share) => toBase64Url(share)
-export const shareFromString = (str) => fromBase64Url(str)

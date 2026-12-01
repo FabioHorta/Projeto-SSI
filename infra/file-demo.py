@@ -1,4 +1,4 @@
-"""Isolated, persistent owner-only file demo on https://localhost:18443 (loopback only).
+"""Isolated encrypted-file demo with direct/collective sharing; local or configured public origin.
 
     python infra/file-demo.py prepare   # generate protected synthetic credentials and TLS once
     python infra/file-demo.py up        # start, initialise/unseal OpenBao, migrate, apply roles, start app
@@ -29,6 +29,8 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+
+from file_demo_workloads import workload_session
 
 ROOT = Path(__file__).resolve().parent.parent
 DIRECTORY = ROOT / "secrets/file-demo"
@@ -565,15 +567,6 @@ def _backend_path():
         sys.path.insert(0, str(ROOT / "backend"))
 
 
-def _workload(role):
-    from app.kms_workloads import AppRoleSession
-
-    profile = json.loads((DIRECTORY / f"workloads/{role}.json").read_text())
-    return AppRoleSession(endpoint="https://localhost:18200", ca_file=DIRECTORY / "tls/ca.pem",
-                          role_id=profile["role_id"], secret_id=profile["secret_id"], policy=profile["policy"],
-                          max_ttl=profile["max_ttl"])
-
-
 def scenario_envelopes():
     """Per-participant envelopes under one file KE, then cryptographic deletion of that KE."""
     _backend_path()
@@ -585,9 +578,9 @@ def scenario_envelopes():
 
     endpoint, ca = "https://localhost:18200", DIRECTORY / "tls/ca.pem"
     file_id = uuid4()
-    KeyProvisioner(endpoint=endpoint, ca_file=ca, token_provider=_workload("provisioner").get_token).ensure_key(file_id)
+    KeyProvisioner(endpoint=endpoint, ca_file=ca, token_provider=workload_session(DIRECTORY, "provisioner").get_token).ensure_key(file_id)
     print(f"1. Provisioner created the per-file KE for file {file_id}")
-    runtime = TransitKms(endpoint=endpoint, ca_file=ca, token_provider=_workload("runtime").get_token)
+    runtime = TransitKms(endpoint=endpoint, ca_file=ca, token_provider=workload_session(DIRECTORY, "runtime").get_token)
     live = SimpleNamespace(assert_live=lambda lease: None)
     lease = SimpleNamespace(record=SimpleNamespace(identity=SimpleNamespace(file_id=file_id)))
     shares = [RecipientEnvelope(uuid4(), os.urandom(384), index) for index in (1, 2, 3)]
@@ -604,7 +597,7 @@ def scenario_envelopes():
         raise SystemExit(1)
     except KmsUnavailable:
         print("3. Participant 1's envelope presented as participant 2's -> refused by OpenBao")
-    KeyDestroyer(endpoint=endpoint, ca_file=ca, token_provider=_workload("deleter").get_token).destroy(file_id)
+    KeyDestroyer(endpoint=endpoint, ca_file=ca, token_provider=workload_session(DIRECTORY, "deleter").get_token).destroy(file_id)
     print("4. Deleter destroyed the KE and confirmed it is absent")
     unreadable = 0
     for share in shares:
@@ -706,7 +699,7 @@ def main():
             raise SystemExit("destroy removes this demo's data and secrets; rerun with --yes.")
         if (DIRECTORY / "oidc-state.json").exists():
             raise SystemExit("Run 'oidc-remove' first so the Authentik client and users are removed too.")
-        run(COMPOSE + ["down", "-v"], check=False)
+        run(COMPOSE + ["down", "-v"])
         shutil.rmtree(DIRECTORY, ignore_errors=True)
         print("Removed the isolated file demo containers, volumes and secrets.")
 

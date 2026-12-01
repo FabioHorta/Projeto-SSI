@@ -11,7 +11,8 @@ from alembic.script import ScriptDirectory
 def test_new_secure_schema_is_a_forward_migration():
     config = Config(str(Path("alembic.ini")))
     scripts = ScriptDirectory.from_config(config)
-    assert scripts.get_heads() == ["b7e3f1a2c9d4"]
+    assert len(scripts.get_heads()) == 1
+    assert "c42a18d93f10" in {revision.revision for revision in scripts.walk_revisions()}
 
 
 def test_complete_migration_chain_compiles_without_database():

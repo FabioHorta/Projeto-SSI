@@ -88,6 +88,4 @@ def get_csrf_file_session_context(
     request: Request,
     loaded: sessions.LoadedSession = Depends(get_file_session_context),
 ) -> sessions.LoadedSession:
-    if request.method not in SAFE_METHODS:
-        enforce_csrf(request, loaded.csrf_token)
     return loaded

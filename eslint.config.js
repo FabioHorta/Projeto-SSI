@@ -7,12 +7,12 @@ export default [
     'frontend/crypto/vendor/**'] },
   js.configs.recommended,
   {
-    files: ['frontend/**/*.{js,mjs,cjs}', 'infra/shared-demo/public/*.js'],
+    files: ['frontend/**/*.{js,mjs,cjs}', 'infra/shared-demo/public/*.js', 'integration/demo-ui/*.cjs'],
     languageOptions: { globals: globals.browser },
   },
   {
     files: ['eslint.config.js', 'security/**/*.{js,mjs,cjs}', '**/*.test.{js,mjs,cjs}',
-      'infra/shared-demo/browser-smoke.cjs'],
+      'infra/shared-demo/browser-smoke.cjs', 'integration/demo-ui/*.cjs'],
     languageOptions: { globals: globals.node },
   },
 ];

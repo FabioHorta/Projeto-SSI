@@ -8,7 +8,6 @@
 Credentials are read from secrets/file-demo/ and never printed.
 """
 
-import importlib.util
 import json
 import math
 import sys
@@ -19,6 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SECRETS = ROOT / "secrets/file-demo"
 sys.path.insert(0, str(ROOT / "backend"))
+sys.path.insert(0, str(ROOT / "infra"))
 
 
 def env(name):
@@ -44,7 +44,8 @@ def s3(role):
                             ca_bundle=str(SECRETS / "tls/ca.pem"))
 
 
-BUCKET = env("worker-deleter.env")["STORAGE_BUCKET"]
+def bucket():
+    return env("worker-deleter.env")["STORAGE_BUCKET"]
 
 
 def object_key(file_id):
@@ -75,9 +76,9 @@ def storage(file_id=None):
               f"ciphertext: {meta['ciphertext'][:32]}...}}   <- filename/MIME encrypted")
         print(f"  protected_envelope {envelope[:40]}...   <- RSA-wrapped DEK, wrapped again by the per-file KMS key")
         print("  plaintext filename/DEK columns: none")
-    body = s3("runtime").get_object(Bucket=BUCKET, Key=key)["Body"].read()
+    body = s3("runtime").get_object(Bucket=bucket(), Key=key)["Body"].read()
     print()
-    print(f"$ mc cat {BUCKET}/{key} | xxd | head -6        ({len(body)} bytes stored in MinIO)")
+    print(f"$ mc cat {bucket()}/{key} | xxd | head -6        ({len(body)} bytes stored in MinIO)")
     for offset in range(0, min(96, len(body)), 16):
         chunk = body[offset:offset + 16]
         hexpart = " ".join(f"{b:02x}" for b in chunk)
@@ -92,19 +93,17 @@ def storage(file_id=None):
 def tamper(file_id):
     key = object_key(file_id)
     admin = s3("admin")
-    body = bytearray(admin.get_object(Bucket=BUCKET, Key=key)["Body"].read())
+    body = bytearray(admin.get_object(Bucket=bucket(), Key=key)["Body"].read())
     body[20] ^= 0x01
-    admin.put_object(Bucket=BUCKET, Key=key, Body=bytes(body))
+    admin.put_object(Bucket=bucket(), Key=key, Body=bytes(body))
     print(f"Attacker with MinIO administrator access flipped 1 bit at byte 20 of object {key}")
 
 
 def deleted(file_id):
     key = object_key(file_id) or f"files/{file_id}/1/content.bin"
     from app.kms_workloads import KeyDestroyer, _key_name
-    spec = importlib.util.spec_from_file_location("file_demo", ROOT / "infra/file-demo.py")
-    demo = importlib.util.module_from_spec(spec)
-    sys.argv = ["file-demo"]
-    spec.loader.exec_module(demo)
+    from file_demo_workloads import workload_session
+    workload = workload_session(SECRETS, "deleter")
     with db() as c:
         state = c.execute("select state, updated_at from file_deletions where file_id=%s", (file_id,)).fetchone()
         status = c.execute("select status, protected_envelope is null from encrypted_files where id=%s",
@@ -113,22 +112,38 @@ def deleted(file_id):
     print(f"  state = {state[0]}   (updated {state[1]:%Y-%m-%d %H:%M:%S} UTC)")
     print(f"  file status = {status[0] if status else 'row removed'}")
     checker = KeyDestroyer(endpoint="https://localhost:18200", ca_file=SECRETS / "tls/ca.pem",
-                           token_provider=demo._workload("deleter").get_token)
+                           token_provider=workload.get_token)
     code, _ = checker._json_request("GET", "transit/keys/" + _key_name(UUID(file_id)),
-                                    token=demo._workload("deleter").get_token(), expected=(200, 404))
+                                    token=workload.get_token(), expected=(200, 404))
     print()
     print(f"$ bao read transit/keys/{_key_name(UUID(file_id))}")
     print(f"  HTTP {code}  -> {'per-file KMS key (KE) does not exist: destroyed' if code == 404 else 'KEY STILL EXISTS'}")
     print()
-    print(f"$ mc stat {BUCKET}/{key}")
-    try:
-        s3("admin").head_object(Bucket=BUCKET, Key=key)
-        print("  object still present")
-    except Exception as error:
-        print(f"  {type(error).__name__}: object not found  -> ciphertext removed")
+    print(f"$ mc stat {bucket()}/{key}")
+    missing = object_missing(s3("admin"), bucket(), key)
+    print("  ciphertext removed" if missing else "  object still present")
+    require_deleted(status[0] if status else None, code, missing)
     print()
-    print("Any old backup of the database or storage holds only material wrapped by the destroyed KE:")
-    print("it can no longer be unwrapped, so the file is cryptographically unrecoverable.")
+    print("The file is DELETED, its per-file KMS key is absent and its ciphertext object is absent.")
+    print("Old copies of material wrapped by this destroyed KE can no longer be unwrapped.")
+
+
+def object_missing(client, bucket_name, key):
+    from botocore.exceptions import ClientError
+
+    try:
+        client.head_object(Bucket=bucket_name, Key=key)
+    except ClientError as error:
+        if error.response.get("Error", {}).get("Code") in {"404", "NoSuchKey", "NotFound"}:
+            return True
+        raise
+    return False
+
+
+def require_deleted(status, key_status, missing):
+    if status != "DELETED" or key_status != 404 or not missing:
+        raise RuntimeError("Deletion evidence is incomplete; cryptographic deletion is unconfirmed.")
+
 
 
 def anon_trail():

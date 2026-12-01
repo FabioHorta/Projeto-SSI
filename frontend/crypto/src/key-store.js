@@ -8,7 +8,6 @@
  * |            and the server-assigned key IDs, in IndexedDB (browser) |
  * |            or in memory (tests).                                   |
  * |                                                                    |
- * | Drafted, to review with others                                     |
  * |                                                                    |
  * | Rules (docs/reviews/OWNER-FLOW-INTEGRATION-DESIGN.md):             |
  * |  - Only ENCRYPTED private keys, public keys and non-secret IDs     |

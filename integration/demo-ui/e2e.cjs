@@ -9,33 +9,10 @@ const path = require('node:path')
 const crypto = require('node:crypto')
 const { chromium } = require(path.join(process.cwd(), '.tools/browser-tests/node_modules/playwright'))
 
-const ORIGIN = process.env.DEMO_ORIGIN || 'https://localhost:18443'
-// ngrok shows an interstitial to browsers unless this header is sent.
-const NGROK = { 'ngrok-skip-browser-warning': '1' }
-const out = process.argv[2] || path.join(process.cwd(), '.tools/demo-ui-evidence')
-fs.mkdirSync(out, { recursive: true })
-const users = JSON.parse(fs.readFileSync('secrets/file-demo/oidc.json', 'utf8')).users
+const { ORIGIN, NGROK, waitStatus, outputDirectory, loadUsers, login, statusOf: statusText } = require('./browser_helpers.cjs')
+const out = outputDirectory()
+const users = loadUsers()
 const username = Object.keys(users)[Number(process.env.DEMO_USER_INDEX || 0)]
-
-async function login(page) {
-    await page.goto(ORIGIN)
-    await page.getByRole('button', { name: 'Sign in with SSO' }).click()
-    await page.locator('input[name="uidField"]').fill(username)
-    await page.locator('input[name="uidField"]').press('Tab')
-    await page.waitForTimeout(500)
-    await page.getByRole('button', { name: /log in/i }).click()
-    await page.locator('ak-stage-password input[name="password"]').fill(users[username])
-    await page.locator('ak-stage-password input[name="password"]').press('Tab')
-    await page.waitForTimeout(500)
-    await page.getByRole('button', { name: /log in|continue/i }).click()
-    await page.getByRole('button', { name: 'Log out' }).waitFor()
-}
-
-const statusText = page => page.locator('[role=status]').innerText()
-async function waitStatus(page, pattern, timeout = 60000) {
-    await page.waitForFunction(p => new RegExp(p).test(document.querySelector('[role=status]')?.textContent || ''),
-        pattern.source, { timeout })
-}
 
 ;(async () => {
     const browser = await chromium.launch({ headless: true })
@@ -51,7 +28,7 @@ async function waitStatus(page, pattern, timeout = 60000) {
         await page.goto(ORIGIN)
         await page.getByRole('button', { name: 'Sign in with SSO' }).waitFor()
         await page.screenshot({ path: path.join(out, '01-login.png') })
-        await login(page)
+        await login(page, username, users[username])
         results.oidc_login = true
 
         // Keys: a fresh browser context has no vault, so keys are created and registered.
