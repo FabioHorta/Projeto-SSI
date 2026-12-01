@@ -1,0 +1,6 @@
+Attacker with MinIO administrator access flipped 1 bit at byte 20 of object files/8f806169-478f-4dce-a65d-0b3c622ac422/1/content.bin
+
+Owner clicks "Decrypt and download":
+  A required service is unavailable. (SERVICE_UNAVAILABLE)
+
+The download is refused: no plaintext is released. The SHA-256 in the signed manifest and the AES-GCM tag both bind the ciphertext, so any modification is detected.

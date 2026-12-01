@@ -1,14 +1,12 @@
 """Lazy restricted runtime assembly; no service connections or secret reads at import time."""
 
-import json
-from pathlib import Path
 from threading import Lock
 from uuid import uuid4
 
 from app.auth.audit import record_audit_event
 from app.auth.key_registry import resolve_public_key
 from app.kms import TransitKms
-from app.kms_workloads import AppRoleSession
+from app.kms_workloads import AppRoleSession, load_workload_profile
 from app.models import AuditOutcome
 from app.storage import create_storage
 from .crypto import RegisteredUploadCrypto
@@ -17,33 +15,6 @@ from .permissions import require_file_read
 from .repository import SqlUploadRepository
 from .schemas import ErrorCode
 from .service import OwnerFileService
-
-
-def load_workload_profile(path, policy):
-    """Read one protected AppRole profile and require exactly the expected workload policy."""
-
-    def unique(pairs):
-        result = {}
-        for key, value in pairs:
-            if key in result:
-                raise ValueError("Duplicate profile key")
-            result[key] = value
-        return result
-
-    with Path(path).open("rb") as stream:
-        raw = stream.read(16385)
-    if len(raw) > 16384:
-        raise ValueError("Runtime profile too large")
-    profile = json.loads(raw, object_pairs_hook=unique)
-    if (
-        not isinstance(profile, dict)
-        or set(profile) != {"role_id", "secret_id", "secret_id_accessor", "policy", "max_ttl"}
-        or profile["policy"] != policy
-        or type(profile["max_ttl"]) is not int
-        or not 0 < profile["max_ttl"] <= 3600
-    ):
-        raise ValueError("A workload profile for the expected policy is required")
-    return profile
 
 
 class FileServiceProvider:

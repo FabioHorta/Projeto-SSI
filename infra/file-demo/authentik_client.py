@@ -50,7 +50,8 @@ def create(payload):
             "redirect_uris": [{"matching_mode": "strict", "url": payload["origin"] + "/auth/callback",
                                "redirect_uri_type": "authorization"}],
             "signing_key": str(pair.pk),
-            "property_mappings": [str(ScopeMapping.objects.get(scope_name="openid").pk)],
+            "property_mappings": [str(ScopeMapping.objects.get(scope_name=name).pk)
+                                  for name in ("openid", "profile")],
         })
         provider.is_valid(raise_exception=True)
         provider = provider.save()
@@ -71,6 +72,54 @@ def create(payload):
                 "signing_key_id": str(pair.pk)}
 
 
+def add_user(payload):
+    """One more non-admin user allowed only into the file-demo application (path 'ssi-file-demo')."""
+    from django.apps import apps
+    from django.db import transaction
+    from authentik.core.models import Application, User
+
+    PolicyBinding = apps.get_model("authentik_policies", "PolicyBinding")
+    username = payload["username"]
+    if not username.startswith(USER + "-") or not username.replace("-", "").isalnum():
+        raise ValueError("Demo usernames must start with ssi-file-demo-user-.")
+    with transaction.atomic():
+        if User.objects.filter(username=username).exists():
+            raise ValueError("User already exists.")
+        application = Application.objects.get(pk=payload["state"]["application_id"], slug=NAME)
+        user = User.objects.create(username=username, name=payload.get("name") or username, type="external",
+                                   is_active=True, path="ssi-file-demo")
+        user.set_password(payload["password"])
+        user.save()
+        if user.is_superuser:
+            raise ValueError("Demonstration identity must not be an administrator.")
+        order = PolicyBinding.objects.filter(target=application).count() + 1
+        PolicyBinding.objects.create(target=application, user=user, order=order, enabled=True)
+        return {"user_id": user.pk}
+
+
+def ensure_profile_scope(payload):
+    """Let the file-demo provider release preferred_username (sharing by name). Touches only this provider."""
+    from authentik.providers.oauth2.models import OAuth2Provider, ScopeMapping
+
+    provider = OAuth2Provider.objects.get(pk=payload["state"]["provider_id"], client_id=NAME)
+    provider.property_mappings.add(ScopeMapping.objects.get(scope_name="profile"))
+    return {"scopes": sorted(m.scopemapping.scope_name for m in provider.property_mappings.all())}
+
+
+def set_redirects(payload):
+    """Replace the strict callback list of the file-demo provider only (e.g. localhost + public origin)."""
+    from authentik.providers.oauth2.api.providers import OAuth2ProviderSerializer
+    from authentik.providers.oauth2.models import OAuth2Provider
+
+    provider = OAuth2Provider.objects.get(pk=payload["state"]["provider_id"], client_id=NAME)
+    serializer = OAuth2ProviderSerializer(provider, partial=True, data={"redirect_uris": [
+        {"matching_mode": "strict", "url": origin + "/auth/callback", "redirect_uri_type": "authorization"}
+        for origin in payload["origins"]]})
+    serializer.is_valid(raise_exception=True)
+    serializer.save()
+    return {"redirects": [origin + "/auth/callback" for origin in payload["origins"]]}
+
+
 def remove(state):
     from django.db import transaction
     from authentik.core.models import Application, User
@@ -88,7 +137,17 @@ def remove(state):
 if __name__ == "__main__":
     try:
         request = json.load(sys.stdin)
-        result = create(request) if request["action"] == "create" else remove(request["state"])
+        action = request["action"]
+        if action == "create":
+            result = create(request)
+        elif action == "set-redirects":
+            result = set_redirects(request)
+        elif action == "ensure-profile-scope":
+            result = ensure_profile_scope(request)
+        elif action == "add-user":
+            result = add_user(request)
+        else:
+            result = remove(request["state"])
         print("SSI_FILE_DEMO_RESULT=" + json.dumps(result))
     except Exception as error:
         print("SSI_FILE_DEMO_FAILED=" + type(error).__name__)

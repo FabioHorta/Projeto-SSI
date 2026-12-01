@@ -71,7 +71,7 @@ services:
     environment:
       POSTGRES_HOST: postgres
       POSTGRES_PORT: '5432'
-      PUBLIC_ORIGIN: https://localhost:18443
+      PUBLIC_ORIGIN: ${FILE_DEMO_PUBLIC_ORIGIN:-https://localhost:18443}
       MINIO_ENDPOINT: https://minio:9000
       MINIO_BUCKET: cloud-ciphertext
       MINIO_CA_BUNDLE: /run/ca/ca.pem
@@ -80,12 +80,14 @@ services:
       KMS_RUNTIME_PROFILE: /run/secrets/kms-runtime.json
       # The issuer is served by files-ingress, which shares this network namespace: inside the
       # container https://localhost:18443 is the same nginx the browser uses, with the demo CA.
-      OIDC_CA_FILE: /run/ca/ca.pem
+      # Demo CA plus public CAs: in public mode the issuer is reached through the ngrok domain.
+      OIDC_CA_FILE: /run/ca/oidc-bundle.pem
     # Published here because files-ingress joins this service's network namespace.
     ports: ['127.0.0.1:18443:18443']
     volumes:
       - ${FILE_DEMO_SECRETS_DIR}/backend.env:/run/secrets/backend.env:ro
       - ${FILE_DEMO_SECRETS_DIR}/tls/ca.pem:/run/ca/ca.pem:ro
+      - ${FILE_DEMO_SECRETS_DIR}/tls/oidc-bundle.pem:/run/ca/oidc-bundle.pem:ro
       - ${FILE_DEMO_SECRETS_DIR}/workloads/runtime.json:/run/secrets/kms-runtime.json:ro
     networks: [internal, web, identity]
     depends_on:

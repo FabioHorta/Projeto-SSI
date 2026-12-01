@@ -16,7 +16,8 @@ from .auth.session_dependencies import (
 from .config import settings
 from .db import SessionLocal
 from .files.interfaces import FileServiceError
-from .files.router import create_file_router, _problem
+from .files.router import create_file_router
+from .files.http_support import problem
 from .files.sharing_router import router as sharing_router
 from .files.runtime import FileServiceProvider
 from .files.schemas import ErrorCode
@@ -30,12 +31,12 @@ def get_file_service(request: Request):
 def create_app():
     application = FastAPI()
     application.add_exception_handler(RequestValidationError, sanitized_validation_error)
-    application.add_exception_handler(FileServiceError, lambda request, error: _problem(error.code))
+    application.add_exception_handler(FileServiceError, lambda request, error: problem(error.code))
 
     async def http_error(request, error):
         if request.url.path == "/files" or request.url.path.startswith(("/files/", "/uploads/")):
             codes = {401: ErrorCode.AUTH_REQUIRED, 403: ErrorCode.REQUEST_FORBIDDEN, 404: ErrorCode.NOT_FOUND}
-            return _problem(codes.get(error.status_code, ErrorCode.SERVICE_UNAVAILABLE))
+            return problem(codes.get(error.status_code, ErrorCode.SERVICE_UNAVAILABLE))
         from fastapi.exception_handlers import http_exception_handler
 
         return await http_exception_handler(request, error)

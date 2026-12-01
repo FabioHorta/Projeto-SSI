@@ -12,7 +12,6 @@
  * |              - prepareOwnerOnlyUpload   file -> the 5 upload parts |
  * |              - openOwnerOnlyDownload    verified bytes back        |
  * |                                                                    |
- * | Drafted, to review with others                                     |
  * |                                                                    |
  * | No new algorithm: everything here calls files.js, key-vault.js and |
  * | signatures.js. No network access here: registerNewKeyPair only     |

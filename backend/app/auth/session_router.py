@@ -18,6 +18,7 @@ def read_session(response: Response,
     response.headers["Cache-Control"] = "no-store"
     user = loaded.user
     return {"id": str(user.id), "pseudonym": user.pseudonym,
+            "name": getattr(user, "username", None) or user.pseudonym,
             "role": getattr(user.role, "value", user.role),
             "csrf_token": loaded.csrf_token}
 

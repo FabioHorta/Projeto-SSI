@@ -1,0 +1,15 @@
+Public URL: https://extraterritorial-pseudoaristocratic-janiece.ngrok-free.dev
+
+$ curl /identity/
+  HTTP 404  -> refused by the ingress (not exposed)
+$ curl /identity/if/admin/
+  HTTP 404  -> refused by the ingress (not exposed)
+$ curl /identity/api/v3/core/users/
+  HTTP 404  -> refused by the ingress (not exposed)
+$ curl /identity/api/v3/admin/system/
+  HTTP 404  -> refused by the ingress (not exposed)
+$ curl /identity/application/o/ssi-file-demo/.well-known/openid-configuration
+  HTTP 200  -> allowed (needed for OIDC login)
+
+Only the routes required for the OIDC login are proxied; the Authentik admin UI and admin API
+are not reachable from the internet.

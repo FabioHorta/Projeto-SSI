@@ -13,7 +13,6 @@ from app.files.permissions import (
     owned_active_files,
     require_file_read,
     require_owner,
-    require_upload_status,
 )
 from app.files.schemas import (
     CONTENT_MAX_BYTES,
@@ -192,9 +191,9 @@ def test_missing_or_malformed_resources_fail_closed():
 
 def test_only_upload_owner_can_query_status():
     upload = UploadRecord(owner_id=OWNER)
-    assert require_upload_status(upload, OWNER) is upload
+    assert require_owner(upload, OWNER) is upload
     with pytest.raises(ResourceNotAccessible):
-        require_upload_status(upload, OTHER)
+        require_owner(upload, OTHER)
 
 
 def test_list_filter_is_owner_scoped_and_active_only():

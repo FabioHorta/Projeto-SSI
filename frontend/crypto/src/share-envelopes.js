@@ -8,7 +8,6 @@
  * |            participant's registered RSA key. Every envelope is     |
  * |            exactly 384 bytes, like the owner-only DEK wrapper.     |
  * |                                                                    |
- * | Drafted, to review with others                                     |
  * |                                                                    |
  * | Design: docs/reviews/SHARING-DELETION-DESIGN.md (v2 shared files). |
  * |                                                                    |
@@ -35,7 +34,7 @@ import {
     SHAMIR_MAX_PARTICIPANTS, SHARED_FILE_FORMAT_VERSION, UUID_RE
 } from './params.js'
 import { LIB_SHARE_BYTES, splitDekLib } from './shamir-library.js'
-import { splitDek, validateSharingParams } from './sharing.js'
+import { validateSharingParams } from './sharing-params.js'
 import { sha256Hex } from './signatures.js'
 
 export const SHARE_COMMITMENT_DOMAIN = 'ssi-share-commitment-v1'
@@ -204,6 +203,7 @@ export async function buildShareEnvelopes({ dek, k, participants, fileId, revisi
     validateSharingParams(k, participants.length)
     checkParticipants(participants)
 
+    const { splitDek } = await import('./sharing.js')
     const shares = await splitDek(dek, k, participants.length)
     return wrapShares(shares, participants, fileId, revision, (share, shareIndex) => {
         if (share[2] !== shareIndex) throw new FormatError('share index mismatch')

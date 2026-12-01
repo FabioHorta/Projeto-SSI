@@ -1,5 +1,6 @@
 """Backend-only authorization code flow and opaque application session issuance."""
 
+import re
 from datetime import datetime, timedelta, timezone
 import secrets
 from ipaddress import ip_address
@@ -166,6 +167,10 @@ def callback(request: Request, db: Session = Depends(get_db), provider: OidcProv
             db.flush()
         if not user.is_active:
             raise HTTPException(403, "Account unavailable.")
+        # Display/lookup name only (sharing by name); identity stays issuer/sub.
+        name = claims.get("preferred_username")
+        if isinstance(name, str) and re.fullmatch(r"[A-Za-z0-9._@-]{1,150}", name) and user.username != name:
+            user.username = name
         raw, _ = create_session(
             db, user, auth_method="oidc", previous_token=request.cookies.get(settings.session_cookie_name), commit=False
         )

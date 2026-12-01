@@ -57,3 +57,56 @@ def test_web_crypto_upload_matches_python_owner_only_contract():
     assert canonical.manifest == vector["canonical_manifest"].encode("utf-8")
     assert canonical.encrypted_metadata == vector["canonical_metadata"].encode("utf-8")
     verifier.verify(owner, parts, canonical)
+
+
+def test_web_crypto_direct_upload_matches_trusted_python_contract(monkeypatch):
+    import hashlib
+    from types import SimpleNamespace
+
+    import pytest
+    import rfc8785
+
+    from app.auth.key_registry import validate_public_jwk
+    from app.files.schemas import ErrorCode
+    from app.files.sharing_schemas import SharedUploadPayload
+    from app.files.sharing_service import SharedFileService, SharedUploadError
+
+    root = Path(__file__).resolve().parents[2]
+    result = subprocess.run(
+        ["node", str(root / "frontend/tests/fixtures/direct-sharing-vector.mjs")],
+        capture_output=True, text=True, encoding="utf-8", timeout=30,
+    )
+    assert result.returncode == 0, "Synthetic direct-sharing Web Crypto vector generation failed."
+    vector = json.loads(result.stdout)
+    submitted = vector["payload"]
+    assert set(submitted) == {
+        "content", "manifest", "signature", "encrypted_metadata", "policy", "recipient_envelopes",
+    }
+    payload = SharedUploadPayload.model_validate({**submitted, "content": decode(submitted["content"])})
+    owner = payload.manifest.owner_id
+    signing_key = validate_public_jwk(vector["signing_jwk"], "ecdsa-signing")
+    trusted = {(owner, UUID(vector["signing_id"]), "ecdsa-signing"): signing_key}
+    for participant in vector["participants"]:
+        trusted[(UUID(participant["id"]), UUID(participant["rsa"]["id"]), "rsa-oaep")] = (
+            validate_public_jwk(participant["rsa"]["public_jwk"], "rsa-oaep")
+        )
+    monkeypatch.setattr("app.files.sharing_service.resolve_public_key",
+                        lambda db, actor, identifier, purpose: trusted.get((actor, identifier, purpose)))
+    service = SharedFileService(db=None, kms=None, storage=None, repository=None)
+    canonical, digest = service._verify_payload(SimpleNamespace(id=owner), payload)
+    assert canonical == vector["canonical_manifest"].encode("utf-8")
+    policy = rfc8785.dumps(payload.policy.model_dump(mode="json"))
+    metadata = rfc8785.dumps(payload.encrypted_metadata.model_dump(mode="json"))
+    assert policy == vector["canonical_policy"].encode("utf-8")
+    assert metadata == vector["canonical_metadata"].encode("utf-8")
+    assert digest == hashlib.sha256(policy).hexdigest() == payload.manifest.policy_digest
+    assert hashlib.sha256(metadata).hexdigest() == payload.manifest.metadata_sha256
+
+    for corrupted in (
+        payload.model_copy(update={"content": b"x" * len(payload.content)}),
+        payload.model_copy(update={"signature": "A" * 86}),
+        payload.model_copy(update={"manifest": payload.manifest.model_copy(update={"policy_digest": "0" * 64})}),
+    ):
+        with pytest.raises(SharedUploadError) as rejected:
+            service._verify_payload(SimpleNamespace(id=owner), corrupted)
+        assert rejected.value.code in {ErrorCode.INVALID_UPLOAD, ErrorCode.REQUEST_FORBIDDEN}

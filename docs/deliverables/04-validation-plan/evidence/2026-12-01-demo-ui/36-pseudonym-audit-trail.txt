@@ -1,0 +1,22 @@
+$ psql -c "select pseudonym, auth_type, email from users where id = 'a4337097-e7e4-4764-99bc-0b46722eaddc'"
+  anon-1foQjBUs5T6vpjTr | PSEUDONYM | email = NULL (no civil identity stored)
+
+$ psql -c "select id, actor_label, action, outcome from audit_log where actor_id = 'a4337097-e7e4-4764-99bc-0b46722eaddc'"
+   183 | anon-1foQjBUs5T6vpjTr | auth.anonymous.login                   | SUCCESS
+   184 | anon-1foQjBUs5T6vpjTr | file.route.get                         | SUCCESS
+   185 | anon-1foQjBUs5T6vpjTr | file.route.get                         | SUCCESS
+   186 | anon-1foQjBUs5T6vpjTr | shared_file.list                       | SUCCESS
+   187 | anon-1foQjBUs5T6vpjTr | file.route.get                         | SUCCESS
+   188 | anon-1foQjBUs5T6vpjTr | shared_file.open_request.list          | SUCCESS
+   189 | anon-1foQjBUs5T6vpjTr | file.route.post                        | SUCCESS
+   190 | anon-1foQjBUs5T6vpjTr | file.route.post                        | SUCCESS
+   191 | anon-1foQjBUs5T6vpjTr | file.upload.completed                  | SUCCESS
+   192 | anon-1foQjBUs5T6vpjTr | file.route.get                         | SUCCESS
+   193 | anon-1foQjBUs5T6vpjTr | auth.logout                            | SUCCESS
+   194 | anon-1foQjBUs5T6vpjTr | auth.anonymous.login                   | SUCCESS
+   195 | anon-1foQjBUs5T6vpjTr | file.route.get                         | SUCCESS
+   196 | anon-1foQjBUs5T6vpjTr | file.route.get                         | SUCCESS
+   197 | anon-1foQjBUs5T6vpjTr | shared_file.list                       | SUCCESS
+   198 | anon-1foQjBUs5T6vpjTr | file.route.get                         | SUCCESS
+   199 | anon-1foQjBUs5T6vpjTr | shared_file.open_request.list          | SUCCESS
+   200 | anon-1foQjBUs5T6vpjTr | auth.logout                            | SUCCESS

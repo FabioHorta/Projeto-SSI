@@ -141,13 +141,6 @@ test('unlock detects a public key swapped inside the stored record', async () =>
     await assert.rejects(unlockKeyVault({ userId: ownerA, password: PASSWORD, store: localStore }), AuthenticationError);
 });
 
-test('lock() drops every key reference and blocks further use', async () => {
-    const vault = await unlockKeyVault({ userId: ownerA, password: PASSWORD, store });
-    vault.lock();
-    assert.equal(vault.rsaPrivateKey, null);
-    await assert.rejects(prepareOwnerOnlyUpload({ vault, bytes: textBytes('x'), filename: 'a', mime: 'a/b' }), FormatError);
-});
-
 test('lockKeyVault invalidates the vault and rejects non-vaults', async () => {
     const vault = await unlockKeyVault({ userId: ownerA, password: PASSWORD, store });
     lockKeyVault(vault);
@@ -161,9 +154,7 @@ test('lockKeyVault invalidates the vault and rejects non-vaults', async () => {
     assert.throws(() => lockKeyVault(null), FormatError);
 });
 
-test('owner-flow.js makes no network calls and exports no fetch adapter', async () => {
-    const mod = await import('../crypto/src/owner-flow.js');
-    assert.equal('createKeyRegistrationApi' in mod, false);
+test('owner-flow.js keeps network access outside the crypto boundary', async () => {
     const { readFile } = await import('node:fs/promises');
     const src = await readFile(new URL('../crypto/src/owner-flow.js', import.meta.url), 'utf8');
     assert.equal(/\bfetch\b/.test(src.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')), false);

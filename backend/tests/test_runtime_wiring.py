@@ -83,3 +83,10 @@ def test_final_me_route_uses_cookie_session_not_legacy_bearer(monkeypatch):
 def test_unsafe_or_incomplete_runtime_configuration_is_rejected(changes):
     with pytest.raises(ValidationError):
         Settings(_env_file=None, **changes)
+
+
+@pytest.mark.parametrize("path", ["/auth/anonymous/challenge", "/auth/anonymous/login", "/auth/anonymous/invitations", "/auth/future-route"])
+def test_all_auth_routes_reject_oversized_bodies(path):
+    with TestClient(create_app()) as client:
+        response = client.post(path, content=b"x" * (16 * 1024 + 1))
+    assert response.status_code == 413

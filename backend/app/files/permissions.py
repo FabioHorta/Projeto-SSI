@@ -86,12 +86,6 @@ def require_owner(resource: ResourceT | None, actor_id: UUID) -> ResourceT:
     return resource
 
 
-def require_upload_status(resource: ResourceT | None, actor_id: UUID) -> ResourceT:
-    """Allow only the initiating owner to inspect a pending/terminal upload."""
-
-    return require_owner(resource, actor_id)
-
-
 def owned_active_files(resources: Iterable[FileT], actor_id: UUID) -> list[FileT]:
     """Defence-in-depth filtering; database queries must still scope by owner."""
 

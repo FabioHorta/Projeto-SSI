@@ -9,7 +9,6 @@
  * |            for the file DEK. Production path for threshold files;  |
  * |            sharing.js stays as the teaching prototype.             |
  * |                                                                    |
- * | Drafted, to review with others (fabio said yes to this, we good).  |
  * |                                                                    |
  * | What the library does and does NOT give us:                        |
  * |  - A share is 33 bytes (32 + 1). The last byte is the library's    |
@@ -30,7 +29,7 @@
 import { combine, split } from '../vendor/shamir-secret-sharing/index.js'
 import { AES_GCM, AES_KEY_LENGTH_BITS, DEK_LENGTH_BYTES, SHAMIR_MAX_PARTICIPANTS } from './params.js'
 import { FormatError } from './errors.js'
-import { validateSharingParams } from './sharing.js'
+import { validateSharingParams } from './sharing-params.js'
 
 // 32-byte secret + 1 byte added by the library
 export const LIB_SHARE_BYTES = DEK_LENGTH_BYTES + 1

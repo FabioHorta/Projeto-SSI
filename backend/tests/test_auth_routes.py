@@ -24,7 +24,7 @@ from app.auth.key_registry import encode64
 from app.auth.tokens import JWT_ALGORITHM, JWT_ISSUER, create_access_token
 from app.config import settings
 from app.db import get_db
-from app.main import app
+from app.main import create_app
 from app.models import AuditLog, Base, User
 
 PW = "Exemplo-Sintetico-123!"
@@ -39,6 +39,17 @@ def _test_url():
     if url:
         return make_url(url)
     return make_url(settings.database_url).set(database=f"{settings.postgres_db}_test")
+
+
+@pytest.fixture(scope="module")
+def prototype_application():
+    previous = settings.allow_password_prototype
+    try:
+        settings.allow_password_prototype = True
+        application = create_app()
+    finally:
+        settings.allow_password_prototype = previous
+    return application
 
 
 @pytest.fixture(scope="session")
@@ -72,7 +83,8 @@ def clean_state(engine):
 
 
 @pytest.fixture
-def client(session_factory):
+def client(session_factory, prototype_application):
+    app = prototype_application
     def override():
         session = session_factory()
         try:
@@ -413,7 +425,8 @@ def test_register_rate_limit(client):
     assert response.status_code == 429 and int(response.headers["retry-after"]) > 0
 
 
-def test_concurrent_registration_same_pseudonym(client):
+def test_concurrent_registration_same_pseudonym(client, prototype_application):
+    app = prototype_application
     name = uname("race")
     barrier = threading.Barrier(2)
 

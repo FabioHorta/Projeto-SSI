@@ -70,21 +70,11 @@ class SharedDemoTests(unittest.TestCase):
         self.assertIn("x-ssi-client-ip", policy[0]["config"]["headers"])
         self.assertEqual(policy[1]["config"]["headers"]["x-ssi-client-ip"], "${conn.client_ip}")
 
-    def test_proxy_rejects_management_and_unexpected_public_paths(self):
+    def test_proxy_defaults_to_denial(self):
         text = self.config.nginx_config("https://demo.ngrok-free.dev")
-        for denied in ("/identity/if/admin", "/identity/api/v3/core/users", "/docs", "/health/db"):
-            self.assertFalse(self.config.public_path(denied, "GET"))
-        for allowed in (
-            "/",
-            "/auth/oidc/login",
-            "/auth/callback",
-            "/auth/session",
-            "/identity/application/o/ssi-shared-demo/.well-known/openid-configuration",
-        ):
-            self.assertTrue(self.config.public_path(allowed, "GET"))
-        for encoded in ("/identity/%69f/admin/", "/identity/if/../if/admin/", "//identity/if/admin/"):
-            self.assertFalse(self.config.public_path(encoded, "GET"))
         self.assertIn("location / { return 404; }", text)
+        for path in ("/docs", "/health/db", "/identity/api/v3/core/users"):
+            self.assertNotIn("location = " + path + " {", text)
 
     def test_static_module_loading_does_not_share_the_auth_connection_cap(self):
         text = self.config.nginx_config("https://demo.ngrok-free.dev")

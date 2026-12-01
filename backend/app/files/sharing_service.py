@@ -75,11 +75,11 @@ class SharedFileService:
             rsa_key = resolve_public_key(self.db, recipient.participant_id, recipient.rsa_key_id, "rsa-oaep")
             if rsa_key is None:
                 raise SharedUploadError(ErrorCode.REQUEST_FORBIDDEN)
-        return canonical_manifest, rfc8785.dumps(policy_dict), policy_digest
+        return canonical_manifest, policy_digest
 
     def upload(self, owner, payload: SharedUploadPayload):
         try:
-            canonical_manifest, canonical_policy, policy_digest = self._verify_payload(owner, payload)
+            canonical_manifest, policy_digest = self._verify_payload(owner, payload)
             manifest = payload.manifest
             manifest_data = manifest.model_dump(mode="json")
             metadata = rfc8785.dumps(payload.encrypted_metadata.model_dump(mode="json"))

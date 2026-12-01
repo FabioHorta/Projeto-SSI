@@ -1,8 +1,37 @@
 """Short-lived workload sessions; provisioning stays outside the normal backend."""
+import json
+from pathlib import Path
 import threading
 import time
 
 from .kms import _JsonHttps, _key_name, _token_value, KmsUnavailable
+
+
+def load_workload_profile(path, policy):
+    """Read one protected AppRole profile and require exactly the expected workload policy."""
+
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("Duplicate profile key")
+            result[key] = value
+        return result
+
+    with Path(path).open("rb") as stream:
+        raw = stream.read(16385)
+    if len(raw) > 16384:
+        raise ValueError("Runtime profile too large")
+    profile = json.loads(raw, object_pairs_hook=unique)
+    if (
+        not isinstance(profile, dict)
+        or set(profile) != {"role_id", "secret_id", "secret_id_accessor", "policy", "max_ttl"}
+        or profile["policy"] != policy
+        or type(profile["max_ttl"]) is not int
+        or not 0 < profile["max_ttl"] <= 3600
+    ):
+        raise ValueError("A workload profile for the expected policy is required")
+    return profile
 
 
 class AppRoleSession(_JsonHttps):

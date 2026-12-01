@@ -6,7 +6,6 @@
  * | purpose:   The closed "collective policy" object of a v2          |
  * |            threshold file and its digest, as decided by Benedita.  |
  * |                                                                    |
- * | Drafted, to review with others.                                    |
  * |                                                                    |
  * |  policy_digest = SHA-256(JCS UTF-8 bytes of the complete policy),  |
  * |  as 64 lowercase hex. The policy holds neither the digest nor any  |
