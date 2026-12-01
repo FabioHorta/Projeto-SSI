@@ -1,7 +1,7 @@
 \documentclass{ssi-report}
 \deliverable{5}{AI Usage Documentation and Critical Analysis}
 \metaitem{Project}{Perdeu-se na Cloud}
-\metaitem{Responsible AI users}{Benedita and Fábio}
+\metaitem{Responsible for AI-assisted product-quality justification}{Benedita and Fábio}
 \metaitem{Independent human critics}{Matilde, Chloe, Alessandra and Daniel}
 \metaitem{Version}{Working draft, 2026-11-27. Human critical review and comparison with original conversations pending.}
 \begin{document}
@@ -13,7 +13,7 @@
 This document describes how AI contributed to the project, the principal instructions and outputs, limitations identified and human review still required. It accompanies the dated interaction records in this directory. It is not a complete automatic chat export and does not include private internal model reasoning or credentials.
 
 
-Only Benedita and Fábio may interact directly with AI for project tasks under the team's fixed role allocation. Other members may implement, inspect, criticise and correct outputs they receive. AI-generated analysis or an additional AI reviewer is not independent human validation. A user's permission to execute a step is not proof that the resulting implementation is correct.
+The original workflow reserved direct AI interaction to Benedita and Fábio. The latest clarification communicated by Daniel allows AI support for all members. Benedita and Fábio remain specifically responsible for AI-assisted product-quality justification. AI-assisted analysis requires personal confirmation before it is entered as human critical review. Authorising a step does not establish that the implementation is correct.
 
 
 The team previously reset the recording boundary so unrelated initial preparation/language requests would be excluded. Existing implementation records begin on 2026-11-20. Do not reconstruct excluded preparation as though it had been recorded contemporaneously. This final consolidation is recorded below because it directly authors the assessed deliverables.
@@ -43,6 +43,7 @@ After generation, specialist owners must verify consistency with the assignment,
 Codex used by Fábio & Infrastructure/adapters/operator tools, integration contracts, tests, diagnostics, CI, documentation and this consolidation & Model/version is not consistently recorded in the original per-session artifacts; do not infer a historical exact model from the current session. \\
 Claude Code (Anthropic, Claude Opus 5.5) used by Fábio & Anonymity/traceability analysis, scoped secret-scanning exception, project and assignment gap analysis, read-path performance changes with benchmark, refactor inventory (not applied), removal and later restoration of the Shamir module (the removal was an AI recommendation, reversed because threshold sharing is required), and this declaration correction & Session record\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}fabio-\allowbreak{}interactions/\allowbreak{}2026-\allowbreak{}11-\allowbreak{}27-\allowbreak{}claude-\allowbreak{}code-\allowbreak{}session.\allowbreak{}md}}. Prompts verbatim, responses summarised. Not disclosed in earlier drafts; corrected 2026-11-27. \\
 OpenAI Codex used by Benedita & Owner-only closed schemas and fail-closed permissions, with tests and a dated record & Scope/evidence comes from the preserved Contract-branch record; no access to her complete private conversation is claimed. \\
+OpenAI Codex used by Daniel & Documentation drafting, comparison of archived AI outputs with source and evidence, and preparation of his review row & 2026-12-01 contribution record\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}daniel-\allowbreak{}documentation-\allowbreak{}review.\allowbreak{}md}}. Personal review confirmation pending. \\
 Additional AI review & Focused source reviews of selected changes and reasoning about edge cases & Supplements tests; cannot be described as a human reviewer or a complete security audit. \\
 \tableend
 \end{longtable}}
@@ -226,11 +227,23 @@ and are proposed as the main ones; the remaining dated records stay as supportin
 \end{enumerate}
 
 
+\subsection{Critical comparison prepared for Daniel's review}
+
+
+\begin{itemize}
+\item \textbf{Fábio's Claude Code metadata-read optimisation.} The recommendation usefully separates metadata browsing from large file reads. The recorded benchmark used service doubles and its initial baseline and double required corrections. Use the regression tests for integrity scope and treat the performance result as illustrative. The proposed acceptance is conditional on verifying the ciphertext on every content release and clearly reporting late content faults.
+\item \textbf{Fábio's Codex audit verifier and checkpoints.} The recorded writer/verifier agreement is supported by successful local verification and tamper fixtures. Sharing serialisation cannot establish independent compatibility. Local signing and separate WORM demonstrations leave external custody, rollback/fork detection and checkpoint freshness unverified. The proposed correction limits the claim to the executed cases and keeps those tests open.
+\end{itemize}
+
+
+Both entries were prepared with Codex in this documentation contribution and await Daniel's own decision and date. The interaction review\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}daniel-\allowbreak{}documentation-\allowbreak{}review.\allowbreak{}md}} links the actual outputs, checks and proposed dispositions.
+
+
 \section{Human review register}
 
 
 {\small
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.276\linewidth}>{\raggedright\arraybackslash}p{0.159\linewidth}>{\raggedright\arraybackslash}p{0.311\linewidth}>{\raggedright\arraybackslash}p{0.112\linewidth}}
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.246\linewidth}>{\raggedright\arraybackslash}p{0.151\linewidth}>{\raggedright\arraybackslash}p{0.324\linewidth}>{\raggedright\arraybackslash}p{0.137\linewidth}}
 \tablestart
 \tableheader{Review area} & \tableheader{Human owner(s)} & \tableheader{Decision, corrections and rationale} & \tableheader{Status} \\
 \tablemid
@@ -240,7 +253,7 @@ Infrastructure, KMS, backup and evidence boundaries & Fábio & To be recorded; a
 Cryptography, representation and sharing/deletion & Alessandra & To be recorded with checked parameters/vectors & Pending \\
 Authentication, schemas, persistence and API & Matilde & To be recorded against actual branch/commit & Pending \\
 Browser UX, key handling and safe rendering & Chloe & To be recorded against actual caller flows & Pending \\
-Threats, audit, adversarial tests and residual risk & Daniel & To be recorded with independent criticism & Pending \\
+Threats, audit, adversarial tests and residual risk & Daniel & Two recorded AI outputs compared with source and evidence\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}daniel-\allowbreak{}documentation-\allowbreak{}review.\allowbreak{}md}}. Proposed dispositions: retain metadata separation with conditions and restrict local audit claims to observed evidence. & Prepared for Daniel's personal decision and date \\
 \tableend
 \end{longtable}}
 

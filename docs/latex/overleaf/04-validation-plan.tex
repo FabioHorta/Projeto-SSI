@@ -2,8 +2,8 @@
 \deliverable{4}{Security Testing and Validation Plan}
 \metaitem{Project}{Perdeu-se na Cloud}
 \metaitem{Coordinator}{Daniel; supporting owners: Alessandra and Matilde; infrastructure evidence: Fábio}
-\metaitem{Version}{Working draft, 2026-11-27. Human review and integrated execution pending.}
-\aideclaration{Fábio used Codex to consolidate planned validation and recorded test evidence. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document. Test procedures and expected outcomes below are plans; they are not invented execution results. See Deliverable 5.}
+\metaitem{Version}{Daniel's documentation contribution, 2026-12-01, based on source revision 8e5a703. Integrated execution status is reported per case.}
+\aideclaration{Fábio used Codex to consolidate planned validation and recorded test evidence. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document. Procedures and expectations are plans; observations have a separate evidence reference. Daniel used OpenAI Codex to prepare his 2026-12-01 contribution. Its scope and human confirmations are recorded in Deliverable 5.}
 \begin{document}
 \makereporttitle
 
@@ -31,7 +31,7 @@ Before testing, confirm endpoint origins and registered callbacks, accounts A/B 
 \section{Scenario catalogue}
 
 
-The T01–T18 identifiers follow the consolidated decisions. T19–T24 organise additional recovery, parser, key-registration, CI and transport checks already required by the accepted design. These are validation proposals, not new functionality commitments.
+The T01–T18 identifiers follow the consolidated decisions. T19–T24 cover recovery, parser, key registration, CI and transport. T25–T27 cover DEC6 audit availability, DEC4 deletion and DEC5 limited institutional sessions.
 
 
 {\small
@@ -63,15 +63,15 @@ T20 — FR-03, SR-11 & Real bounded parser. Test exact and over-limit bodies/par
 T21 — FR-01/02, SR-02/04/16 & Trusted key-registration/version store. Submit attacker's key with victim ID, mismatch RSA/ECDSA association, revoked/unknown versions and unauthorised key replacement. & Ownership/proof/version checks fail closed; no uploaded key is accepted as an identity proof. Historical verification follows documented key history. & Matilde + Alessandra \\
 T22 — SR-07/14 & CI committed to a test branch; controlled invalid syntax, unused/undefined names, synthetic scanner traps and dependency/advisory checks. Verify main rules separately. & Relevant job fails; logs redact findings; proposed code has no application secrets. Required checks block merge only after ruleset enforcement is verified. & Fábio + reviewers \\
 T23 — FR-10, SR-13 & Disposable reachable TLS services and trusted CA material. Test valid chain/name, wrong CA/name, expired candidate and exposed listeners; untrusted forwarding headers. & Intended peer accepted, invalid peers rejected, restricted ports remain unavailable, proxy-derived identity/rate-limit data cannot be forged by arbitrary clients. & Fábio + Matilde \\
-T25 — FR-08, SR-17 & Durable audit interface and contingency store (DEC6, not implemented). Make the audit service unavailable before and during a critical operation; resubmit an existing event ID with identical and with altered content; restore the service. & Events persist in the contingency, new auditable operations are suspended, recovery validates the contingency before resuming; identical replay returns the original receipt; altered replay is rejected and raised as an incident. & Daniel + Matilde \\
-T26 — FR-07, SR-18 & Deletion state machine on isolated disposable KMS/storage (DEC4; owner-only part implemented — see §5; collective quorum expiry and stale approvals not implemented). Let a collective quorum expire; change the revision after approvals; simulate unconfirmed KE destruction; fail S3 cleanup mid-way. & Expired quorum closes without destroying or blocking; stale approvals are invalidated; unconfirmed destruction keeps the file blocked; partial cleanup is \texttt{LIMPEZA\_\allowbreak{}PENDENTE} and \texttt{ELIMINADO} appears only after completion. & Fábio + Daniel \\
-T27 — FR-01, SR-19 & Institutional OIDC session for a user without registered keys (DEC5, not implemented). Attempt list/upload/download before registering keys, then register and retry. & File operations are denied while the session is limited; after audited key association they are allowed. & Matilde + Chloe \\
+T25 — FR-08, SR-17 & Durable audit interface and contingency store in an isolated DEC6 fixture. Make the audit service unavailable before and during a critical operation; resubmit an existing event ID with identical and with altered content; restore the service. & Events persist in the contingency, new auditable operations are suspended, recovery validates the contingency before resuming; identical replay returns the original receipt; altered replay is rejected and raised as an incident. & Daniel + Matilde \\
+T26 — FR-07, SR-18 & DEC4 deletion state machine on isolated disposable KMS/storage with owner-only and collective fixtures. Let a collective quorum expire; change the revision after approvals; simulate unconfirmed KE destruction; fail S3 cleanup mid-way. & Expired quorum closes without destroying or blocking; stale approvals are invalidated; unconfirmed destruction keeps the file blocked; partial cleanup is \texttt{LIMPEZA\_\allowbreak{}PENDENTE} and \texttt{ELIMINADO} appears only after completion. & Fábio + Daniel \\
+T27 — FR-01, SR-19 & Institutional OIDC session for a user without registered keys (DEC5). Attempt list/upload/download before registering keys, then register and retry. & File operations are denied while the session is limited; after audited key association they are allowed. & Matilde + Chloe \\
 T24 — FR-03/04, SR-02/11 & Shared synthetic vector and actual browser/Python crypto implementations. Test canonical bytes, raw/DER signature conversion, digests, padding, duplicate JSON fields, invalid Unicode/sparse arrays and OAEP parameters. & Implementations agree on exact bytes and reject negative cases; do not infer full JCS conformance from ASCII examples or gate fixtures. & Alessandra + Benedita + Chloe \\
 \tableend
 \end{longtable}}
 
 
-\textbf{Integrated execution status:} T01–T24 are \textbf{NOT EXECUTED as complete scenarios} in this consolidated report. Existing partial evidence is listed below. Owners must replace that statement with per-scenario dated results only after actual execution; some integration dependencies are known missing, but no unattempted execution is labelled BLOCKED merely to imply it was tried.
+\textbf{Execution status:} the per-requirement matrix\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}TRACEABILITY.\allowbreak{}md}} records partial observations, the failed T11 logout assertion and unexecuted complete cases. Section 5 identifies the original logs and their scope.
 
 
 \section{Requirements-to-tests coverage}
@@ -106,10 +106,43 @@ SR-17 / SR-18 / SR-19 & T25; T26; T27 respectively (added 2026-11-27 from DEC4�
 \end{longtable}}
 
 
-This table demonstrates planned coverage, not passed coverage. Daniel should review whether each procedure adequately challenges the corresponding requirement and attack scenarios in Deliverable 2.
+Each SR links to a procedure in §3. Every AT-01 through AT-16 maps to a requirement, mechanism and negative case in the traceability matrix\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}TRACEABILITY.\allowbreak{}md}}. For detailed preconditions, explicit pass/fail criteria and observations for all 19 SR, use the same matrix.
+
+
+\subsection{Daniel's audit validation}
+
+\sectionauthors{Daniel (with declared AI assistance)}{pending}
+
+
+Use isolated fixtures throughout. The verifier's signer key and last accepted external commitment must be provisioned from a different trust boundary from the system under test.
+
+
+{\small
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.331\linewidth}>{\raggedright\arraybackslash}p{0.311\linewidth}>{\raggedright\arraybackslash}p{0.244\linewidth}}
+\tablestart
+\tableheader{Procedure and scope} & \tableheader{Pass and fail criteria} & \tableheader{Evidence} \\
+\tablemid
+\endhead
+T15 / SR-10 / AT-08 — verify a known good chain, then compare fixtures with an inconsistent record and a missing middle event. & Pass if the valid chain verifies and the invalid copies identify the failing row or link. Fail if an invalid copy verifies. & Executed in the disposable audit check. \\
+T15 / SR-10, SR-16 / AT-08, AT-12 — independently retain checkpoint N, observe a valid extension, then present fixture snapshots with an omitted anchored tail, an old reference, an inconsistent fork or a wrong key. & Pass if the extension verifies, covered inconsistencies show failure, and stale/missing evidence or unanchored tail is reported as such. Fail if a rollback or divergent anchored history is accepted as current. & Local signature and chain verification recorded. Complete external case unexecuted. \\
+T15/T17 / SR-08, SR-10 / AT-08, AT-11 — configure isolated write-only and verifier roles; verify writer insertion, duplicate/replacement/deletion denial and reader availability. & Pass if a legitimately signed commitment is independently visible and the uploader cannot update/delete/upsert it. Fail if the writer replaces/removes it or a conflicting observation is reported as current. & WORM retention demo executed in MinIO. Hosted Supabase and independent reader case unverified. \\
+T12/T15 / FR-02, SR-10, SR-14 / AT-14 — use the same synthetic pseudonymous credential in two fresh sessions, record allowed activities, compare the ledger's actor ID and scoped view, and use an unauthorised viewer as a negative control. & Pass if activities bind consistently to the credential, with no protected identity/content leak or unauthorised view. Fail on identity drift, disclosure or excess access. & Re-login continuity, a reduced audit view and role controls are recorded. Complete cross-operation data minimisation unverified. \\
+T13/T25 / SR-12, SR-17 / AT-15 — use controlled audit availability fixtures before and after a critical intent. Record operation state, durable contingency, resumption and matching/conflicting event-ID receipts. & Pass if no success is unaudited, the contingency survives restart and is validated before resumption, and conflicting IDs produce an incident. Fail on loss, silent conflict or premature success. & Transactional tests support a subset. Complete E2E case unexecuted. \\
+T16 / SR-10, SR-12 / AT-08, AT-15 — control verifier clock, phase completion, checkpoint visibility and monitor heartbeat. & Pass if the visible health state changes and alerts identify the stale checkpoint, unmatched intent and missing monitor within configured intervals. Fail if silence is reported as healthy. & Complete timed acceptance case unexecuted. \\
+\tableend
+\end{longtable}}
+
+
+Evidence review\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}EVIDENCE-\allowbreak{}REVIEW.\allowbreak{}md}} · Threat scenarios\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}02-\allowbreak{}requirements-\allowbreak{}threat-\allowbreak{}model/\allowbreak{}REPORT.\allowbreak{}md}}
 
 
 \section{Available partial evidence}
+
+
+The 2026-11-30 evidence collection\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}11-\allowbreak{}30/\allowbreak{}INDEX.\allowbreak{}md}} records 404 backend passes and 25 subtests, 82 frontend passes, 78 infrastructure cases and 25 security cases discovered (20 passed, five skipped). Its 25/25 owner-only integration checks ran against disposable PostgreSQL, MinIO and OpenBao. The collection states its revision had local changes.
+
+
+The later evidence review\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}EVIDENCE-\allowbreak{}REVIEW.\allowbreak{}md}} covers the December browser runs, controls and suites. It includes a failed logout assertion, passing threshold and audit-role controls, verifier detection of modified/missing middle events, a local signed checkpoint, WORM retention checks, and completed shared deletion outcomes. The newest suite logs record 425 backend passes plus 25 subtests and 99 frontend passes. Bandit timed out and therefore provides no verdict. Exact final-revision execution remains unverified because Docker is unavailable to run the collector in the documentation review environment.
 
 
 {\small
@@ -122,7 +155,7 @@ Crypto integration, 2026-11-27\footnote{Repository file: \texttt{docs/\allowbrea
 Lifecycle workers and read path, 2026-11-27 (\texttt{backend/\allowbreak{}tests/\allowbreak{}test\_\allowbreak{}file\_\allowbreak{}lifecycle\_\allowbreak{}workers.\allowbreak{}py}, \texttt{test\_\allowbreak{}owner\_\allowbreak{}file\_\allowbreak{}service.\allowbreak{}py}, \texttt{test\_\allowbreak{}kms\_\allowbreak{}workloads.\allowbreak{}py}, \texttt{test\_\allowbreak{}audit\_\allowbreak{}checkpoints.\allowbreak{}py}) & 382 backend tests and 25 subtests passed with disposable PostgreSQL 17; Alembic upgrade/downgrade/upgrade passed. Covers provisioner scope and retry spacing, full owner-only deletion with audit order, unconfirmed KE destruction and cleanup, stale leases, wrong owner, audit failure, tampered stored artifacts and paginated listing. & Real KMS/storage (doubles used), collective deletion, the signed deletion request/route, T25 or T27. \\
 Real-service E2E, 2026-11-27 (\texttt{infra/\allowbreak{}e2e-\allowbreak{}owner-\allowbreak{}flow.\allowbreak{}py}) & 21/21 checks against real disposable PostgreSQL, MinIO (TLS) and OpenBao (TLS) with the real migrations, restricted grants and workload policies: partial T01 (API-level), T04 (cross-user), T06/T11-adjacent CSRF denial, T09/T26 owner-only deletion, T17 (web role cannot advance deletion). Found and fixed a privilege bug. & Browser crypto, OIDC login, tampering through the UI, restore/backup (T10), collective sharing/deletion. \\
 Isolated file deployment, 2026-11-27 (infra/FILE-DEMO.md\footnote{Repository file: \texttt{infra/\allowbreak{}FILE-\allowbreak{}DEMO.\allowbreak{}md}}) & Through the HTTPS ingress: upload 202 → provisioner → 201, byte-identical download, test files not served; deletion requested by the web role completed to \texttt{DELETED} by the deleter container. & Same browser/OIDC limits; a single-share demo OpenBao is not the project custody model. \\
-Live file deployment scenarios, 2026-11-29 (\texttt{infra/\allowbreak{}file-\allowbreak{}demo.\allowbreak{}py scenario envelopes} / \texttt{worm}) & \textbf{Envelopes:} three participants' RSA-encrypted shares Transit-protected under one file KE. Each unwraps only its own; one envelope presented as another participant's is refused by OpenBao; after the deleter destroys the KE, 3/3 envelopes are unreadable. \textbf{WORM anchor:} a signed-checkpoint placeholder is written once; rewriting is refused. The MinIO administrator's delete, governance-bypass delete and retention shortening are all refused ("Object is WORM protected"); the original bytes are intact. Backend suite: 404 passed, including the deletion provisioning-grace and KE re-confirmation tests. & Real sharing routes, policies, approvals and quorum (not implemented); checkpoint creation and signing (Daniel). The automated E2E could not run on this PC because Norton Web Shield intercepted the random test ports. \\
+Live file deployment scenarios, 2026-11-29 (\texttt{infra/\allowbreak{}file-\allowbreak{}demo.\allowbreak{}py scenario envelopes} / \texttt{worm}) & \textbf{Envelopes:} three participants' RSA-encrypted shares Transit-protected under one file KE. Each unwraps only its own; one envelope presented as another participant's is refused by OpenBao; after the deleter destroys the KE, 3/3 envelopes are unreadable. \textbf{WORM anchor:} a signed-checkpoint placeholder is written once; rewriting is refused. The MinIO administrator's delete, governance-bypass delete and retention shortening are all refused ("Object is WORM protected"); the original bytes are intact. Backend suite: 404 passed, including the deletion provisioning-grace and KE re-confirmation tests. & That run did not cover real sharing routes/quorum or signed checkpoint verification. Later scoped evidence appears above. \\
 Backend completion, 2026-11-27\footnote{Repository file: \texttt{docs/\allowbreak{}reviews/\allowbreak{}BACKEND-\allowbreak{}COMPLETION-\allowbreak{}VALIDATION-\allowbreak{}2026-\allowbreak{}11-\allowbreak{}27.\allowbreak{}md}} & 355 backend tests and 24 subtests passed with disposable PostgreSQL, including auth/session tests, concurrency, atomic audit rollback and actual secure-table grants; fresh Alembic upgrade and Linux image build passed. & Live Authentik/browser flow, real MinIO/OpenBao orchestration, provisioner handoff, sharing/deletion or independent human acceptance. \\
 Storage adapter record, 2026-11-25\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}fabio-\allowbreak{}interactions/\allowbreak{}2026-\allowbreak{}11-\allowbreak{}25-\allowbreak{}storage-\allowbreak{}adapter.\allowbreak{}md}} & 14 isolated tests; recorded real restricted MinIO synthetic put/get/duplicate/delete checks. & Browser encryption, user auth, persistent upload orchestration or full T01. \\
 Benedita's Contract branch record, 2026-11-25 & 21 schema/owner-policy tests recorded at Contract 67562b6; modules are also in main's later test aggregate. & Signature verification, streaming parser, OIDC, ORM or complete T04/T20. \\
@@ -163,12 +196,12 @@ Failure/limitation and next action & To be supplied \\
 \section{First demo acceptance and remaining work}
 
 
-The initial demo should show one real OIDC session, browser encryption, verified persistent owner upload, durable basic audit, authorised download and identical decrypted bytes. A second user is denied; tampering is rejected; pending/failure states remain truthful. \textbf{Status, 2026-11-27 (later):} at API level (no browser), real-service tests achieved persistent owner upload, durable basic audit, authorised download with identical bytes, second-user denial and truthful pending states. Still to achieve for the demo: a real OIDC session into the file deployment, browser encryption/decryption, and tampering rejection observed through the UI.
+The initial demo should show one real OIDC session, browser encryption, verified persistent owner upload, durable basic audit, authorised download and identical decrypted bytes. A second user is denied; tampering is rejected; pending/failure states remain truthful. \textbf{Status, 2026-12-01:} the archived API and browser runs demonstrate those flows in their tested environments, including real OIDC and rejection of changed stored content. The archived later logout failure remains open.
 
 
-Before submission, Daniel reviews the complete catalogue, specialists correct procedures and add meaningful fixtures, and the team attaches selected actual evidence while preserving unexecuted plans for sharing/deletion/pseudonymity. Define the tests even if those features are not implemented. Human review and implementation gaps must remain visible.
+Daniel's matrix and audit procedures are prepared for team review. The handoff identifies evidence and controls that require development, execution or human confirmation. Handoff\footnote{Repository file: \texttt{docs/\allowbreak{}sprints/\allowbreak{}DANIEL-\allowbreak{}HANDOFF.\allowbreak{}md}}
 
 
-The isolated shared HTTPS authentication demonstration passes automated browser login/logout and human confirmation; it does not expose file operations (\texttt{infra/\allowbreak{}SHARED-\allowbreak{}HTTPS-\allowbreak{}DEMO.\allowbreak{}md}).
+The earlier isolated HTTPS authentication demo\footnote{Repository file: \texttt{infra/\allowbreak{}SHARED-\allowbreak{}HTTPS-\allowbreak{}DEMO.\allowbreak{}md}} recorded browser login/logout on its authentication-only deployment. That run does not resolve the later full-demo logout failure.
 
 \end{document}
