@@ -1,0 +1,1082 @@
+[
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/auth/session",
+    "status": 401
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/auth/oidc/login",
+    "status": 302
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/identity/application/o/authorize/",
+    "status": 302
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/identity/if/flow/default-authentication-flow/",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/identity/static/dist/assets/images/flow_background.jpg",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/identity/static/dist/assets/images/flow_background.jpg",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/identity/static/dist/assets/fonts/RedHat/RedHatTextVF-37QOC4QK.woff2",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/identity/static/dist/assets/icons/icon_left_brand.svg",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/identity/static/dist/assets/fonts/RedHat/RedHatDisplayVF-YX4W6Q4M.woff2",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/identity/api/v3/flows/executor/default-authentication-flow/",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/identity/static/dist/assets/fonts/RedHat/RedHatTextVF-Italic-BQAR6ZIH.woff2",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "POST",
+    "path": "/identity/api/v3/flows/executor/default-authentication-flow/",
+    "status": 302
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/identity/api/v3/flows/executor/default-authentication-flow/",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "POST",
+    "path": "/identity/api/v3/flows/executor/default-authentication-flow/",
+    "status": 302
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/identity/api/v3/flows/executor/default-authentication-flow/",
+    "status": 302
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/identity/api/v3/flows/executor/default-authentication-flow/",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/identity/application/o/authorize/",
+    "status": 302
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/auth/callback",
+    "status": 303
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/auth/session",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "POST",
+    "path": "/auth/keys/challenge",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "POST",
+    "path": "/auth/keys",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/files",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/shared-files",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/shared-files",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/open-requests",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/auth/session",
+    "status": 401
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/auth/oidc/login",
+    "status": 302
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/identity/application/o/authorize/",
+    "status": 302
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/identity/if/flow/default-authentication-flow/",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/identity/static/dist/assets/images/flow_background.jpg",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/identity/static/dist/assets/images/flow_background.jpg",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/identity/static/dist/assets/fonts/RedHat/RedHatTextVF-37QOC4QK.woff2",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/identity/static/dist/assets/fonts/RedHat/RedHatDisplayVF-YX4W6Q4M.woff2",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/identity/static/dist/assets/icons/icon_left_brand.svg",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/identity/api/v3/flows/executor/default-authentication-flow/",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/identity/static/dist/assets/fonts/RedHat/RedHatTextVF-Italic-BQAR6ZIH.woff2",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "POST",
+    "path": "/identity/api/v3/flows/executor/default-authentication-flow/",
+    "status": 302
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/identity/api/v3/flows/executor/default-authentication-flow/",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "POST",
+    "path": "/identity/api/v3/flows/executor/default-authentication-flow/",
+    "status": 302
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/identity/api/v3/flows/executor/default-authentication-flow/",
+    "status": 302
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/identity/api/v3/flows/executor/default-authentication-flow/",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/identity/application/o/authorize/",
+    "status": 302
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/auth/callback",
+    "status": 303
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/auth/session",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "POST",
+    "path": "/auth/keys/challenge",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "POST",
+    "path": "/auth/keys",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/files",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/shared-files",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/shared-files",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/open-requests",
+    "status": 200
+  },
+  {
+    "actor": "C",
+    "method": "GET",
+    "path": "/",
+    "status": 200
+  },
+  {
+    "actor": "C",
+    "method": "GET",
+    "path": "/auth/session",
+    "status": 401
+  },
+  {
+    "actor": "C",
+    "method": "POST",
+    "path": "/auth/anonymous/challenge",
+    "status": 200
+  },
+  {
+    "actor": "C",
+    "method": "POST",
+    "path": "/auth/anonymous/login",
+    "status": 200
+  },
+  {
+    "actor": "C",
+    "method": "GET",
+    "path": "/auth/session",
+    "status": 200
+  },
+  {
+    "actor": "C",
+    "method": "GET",
+    "path": "/files",
+    "status": 200
+  },
+  {
+    "actor": "C",
+    "method": "GET",
+    "path": "/shared-files",
+    "status": 200
+  },
+  {
+    "actor": "C",
+    "method": "GET",
+    "path": "/shared-files",
+    "status": 200
+  },
+  {
+    "actor": "C",
+    "method": "GET",
+    "path": "/open-requests",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "POST",
+    "path": "/files",
+    "status": 202
+  },
+  {
+    "actor": "A",
+    "method": "POST",
+    "path": "/files",
+    "status": 201
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/files",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/files/796a5e9c-5558-4456-9eb7-9919dba5593f",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/files/796a5e9c-5558-4456-9eb7-9919dba5593f/content",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/auth/keys/directory",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/auth/keys/directory/7cfd4f3e-97bb-43ac-934d-91710da13886",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "POST",
+    "path": "/shared-files",
+    "status": 202
+  },
+  {
+    "actor": "A",
+    "method": "POST",
+    "path": "/shared-files",
+    "status": 201
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/shared-files",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/shared-files",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/shared-files/92ac2aad-0437-44a9-862a-9c163b57f81f/metadata",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/auth/keys/directory/7cfd4f3e-97bb-43ac-934d-91710da13886",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/shared-files/92ac2aad-0437-44a9-862a-9c163b57f81f/direct-envelope",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/shared-files/92ac2aad-0437-44a9-862a-9c163b57f81f/content",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/shared-files/92ac2aad-0437-44a9-862a-9c163b57f81f/metadata",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/auth/keys/directory/7cfd4f3e-97bb-43ac-934d-91710da13886",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/shared-files/92ac2aad-0437-44a9-862a-9c163b57f81f/direct-envelope",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/shared-files/92ac2aad-0437-44a9-862a-9c163b57f81f/content",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/auth/keys/directory/7cfd4f3e-97bb-43ac-934d-91710da13886",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/auth/keys/directory",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/auth/keys/directory",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "POST",
+    "path": "/shared-files",
+    "status": 202
+  },
+  {
+    "actor": "A",
+    "method": "POST",
+    "path": "/shared-files",
+    "status": 201
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/shared-files",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/open-requests",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/shared-files/3e30e6e7-e001-40b2-bd9f-42f9863a87a2/metadata",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/auth/keys/directory/7cfd4f3e-97bb-43ac-934d-91710da13886",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "POST",
+    "path": "/shared-files/3e30e6e7-e001-40b2-bd9f-42f9863a87a2/open-requests",
+    "status": 201
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/shared-files/3e30e6e7-e001-40b2-bd9f-42f9863a87a2/metadata",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/auth/keys/directory/7cfd4f3e-97bb-43ac-934d-91710da13886",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/shared-files/3e30e6e7-e001-40b2-bd9f-42f9863a87a2/share-envelope",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "POST",
+    "path": "/open-requests/74d32550-c193-4051-b444-13cadf0d44d4/approvals",
+    "status": 201
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/shared-files",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/open-requests",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/open-requests/74d32550-c193-4051-b444-13cadf0d44d4",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/shared-files",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/open-requests",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/shared-files/3e30e6e7-e001-40b2-bd9f-42f9863a87a2/metadata",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/auth/keys/directory/7cfd4f3e-97bb-43ac-934d-91710da13886",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/shared-files/3e30e6e7-e001-40b2-bd9f-42f9863a87a2/share-envelope",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "POST",
+    "path": "/open-requests/74d32550-c193-4051-b444-13cadf0d44d4/approvals",
+    "status": 201
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/shared-files",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/open-requests/74d32550-c193-4051-b444-13cadf0d44d4",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/open-requests",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/open-requests/74d32550-c193-4051-b444-13cadf0d44d4/bundle",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/shared-files/3e30e6e7-e001-40b2-bd9f-42f9863a87a2/content",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/shared-files/3e30e6e7-e001-40b2-bd9f-42f9863a87a2/metadata",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/auth/keys/directory/7cfd4f3e-97bb-43ac-934d-91710da13886",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "POST",
+    "path": "/shared-files/3e30e6e7-e001-40b2-bd9f-42f9863a87a2/open-requests",
+    "status": 201
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/shared-files/3e30e6e7-e001-40b2-bd9f-42f9863a87a2/metadata",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/auth/keys/directory/7cfd4f3e-97bb-43ac-934d-91710da13886",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/shared-files/3e30e6e7-e001-40b2-bd9f-42f9863a87a2/share-envelope",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "POST",
+    "path": "/open-requests/bfbcff1f-1591-418f-ab57-694f7d40ff1f/approvals",
+    "status": 201
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/shared-files",
+    "status": 200
+  },
+  {
+    "actor": "C",
+    "method": "GET",
+    "path": "/shared-files",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/open-requests",
+    "status": 200
+  },
+  {
+    "actor": "C",
+    "method": "GET",
+    "path": "/open-requests",
+    "status": 200
+  },
+  {
+    "actor": "C",
+    "method": "GET",
+    "path": "/shared-files/3e30e6e7-e001-40b2-bd9f-42f9863a87a2/metadata",
+    "status": 200
+  },
+  {
+    "actor": "C",
+    "method": "GET",
+    "path": "/auth/keys/directory/7cfd4f3e-97bb-43ac-934d-91710da13886",
+    "status": 200
+  },
+  {
+    "actor": "C",
+    "method": "GET",
+    "path": "/shared-files/3e30e6e7-e001-40b2-bd9f-42f9863a87a2/share-envelope",
+    "status": 200
+  },
+  {
+    "actor": "C",
+    "method": "POST",
+    "path": "/open-requests/bfbcff1f-1591-418f-ab57-694f7d40ff1f/approvals",
+    "status": 201
+  },
+  {
+    "actor": "C",
+    "method": "GET",
+    "path": "/shared-files",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/open-requests/bfbcff1f-1591-418f-ab57-694f7d40ff1f",
+    "status": 200
+  },
+  {
+    "actor": "C",
+    "method": "GET",
+    "path": "/open-requests",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/open-requests/bfbcff1f-1591-418f-ab57-694f7d40ff1f/bundle",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/shared-files/3e30e6e7-e001-40b2-bd9f-42f9863a87a2/content",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/auth/keys/directory/7cfd4f3e-97bb-43ac-934d-91710da13886",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/auth/keys/directory",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/auth/keys/directory",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "POST",
+    "path": "/shared-files",
+    "status": 202
+  },
+  {
+    "actor": "A",
+    "method": "POST",
+    "path": "/shared-files",
+    "status": 201
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/shared-files",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/open-requests",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/shared-files/8c5e7a87-b7c4-4835-b58d-33e6e20b3369/metadata",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/auth/keys/directory/7cfd4f3e-97bb-43ac-934d-91710da13886",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "POST",
+    "path": "/shared-files/8c5e7a87-b7c4-4835-b58d-33e6e20b3369/open-requests",
+    "status": 201
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/shared-files/8c5e7a87-b7c4-4835-b58d-33e6e20b3369/metadata",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/auth/keys/directory/7cfd4f3e-97bb-43ac-934d-91710da13886",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/shared-files/8c5e7a87-b7c4-4835-b58d-33e6e20b3369/share-envelope",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "POST",
+    "path": "/open-requests/f4d2b6e4-26f7-4ec4-989b-b599bf6df442/approvals",
+    "status": 201
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/shared-files",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/open-requests",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/open-requests/f4d2b6e4-26f7-4ec4-989b-b599bf6df442",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/shared-files",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/open-requests",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/shared-files/8c5e7a87-b7c4-4835-b58d-33e6e20b3369/metadata",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/auth/keys/directory/7cfd4f3e-97bb-43ac-934d-91710da13886",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/shared-files/8c5e7a87-b7c4-4835-b58d-33e6e20b3369/share-envelope",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "POST",
+    "path": "/open-requests/f4d2b6e4-26f7-4ec4-989b-b599bf6df442/approvals",
+    "status": 201
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/shared-files",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/open-requests/f4d2b6e4-26f7-4ec4-989b-b599bf6df442",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "GET",
+    "path": "/open-requests",
+    "status": 200
+  },
+  {
+    "actor": "C",
+    "method": "GET",
+    "path": "/shared-files",
+    "status": 200
+  },
+  {
+    "actor": "C",
+    "method": "GET",
+    "path": "/open-requests",
+    "status": 200
+  },
+  {
+    "actor": "C",
+    "method": "GET",
+    "path": "/shared-files/8c5e7a87-b7c4-4835-b58d-33e6e20b3369/metadata",
+    "status": 200
+  },
+  {
+    "actor": "C",
+    "method": "GET",
+    "path": "/auth/keys/directory/7cfd4f3e-97bb-43ac-934d-91710da13886",
+    "status": 200
+  },
+  {
+    "actor": "C",
+    "method": "GET",
+    "path": "/shared-files/8c5e7a87-b7c4-4835-b58d-33e6e20b3369/share-envelope",
+    "status": 200
+  },
+  {
+    "actor": "C",
+    "method": "POST",
+    "path": "/open-requests/f4d2b6e4-26f7-4ec4-989b-b599bf6df442/approvals",
+    "status": 201
+  },
+  {
+    "actor": "C",
+    "method": "GET",
+    "path": "/shared-files",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/open-requests/f4d2b6e4-26f7-4ec4-989b-b599bf6df442",
+    "status": 200
+  },
+  {
+    "actor": "C",
+    "method": "GET",
+    "path": "/open-requests",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/open-requests/f4d2b6e4-26f7-4ec4-989b-b599bf6df442/bundle",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/shared-files/8c5e7a87-b7c4-4835-b58d-33e6e20b3369/content",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/files/796a5e9c-5558-4456-9eb7-9919dba5593f",
+    "status": 200
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/files/796a5e9c-5558-4456-9eb7-9919dba5593f/content",
+    "status": 503
+  },
+  {
+    "actor": "A",
+    "method": "POST",
+    "path": "/files/796a5e9c-5558-4456-9eb7-9919dba5593f/deletion",
+    "status": 202
+  },
+  {
+    "actor": "A",
+    "method": "GET",
+    "path": "/files",
+    "status": 200
+  },
+  {
+    "actor": "C",
+    "method": "POST",
+    "path": "/auth/logout",
+    "status": 204
+  },
+  {
+    "actor": "C",
+    "method": "POST",
+    "path": "/auth/anonymous/challenge",
+    "status": 200
+  },
+  {
+    "actor": "C",
+    "method": "POST",
+    "path": "/auth/anonymous/login",
+    "status": 200
+  },
+  {
+    "actor": "C",
+    "method": "GET",
+    "path": "/auth/session",
+    "status": 200
+  },
+  {
+    "actor": "C",
+    "method": "GET",
+    "path": "/files",
+    "status": 200
+  },
+  {
+    "actor": "C",
+    "method": "GET",
+    "path": "/shared-files",
+    "status": 200
+  },
+  {
+    "actor": "C",
+    "method": "GET",
+    "path": "/shared-files",
+    "status": 200
+  },
+  {
+    "actor": "C",
+    "method": "GET",
+    "path": "/open-requests",
+    "status": 200
+  },
+  {
+    "actor": "B",
+    "method": "POST",
+    "path": "/auth/logout",
+    "status": 204
+  }
+]

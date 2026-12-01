@@ -11,7 +11,9 @@ const out = process.argv[2] || 'docs/deliverables/04-validation-plan/evidence/20
 const secretDir = 'secrets/file-demo/browser-evidence'
 fs.mkdirSync(out, { recursive: true })
 const users = JSON.parse(fs.readFileSync('secrets/file-demo/oidc.json', 'utf8')).users
-const accountNames = { A: 'ssi-file-demo-user-provafabio', B: 'ssi-file-demo-user-provabenedita' }
+// E2E_ACCOUNT_SUFFIX selects a fresh pair of synthetic accounts and browser profiles (per-owner quotas fill up across runs).
+const suffix = process.env.E2E_ACCOUNT_SUFFIX || ''
+const accountNames = { A: 'ssi-file-demo-user-provafabio' + suffix, B: 'ssi-file-demo-user-provabenedita' + suffix }
 const invitation = fs.readFileSync(path.join(secretDir, 'invitation.txt'), 'utf8').trim()
 const passwordFile = path.join(secretDir, 'local-passwords.json')
 const passwords = fs.existsSync(passwordFile) ? JSON.parse(fs.readFileSync(passwordFile)) :
@@ -36,7 +38,7 @@ async function shot(actor, name) {
         mask: [actors[actor].page.locator('input[type="password"], input[placeholder="One-time invitation"]')], maskColor: '#153c32' })
 }
 async function contextFor(name) {
-    const context = await chromium.launchPersistentContext(path.resolve(secretDir, 'profile-' + name), {
+    const context = await chromium.launchPersistentContext(path.resolve(secretDir, 'profile-' + name + suffix), {
         headless: true, ignoreHTTPSErrors: true, extraHTTPHeaders: NGROK,
         acceptDownloads: true, viewport: { width: 1440, height: 1100 }
     })

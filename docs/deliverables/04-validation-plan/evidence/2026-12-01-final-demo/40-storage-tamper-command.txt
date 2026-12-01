@@ -1,0 +1,1 @@
+Attacker with MinIO administrator access flipped 1 bit at byte 20 of object files/796a5e9c-5558-4456-9eb7-9919dba5593f/1/content.bin

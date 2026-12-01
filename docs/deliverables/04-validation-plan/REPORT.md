@@ -54,7 +54,7 @@ The T01–T18 identifiers follow the consolidated decisions. T19–T24 cover rec
 | T27 — FR-01, SR-19 | Institutional OIDC session for a user without registered keys (DEC5). Attempt list/upload/download before registering keys, then register and retry. | File operations are denied while the session is limited; after audited key association they are allowed. | Matilde + Chloe |
 | T24 — FR-03/04, SR-02/11 | Shared synthetic vector and actual browser/Python crypto implementations. Test canonical bytes, raw/DER signature conversion, digests, padding, duplicate JSON fields, invalid Unicode/sparse arrays and OAEP parameters. | Implementations agree on exact bytes and reject negative cases; do not infer full JCS conformance from ASCII examples or gate fixtures. | Alessandra + Benedita + Chloe |
 
-**Execution status:** section 4.2 maps the per-requirement observations, the T11 logout outcome (an earlier harness failure, since rerun) and the unexecuted complete cases. Section 5 identifies the recorded environments and their scope.
+**Execution status:** section 4.2 maps the per-requirement observations, the T11 logout outcome (an earlier harness failure; the final browser run passed) and the unexecuted complete cases. Section 5 identifies the recorded environments and their scope.
 
 ## 4. Requirements-to-tests coverage
 
@@ -142,7 +142,7 @@ The linked files are archived observations. Where a single requirement relies on
 
 **Criteria.** Pass if a fresh valid proof has one effect and stale/invalid authority is rejected. Fail on repeated effect or successful post-logout use.
 
-**Observation.** PASS for logout and revoked-cookie replay at the HTTP level. A later run with five synthetic OIDC identities completed login, invalid-CSRF denial, logout and old-cookie replay (401 each time). The earlier browser FAIL came from the test harness: its replay request also carried the browser profile's newer cookies. The test now replays from an isolated request context. A browser rerun of that case is still pending. The same run found a login defect. When an identity's display name was already held by another issuer/sub, the callback failed with 503. It now leaves the name unset and has a regression test. [89-security-probes.txt](evidence/2026-12-01-complete-demo/89-security-probes.txt) · [results.json](evidence/2026-12-01-complete-demo/results.json) · [demo-login.txt](evidence/2026-11-30/demo-login.txt) · [controls-results.json](evidence/2026-12-01-complete-demo/controls-results.json)
+**Observation.** PASS. In the final browser run all 26 checks passed, including old-cookie replay after logout (401) ([final-demo results](evidence/2026-12-01-final-demo/results.json)). An HTTP run with five synthetic OIDC identities also passed login, invalid-CSRF denial, logout and replay. The earlier browser FAIL came from the test harness. The persistent profile kept `__Host-session` cookies for two origins, and the check picked a still-valid session from the other origin. The check now reads only the tested origin's cookie. The HTTP run also found a login defect. When an identity's display name was already held by another issuer/sub, the callback failed with 503. It now leaves the name unset and has a regression test. [89-security-probes.txt](evidence/2026-12-01-complete-demo/89-security-probes.txt) · [results.json](evidence/2026-12-01-complete-demo/results.json) · [demo-login.txt](evidence/2026-11-30/demo-login.txt) · [controls-results.json](evidence/2026-12-01-complete-demo/controls-results.json)
 
 #### SR-06 Browser and CSRF controls
 
