@@ -18,6 +18,16 @@ import { combineDekLib } from './crypto/src/shamir-library.js'
 import { ENCRYPTION_ALGORITHM_ID } from './crypto/src/params.js'
 
 const REVISION = 1
+/** Resolve display names to cryptographic identities; aliases cannot count as extra people. */
+export async function resolveParticipants(ownerId, text, directory) {
+    const names = [...new Set(text.split(/\s+/).filter(Boolean))]
+    const entries = await Promise.all([
+        directory.keyDirectory(ownerId),
+        ...names.map(name => directory.keyDirectoryByName(name))
+    ])
+    return [...new Map(entries.map(entry => [entry.id, entry])).values()]
+}
+
 const importRsa = jwk => crypto.subtle.importKey('jwk', jwk, { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['encrypt'])
 const importEcdsa = jwk => crypto.subtle.importKey('jwk', jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify'])
 const signB64 = async (key, object) => toBase64Url(await sign(key, canonicalBytes(object)))

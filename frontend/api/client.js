@@ -92,6 +92,7 @@ export async function requestDeletion(fileId, body) {
 
 // ---- collective (k-of-n) sharing ----------------------------------------------
 export async function keyDirectory(userId) { return (await call(`/auth/keys/directory/${id(userId)}`)).body }
+export async function keyDirectoryByName(name) { return (await call(`/auth/keys/directory?name=${id(name)}`)).body }
 export async function listSharedFiles() { return (await call('/shared-files')).body.files }
 export function uploadShared(body) { return call('/shared-files', { method: 'POST', write: true, body }) }
 export async function sharedMetadata(fileId) { return (await call(`/shared-files/${id(fileId)}/metadata`)).body }

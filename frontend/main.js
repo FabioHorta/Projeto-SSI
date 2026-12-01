@@ -275,7 +275,8 @@ async function collectivePanel() {
     const section = el('section', { cls: 'card_section' })
     const picker = el('input', { cls: 'input', attrs: { type: 'file', 'aria-label': 'File to share collectively' } })
     const others = el('textarea', { cls: 'input', attrs: { rows: '3',
-        placeholder: 'Other participants: account IDs, one per line (you are included automatically)' } })
+        'aria-label': 'Participant names',
+        placeholder: 'Other participants: institutional usernames or anon-… pseudonyms, one per line (you are included automatically)' } })
     const k = el('input', { cls: 'input', attrs: { type: 'number', min: '2', max: '10', value: '2', 'aria-label': 'Threshold k' } })
     const list = el('div', { cls: 'files_list' })
     const approvals = el('div', { cls: 'files_list' })
@@ -317,7 +318,7 @@ async function collectivePanel() {
         for (const r of await api.listOpenRequests()) {
             if (r.approved_by_me || r.state !== 'PENDING') continue
             approvals.append(el('div', { cls: 'file_row' }, [
-                el('span', { cls: 'label', text: `Request ${r.request_id.slice(0, 8)} by ${r.initiator_id} for ${r.file_id} ` +
+                el('span', { cls: 'label', text: `Request ${r.request_id.slice(0, 8)} by ${r.initiator_name || r.initiator_id} for ${r.file_id} ` +
                     `(${r.approval_count}/${r.required}, expires ${r.expires_at.slice(11, 19)} UTC)` }),
                 button('Approve: forward my share', 'button_small', async () => {
                     await approve(r)
@@ -338,13 +339,18 @@ async function collectivePanel() {
 
     section.append(
         el('h2', { cls: 'sub_title', text: 'Collective files (k-of-n, Shamir)' }),
-        el('p', { cls: 'label', text: `My account ID (give it to other participants): ${session.id}` }),
+        el('p', { cls: 'label', attrs: { 'data-testid': 'sharing-name' },
+            text: session.name || session.pseudonym
+                ? `My sharing name (give it to other participants): ${session.name || session.pseudonym}`
+                : 'Sharing name unavailable. Sign out and sign in with SSO again.' }),
         picker, others, el('label', { cls: 'label', text: 'Minimum participants k:' }), k,
         button('Encrypt and share with threshold', 'button_action', async () => {
             const file = picker.files[0]
             if (!file) throw new Error('Choose a file first.')
-            const ids = [session.id, ...others.value.split(/\s+/).filter(Boolean).filter(v => v !== session.id)]
-            const participants = await Promise.all(ids.map(userId => api.keyDirectory(userId)))
+            const participants = await shared.resolveParticipants(session.id, others.value, api)
+            if (!Number.isInteger(Number(k.value)) || Number(k.value) < 2 || Number(k.value) > participants.length
+                || participants.length > 10)
+                throw new Error('Choose 2 to 10 distinct participants and a threshold between 2 and the number of participants.')
             status('Splitting the file key with Shamir and encrypting one share per participant…')
             const { bytes, filename, mime } = await fileToUploadInput(file)
             const { body } = await shared.prepareThresholdUpload({ vault, bytes, filename, mime, participants,
@@ -356,7 +362,7 @@ async function collectivePanel() {
             }
             picker.value = ''
             status(`Shared ${k.value}-of-${participants.length}. Key fingerprints: ` +
-                participants.map(p => `${p.pseudonym || p.id.slice(0, 8)} ${p.rsa.fingerprint.slice(0, 12)}`).join(', '))
+                participants.map(p => `${p.name || p.pseudonym || p.id.slice(0, 8)} ${p.rsa.fingerprint.slice(0, 12)}`).join(', '))
             await refresh()
         }),
         button('Refresh', 'button_small', refresh),
@@ -373,7 +379,7 @@ async function mainScreen() {
     statusLine = el('p', { cls: 'label', attrs: { role: 'status' } })
     const header = el('div', { cls: 'header' }, [
         el('h1', { cls: 'header_title', text: 'Perdeu-se na Cloud' }),
-        el('span', { cls: 'label', text: session.pseudonym ? `Pseudonym: ${session.pseudonym}` : `Account: ${session.id}` }),
+        el('span', { cls: 'label', text: session.pseudonym ? `Pseudonym: ${session.pseudonym}` : `Account: ${session.name || 'Sign in again to load your name'}` }),
         button('Log out', 'button_out', async () => {
             vault?.lock(); vault = null
             await api.logout().catch(() => {})

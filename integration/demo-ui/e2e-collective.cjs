@@ -21,7 +21,7 @@ const [userA, userB] = Object.keys(users)
 const statusOf = page => page.locator('[role=status]').innerText()
 const waitStatus = (page, pattern, timeout = 90000) => page.waitForFunction(
     p => new RegExp(p).test(document.querySelector('[role=status]')?.textContent || ''), pattern.source, { timeout })
-const accountId = async page => (await page.getByText(/My account ID/).innerText()).match(/[0-9a-f-]{36}/)[0]
+const sharingName = async page => (await page.getByTestId('sharing-name').innerText()).split(': ').at(-1)
 
 async function ssoUser(browser, username, pages, name) {
     const context = await browser.newContext({ ignoreHTTPSErrors: true, extraHTTPHeaders: NGROK, acceptDownloads: true, viewport: { width: 1280, height: 1400 } })
@@ -71,7 +71,7 @@ async function approve(page) {
         await ssoUser(browser, userA, pages, 'A')
         await ssoUser(browser, userB, pages, 'B')
         await anonymousUser(browser, pages)
-        const ids = { B: await accountId(pages.B), C: await accountId(pages.C) }
+        const ids = { B: await sharingName(pages.B), C: await sharingName(pages.C) }
         results.participants = 3
 
         // A shares 3-of-3.

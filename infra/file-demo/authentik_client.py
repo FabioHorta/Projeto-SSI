@@ -50,7 +50,8 @@ def create(payload):
             "redirect_uris": [{"matching_mode": "strict", "url": payload["origin"] + "/auth/callback",
                                "redirect_uri_type": "authorization"}],
             "signing_key": str(pair.pk),
-            "property_mappings": [str(ScopeMapping.objects.get(scope_name="openid").pk)],
+            "property_mappings": [str(ScopeMapping.objects.get(scope_name=name).pk)
+                                  for name in ("openid", "profile")],
         })
         provider.is_valid(raise_exception=True)
         provider = provider.save()
@@ -96,6 +97,15 @@ def add_user(payload):
         return {"user_id": user.pk}
 
 
+def ensure_profile_scope(payload):
+    """Let the file-demo provider release preferred_username (sharing by name). Touches only this provider."""
+    from authentik.providers.oauth2.models import OAuth2Provider, ScopeMapping
+
+    provider = OAuth2Provider.objects.get(pk=payload["state"]["provider_id"], client_id=NAME)
+    provider.property_mappings.add(ScopeMapping.objects.get(scope_name="profile"))
+    return {"scopes": sorted(m.scopemapping.scope_name for m in provider.property_mappings.all())}
+
+
 def set_redirects(payload):
     """Replace the strict callback list of the file-demo provider only (e.g. localhost + public origin)."""
     from authentik.providers.oauth2.api.providers import OAuth2ProviderSerializer
@@ -132,6 +142,8 @@ if __name__ == "__main__":
             result = create(request)
         elif action == "set-redirects":
             result = set_redirects(request)
+        elif action == "ensure-profile-scope":
+            result = ensure_profile_scope(request)
         elif action == "add-user":
             result = add_user(request)
         else:
