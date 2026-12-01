@@ -703,3 +703,70 @@ def threshold_share_envelope(file_id: str, request: Request, loaded=Depends(get_
     except (SQLAlchemyError, UploadDependencyUnavailable, KmsUnavailable):
         db.rollback()
         return _problem(ErrorCode.SERVICE_UNAVAILABLE)
+
+
+@router.get("/shared-files")
+def list_shared_files(loaded=Depends(get_file_session_context), db=Depends(get_db)):
+    """Active shared files in which the caller is a listed participant (owner included)."""
+    try:
+        rows = db.execute(select(SharedFile, SharedRecipient).join(
+            SharedRecipient, SharedRecipient.file_id == SharedFile.file_id
+        ).where(SharedRecipient.participant_id == loaded.user.id, SharedFile.status == "ACTIVE")
+            .order_by(SharedFile.created_at)).all()
+        files = [{
+            "file_id": str(file.file_id), "owner_id": str(file.owner_id), "sharing_mode": file.sharing_mode,
+            "threshold_k": (file.policy_payload or {}).get("threshold_k"),
+            "total_n": (file.policy_payload or {}).get("total_n"),
+            "share_index": recipient.share_index, "is_owner": file.owner_id == loaded.user.id,
+        } for file, recipient in rows]
+        record_audit_event(
+            db, actor_id=loaded.user.id, actor_label=loaded.user.pseudonym,
+            action="shared_file.list", resource_type="shared_file", resource_id=None,
+            outcome=AuditOutcome.SUCCESS, event_metadata={"count": len(files)},
+            request_id=str(uuid4()), commit=False,
+        )
+        db.commit()
+        return JSONResponse({"files": files}, headers={"Cache-Control": "no-store"})
+    except (SQLAlchemyError, UploadDependencyUnavailable):
+        db.rollback()
+        return _problem(ErrorCode.SERVICE_UNAVAILABLE)
+
+
+@router.get("/open-requests")
+def list_open_requests(loaded=Depends(get_file_session_context), db=Depends(get_db)):
+    """Pending, unexpired opening requests on threshold files the caller participates in.
+
+    The signed request is returned so the participant can check what they approve
+    (file, revision, policy digest, initiator, expiry) before signing.
+    """
+    try:
+        now = _database_now(db)
+        rows = db.execute(select(OpeningRequest, SharedFile).join(
+            SharedFile, SharedFile.file_id == OpeningRequest.file_id
+        ).join(SharedRecipient, SharedRecipient.file_id == SharedFile.file_id).where(
+            SharedRecipient.participant_id == loaded.user.id, SharedFile.status == "ACTIVE",
+            OpeningRequest.state.in_(("PENDING", "READY")), OpeningRequest.expires_at > now,
+        ).order_by(OpeningRequest.created_at)).all()
+        result = []
+        for operation, file in rows:
+            approvers = set(db.scalars(select(OpeningApproval.participant_id).where(
+                OpeningApproval.request_id == operation.id)))
+            result.append({
+                "request_id": str(operation.id), "file_id": str(file.file_id),
+                "initiator_id": str(operation.initiator_id), "state": operation.state,
+                "approval_count": len(approvers), "required": file.policy_payload["threshold_k"],
+                "approved_by_me": loaded.user.id in approvers,
+                "expires_at": operation.expires_at.isoformat(), "signed_request": operation.payload,
+                "signature": _b64url(operation.signature),
+            })
+        record_audit_event(
+            db, actor_id=loaded.user.id, actor_label=loaded.user.pseudonym,
+            action="shared_file.open_request.list", resource_type="shared_file", resource_id=None,
+            outcome=AuditOutcome.SUCCESS, event_metadata={"count": len(result)},
+            request_id=str(uuid4()), commit=False,
+        )
+        db.commit()
+        return JSONResponse({"requests": result}, headers={"Cache-Control": "no-store"})
+    except (SQLAlchemyError, UploadDependencyUnavailable):
+        db.rollback()
+        return _problem(ErrorCode.SERVICE_UNAVAILABLE)

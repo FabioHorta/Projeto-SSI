@@ -13,7 +13,32 @@ from app.models import AuditLog, AuditOutcome
 
 
 _GENESIS_HASH = "0" * 64
+GENESIS_HASH = _GENESIS_HASH
 _ADVISORY_LOCK_ID = 0x41554449544C4F47
+
+
+def canonical_event_bytes(*, event_timestamp, actor_id, actor_label, action, resource_type,
+                          resource_id, outcome, event_metadata, ip_address, request_id) -> bytes:
+    """Deterministic bytes hashed for one event; shared by the writer and the verifier."""
+    canonical_event = {
+        "event_timestamp": event_timestamp.astimezone(timezone.utc).isoformat(),
+        "actor_id": str(actor_id) if actor_id is not None else None,
+        "actor_label": actor_label,
+        "action": action,
+        "resource_type": resource_type,
+        "resource_id": str(resource_id) if resource_id is not None else None,
+        "outcome": getattr(outcome, "value", outcome),
+        "metadata": event_metadata,
+        "ip_address": str(ip_address) if ip_address is not None else None,
+        "request_id": request_id,
+    }
+    return json.dumps(canonical_event, ensure_ascii=False, sort_keys=True,
+                      separators=(",", ":")).encode("utf-8")
+
+
+def chain_hash(previous_hash: str, event_bytes: bytes) -> str:
+    """H_i = SHA-256(H_{i-1} || R_i)."""
+    return hashlib.sha256(bytes.fromhex(previous_hash) + event_bytes).hexdigest()
 
 
 def record_audit_event(
@@ -44,25 +69,11 @@ def record_audit_event(
         select(AuditLog.record_hash).order_by(desc(AuditLog.id)).limit(1)
     ) or _GENESIS_HASH
 
-    canonical_event = {
-        "event_timestamp": event_timestamp.isoformat(),
-        "actor_id": str(actor_id) if actor_id is not None else None,
-        "actor_label": actor_label,
-        "action": action,
-        "resource_type": resource_type,
-        "resource_id": str(resource_id) if resource_id is not None else None,
-        "outcome": outcome.value,
-        "metadata": event_metadata,
-        "ip_address": ip_address,
-        "request_id": request_id,
-    }
-    serialized_event = json.dumps(
-        canonical_event,
-        ensure_ascii=False,
-        sort_keys=True,
-        separators=(",", ":"),
-    ).encode("utf-8")
-    record_hash = hashlib.sha256(bytes.fromhex(previous_hash) + serialized_event).hexdigest()
+    serialized_event = canonical_event_bytes(
+        event_timestamp=event_timestamp, actor_id=actor_id, actor_label=actor_label, action=action,
+        resource_type=resource_type, resource_id=resource_id, outcome=outcome,
+        event_metadata=event_metadata, ip_address=ip_address, request_id=request_id)
+    record_hash = chain_hash(previous_hash, serialized_event)
 
     entry = AuditLog(
         event_timestamp=event_timestamp,

@@ -153,6 +153,12 @@ http {
   access_log off;
   server_tokens off;
   include /etc/nginx/mime.types;
+  # The strict application CSP must not reach Authentik's own pages: it would block the inline
+  # bootstrap that sets Authentik's /identity base path. An empty value makes nginx omit the header.
+  map $uri $app_csp {
+    ~^/identity/ "";
+    default "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+  }
   server {
     listen 18443 ssl;
     server_name localhost;
@@ -160,15 +166,17 @@ http {
     ssl_certificate_key /run/tls/private.key;
     ssl_protocols TLSv1.2 TLSv1.3;
     client_max_body_size 13m;
-    add_header Content-Security-Policy "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" always;
+    add_header Content-Security-Policy $app_csp always;
     add_header X-Content-Type-Options nosniff always;
     add_header Referrer-Policy no-referrer always;
     add_header Strict-Transport-Security "max-age=300" always;
     # Only the browser application files are served; tests and manifests are not.
     location = / { root /usr/share/nginx/frontend; try_files /index.html =404; }
-    location ~ ^/(index\.html|app\.js|style\.css)$ { root /usr/share/nginx/frontend; }
+    location ~ ^/(index\.html|main\.js|shared-flow\.js|style\.css)$ { root /usr/share/nginx/frontend; }
+    location ~ ^/api/[a-z-]+\.js$ { root /usr/share/nginx/frontend; }
     location /crypto/src/ { root /usr/share/nginx/frontend; }
-    location ~ ^/(auth|files|uploads)(/|$) {
+    location /crypto/vendor/ { root /usr/share/nginx/frontend; }
+    location ~ ^/(auth|files|uploads|shared-files|open-requests|deletion-requests)(/|$) {
       proxy_pass http://127.0.0.1:8000;
       proxy_set_header Host $http_host;
       proxy_http_version 1.1;
