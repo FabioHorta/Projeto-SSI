@@ -302,7 +302,7 @@ function commandEvidence(action, id) {
             await shot('C', '51-anonymous-signed-relogin'); return { same_identity: true }
         })
         await check('Old application cookie cannot be replayed after logout', async () => {
-            const page = actors.B.page, cookie = (await actors.B.context.cookies()).find(value => value.name === '__Host-session')
+            const page = actors.B.page, cookie = (await actors.B.context.cookies(ORIGIN)).find(value => value.name === '__Host-session')
             const loggedOut = page.waitForResponse(response => response.request().method() === 'POST'
                 && new URL(response.url()).pathname === '/auth/logout')
             await page.getByRole('button', { name: 'Log out', exact: true }).click()
