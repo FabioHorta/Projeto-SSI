@@ -44,6 +44,84 @@ def t11_logout_replay():
             record("T11/SR-05", f"synthetic OIDC user {index}", "replay 401", str(error), False)
 
 
+def b64(data):
+    import base64
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
+
+def public_jwks():
+    from cryptography.hazmat.primitives.asymmetric import ec, rsa
+    rsa_key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
+    signing = ec.generate_private_key(ec.SECP256R1())
+    numbers = signing.public_key().public_numbers()
+    rsa_jwk = {"kty": "RSA", "n": b64(rsa_key.public_key().public_numbers().n.to_bytes(384, "big")), "e": "AQAB"}
+    ec_jwk = {"kty": "EC", "crv": "P-256", "x": b64(numbers.x.to_bytes(32, "big")), "y": b64(numbers.y.to_bytes(32, "big"))}
+    return rsa_jwk, ec_jwk, signing
+
+
+def proof(signing, association):
+    import base64
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
+    message = base64.urlsafe_b64decode(association + "=" * (-len(association) % 4))
+    r, s = decode_dss_signature(signing.sign(message, ec.ECDSA(hashes.SHA256())))
+    return b64(r.to_bytes(32, "big") + s.to_bytes(32, "big"))
+
+
+def sr19_institutional_session():
+    """Keyless synthetic OIDC account: files denied, key setup allowed, files allowed after association."""
+    users = json.loads((fd.DIRECTORY / "oidc.json").read_text())["users"]
+    verify = True if fd.ORIGIN != fd.LOCAL_ORIGIN else str(fd.DIRECTORY / "tls/ca.pem")
+    seen = {}
+
+    def inside(http, csrf):
+        user_id = http.get(fd.ORIGIN + "/auth/session").json()["id"]
+        if http.get(fd.ORIGIN + "/files").status_code != 403:
+            return  # this account already has keys; try the next synthetic account
+        seen["user_id"] = user_id
+        write = {"X-CSRF-Token": csrf}
+        record("T27/SR-19", "before association: file listing", "403", 403, True)
+        rsa_jwk, ec_jwk, signing = public_jwks()
+        response = http.post(fd.ORIGIN + "/auth/keys/challenge", headers=write,
+                             json={"rsa_jwk": rsa_jwk, "signing_jwk": ec_jwk})
+        record("T27/SR-19", "before association: key setup challenge allowed", "200", response.status_code,
+               response.status_code == 200)
+        challenge = response.json()
+        wrong = proof(public_jwks()[2], challenge["association"])
+        response = http.post(fd.ORIGIN + "/auth/keys", headers=write,
+                             json={"challenge_id": challenge["challenge_id"], "proof": wrong})
+        record("T27/SR-19", "association signed by a different key", "400", response.status_code,
+               response.status_code == 400)
+        response = http.post(fd.ORIGIN + "/auth/keys", headers=write, json={
+            "challenge_id": challenge["challenge_id"], "proof": proof(signing, challenge["association"])})
+        record("T27/SR-19", "association signed by the submitted signing key", "200", response.status_code,
+               response.status_code == 200)
+        response = http.get(fd.ORIGIN + "/files")
+        record("T27/SR-19", "after association: file listing", "200", response.status_code,
+               response.status_code == 200)
+
+    for username, password in users.items():
+        login_test(fd.DIRECTORY, origin=fd.ORIGIN, account={"username": username, "password": password},
+                   verify=verify, while_signed_in=inside)
+        if seen:
+            break
+    if not seen:
+        record("T27/SR-19", "keyless synthetic institutional account available", "one", "none", False)
+        return
+    rows = subprocess.run(["docker", "exec", "perdeu-se-file-demo-files-db-1", "psql", "-U", "file_demo_admin",
+                           "-d", fd.DATABASE, "-At", "-F", " ", "-c",
+                           "SELECT action, outcome FROM audit_log WHERE actor_id = '" + str(uuid.UUID(seen["user_id"]))
+                           + "' AND action NOT LIKE 'auth.oidc%' ORDER BY id"],
+                          capture_output=True, text=True, check=True).stdout.splitlines()
+    rows = [row for row in rows if row]
+    transition = [row for row in rows if row.startswith(("file.route.get", "keys."))]
+    ordered = [row.split()[1] for row in transition if row.startswith("file.route.get")]
+    record("T27/SR-19", "audit records the denied-then-allowed transition", "DENIED ... SUCCESS",
+           "; ".join(transition), ordered[:1] == ["DENIED"] and ordered[-1:] == ["SUCCESS"]
+           and any(not row.startswith("file.") for row in transition))
+
+
 def dev_session(pseudonym=None):
     environment = os.environ | {
         "POSTGRES_USER": "cloud_app", "POSTGRES_PASSWORD": fd.secret("pg_app"), "POSTGRES_DB": fd.DATABASE,
@@ -138,6 +216,7 @@ def main():
                                       text=True).stdout.strip(),
           "| public origin configured:", fd.ORIGIN != fd.LOCAL_ORIGIN)
     t11_logout_replay()
+    sr19_institutional_session()
     unkeyed, _ = dev_session()
     with client(unkeyed) as http:
         response = http.get("/files")

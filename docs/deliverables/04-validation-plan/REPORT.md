@@ -80,7 +80,7 @@ Use isolated fixtures throughout. The verifier's signer key and last accepted ex
 
 | Procedure and scope | Pass and fail criteria | Evidence |
 | --- | --- | --- |
-| T15 / SR-10 / AT-08 — verify a known good chain, then compare fixtures with an inconsistent record, a missing middle event and reordered events. | Pass if the valid chain verifies and the invalid copies identify the failing row or link. Fail if an invalid copy verifies. | Modified record and middle gap executed. No separately identified reordering run. [Disposable audit check](evidence/2026-12-01-complete-demo/84-audit-tamper-disposable.txt). |
+| T15 / SR-10 / AT-08 — verify a known good chain, then compare fixtures with an inconsistent record, a missing middle event and reordered events. | Pass if the valid chain verifies and the invalid copies identify the failing row or link. Fail if an invalid copy verifies. | Modified record, middle gap and reordered records executed on the disposable database. All were detected. [Reorder/fork run](evidence/2026-12-01-complete-demo/91-audit-reorder-fork.txt) · [Disposable audit check](evidence/2026-12-01-complete-demo/84-audit-tamper-disposable.txt). |
 | T15 / SR-10, SR-16 / AT-08, AT-12 — retain checkpoint N in independent test custody, verify a valid extension, then compare fixtures with a truncated anchored tail, absent checkpoint, full rewrite, equal-sequence fork and stale reference. | Pass if the extension verifies, covered inconsistencies show failure, and stale/missing evidence or unanchored tail is reported as such. Fail if a rollback or divergent anchored history is accepted as current. | Local signature/chain observed. Source tests specify truncated and rewritten fixtures. Complete external case unexecuted. [Verification](evidence/2026-12-01-complete-demo/86-live-audit-chain.txt). |
 | T15/T17 / SR-08, SR-10 / AT-08, AT-11 — use isolated writer, verifier and storage/admin fixtures. Verify scoped insertion, duplicate/upsert/delete denial and availability to the independent reader. Repeat with a missing reference and a conflicting reference from the administrative test fixture. | Pass if a legitimately signed commitment is independently visible and the uploader cannot update/delete/upsert it. Fail if the writer replaces/removes it or a conflicting observation is reported as current. | WORM retention demonstrated in MinIO. Hosted Supabase and independent reader case unverified. [E4 WORM](evidence/2026-12-01-complete-demo/85-kms-envelopes-worm.txt). |
 | T15 / SR-10, SR-16 / AT-08, AT-11 — verify a correctly signed synthetic checkpoint, then compare an invalid signature, an unexpected key, a same-sequence conflict and a test key-rotation/custody loss fixture against the external prior observation. | Pass if the trusted signature verifies, unknown/invalid signatures fail, and conflicting or unavailable prior state is identified. Fail if prior anchored state is silently replaced or an unverifiable run reports success. | The local positive is recorded and source tests specify a forged signature. Independent continuity and key-compromise fixtures remain unexecuted. |
@@ -192,7 +192,7 @@ The linked files are archived observations. Where a single requirement relies on
 
 **Criteria.** Pass if valid anchored history verifies and bad, absent, stale or divergent evidence is distinguishable. Fail on false valid status or missing required alert.
 
-**Observation.** PARTIAL. Live local chain/checkpoint and disposable altered/missing middle events checked. Independent latest state, fork and freshness remain unverified. [84-audit-tamper-disposable.txt](evidence/2026-12-01-complete-demo/84-audit-tamper-disposable.txt) · [86-live-audit-chain.txt](evidence/2026-12-01-complete-demo/86-live-audit-chain.txt)
+**Observation.** PARTIAL. Live local chain/checkpoint and disposable altered, missing and reordered events were checked. A fork that diverges after the anchor was rejected against the signed checkpoint in verifier tests ([91-audit-reorder-fork.txt](evidence/2026-12-01-complete-demo/91-audit-reorder-fork.txt)). An independently held latest state and freshness alerts remain unverified. [84-audit-tamper-disposable.txt](evidence/2026-12-01-complete-demo/84-audit-tamper-disposable.txt) · [86-live-audit-chain.txt](evidence/2026-12-01-complete-demo/86-live-audit-chain.txt)
 
 #### SR-11 Streaming bounds and inactive object safety
 
@@ -242,7 +242,7 @@ The linked files are archived observations. Where a single requirement relies on
 
 **Criteria.** Pass if fewer than k cannot recover, k can recover matching bytes, and no owner or administrative shortcut works. Fail on sub-threshold access or unauthorised reconstruction.
 
-**Observation.** PARTIAL. 2-of-3 and 3-of-3 browser positives/denials recorded. Three-of-five combinations, exhaustive wrapper routes and expiry remain planned. [results.json](evidence/2026-12-01-complete-demo/results.json) · [controls-results.json](evidence/2026-12-01-complete-demo/controls-results.json)
+**Observation.** PARTIAL. 2-of-3 and 3-of-3 browser positives/denials were recorded. An exhaustive 3-of-5 library run opened all 16 subsets of size 3 to 5. All 10 pairs were refused, and still failed the content tag when k was forced to 2. All 10 mixed-distribution triples failed ([90-shamir-3of5-exhaustive.txt](evidence/2026-12-01-complete-demo/90-shamir-3of5-exhaustive.txt)). Exhaustive wrapper routes and expiry remain planned. [results.json](evidence/2026-12-01-complete-demo/results.json) · [controls-results.json](evidence/2026-12-01-complete-demo/controls-results.json)
 
 #### SR-16 Revocation and rollback resistance
 
@@ -282,7 +282,7 @@ The linked files are archived observations. Where a single requirement relies on
 
 **Criteria.** Pass if file operations are denied before association and permitted afterward within scope. Fail on premature file access, blocked intended setup or unrecorded transition.
 
-**Observation.** INSUFFICIENT for the dedicated before/after case. The source guard and SSO/key-association capture support only parts. [01-fabio-sso-keys.png](evidence/2026-12-01-complete-demo/01-fabio-sso-keys.png) · [results.json](evidence/2026-12-01-complete-demo/results.json)
+**Observation.** PASS for the dedicated before/after case. A keyless synthetic OIDC account was denied file listing (403) but allowed to request key setup. An association signed by a different key was rejected (400). The correctly signed association succeeded, and file listing was then allowed. The audit log shows `file.route.get DENIED`, then `keys.register SUCCESS`, then `file.route.get SUCCESS`. Repeated logins also hit the OIDC start rate limit (429). [89-security-probes.txt](evidence/2026-12-01-complete-demo/89-security-probes.txt) · [01-fabio-sso-keys.png](evidence/2026-12-01-complete-demo/01-fabio-sso-keys.png) · [results.json](evidence/2026-12-01-complete-demo/results.json)
 
 ### 4.3 Threat-to-control and negative-test cross-reference
 

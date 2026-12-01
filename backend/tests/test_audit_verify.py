@@ -62,6 +62,27 @@ def test_deleted_record_is_detected():
     assert not report.ok and report.broken_id == 4 and "deleted" in report.problem
 
 
+def test_reordered_records_are_detected():
+    rows = build_chain(ACTIONS)
+    rows[1], rows[2] = rows[2], rows[1]  # present the share before the download
+    assert not verify_chain(rows).ok
+
+
+def test_reordered_content_under_original_ids_is_detected():
+    rows = build_chain(ACTIONS)
+    rows[1], rows[2] = replace(rows[2], id=2), replace(rows[1], id=3)  # swap events, keep the id sequence
+    assert not verify_chain(rows).ok
+
+
+def test_fork_after_anchor_is_detected_by_checkpoint():
+    key = ec.generate_private_key(ec.SECP256R1())
+    rows = build_chain(ACTIONS)
+    checkpoint = create_checkpoint(verify_chain(rows), chain_id="audit-main", sequence=0, private_key=key)
+    fork = build_chain(ACTIONS[:3] + ["file.download.denied", "file.delete.completed", "file.upload"])
+    assert verify_chain(fork).ok  # an internally consistent fork that is also longer
+    assert verify_checkpoint(checkpoint, key.public_key(), fork) is not None
+
+
 def test_truncated_tail_needs_checkpoint():
     key = ec.generate_private_key(ec.SECP256R1())
     rows = build_chain(ACTIONS)

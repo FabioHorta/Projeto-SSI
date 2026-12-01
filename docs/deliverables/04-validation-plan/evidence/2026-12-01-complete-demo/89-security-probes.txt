@@ -1,9 +1,15 @@
-Security probes 2026-12-01T21:06:29+00:00 | commit 681fcdb | public origin configured: False
+Security probes 2026-12-01T21:18:53+00:00 | commit b3d2f3e | public origin configured: False
 PASS [T11/SR-05] synthetic OIDC user 1: login, CSRF denial, logout, revoked-cookie replay: expected replay 401, observed replay 401
 PASS [T11/SR-05] synthetic OIDC user 2: login, CSRF denial, logout, revoked-cookie replay: expected replay 401, observed replay 401
 PASS [T11/SR-05] synthetic OIDC user 3: login, CSRF denial, logout, revoked-cookie replay: expected replay 401, observed replay 401
 PASS [T11/SR-05] synthetic OIDC user 4: login, CSRF denial, logout, revoked-cookie replay: expected replay 401, observed replay 401
 PASS [T11/SR-05] synthetic OIDC user 5: login, CSRF denial, logout, revoked-cookie replay: expected replay 401, observed replay 401
+PASS [T27/SR-19] before association: file listing: expected 403, observed 403
+PASS [T27/SR-19] before association: key setup challenge allowed: expected 200, observed 200
+PASS [T27/SR-19] association signed by a different key: expected 400, observed 400
+PASS [T27/SR-19] association signed by the submitted signing key: expected 200, observed 200
+PASS [T27/SR-19] after association: file listing: expected 200, observed 200
+PASS [T27/SR-19] audit records the denied-then-allowed transition: expected DENIED ... SUCCESS, observed file.route.get DENIED; keys.register SUCCESS; file.route.get SUCCESS
 PASS [SR-03] authenticated user without registered keys lists files: expected 403 (audited denial), observed 403
 PASS [T20/SR-11] declared body above 12 MiB: expected 413, observed 413
 PASS [T20/SR-11] chunked transfer, no Content-Length, 13 MiB: expected 413, observed 413
@@ -22,4 +28,4 @@ PASS [T18/SR-07] command-like limit: expected 400/422, observed 400
 PASS [T18/SR-07] write without CSRF token: expected 403, observed 403
 PASS [T18/SR-07] write with foreign Origin: expected 403, observed 403
 PASS [T18/SR-07] session and data store still healthy after probes: expected 200, observed 200
-SUMMARY: 23/23 passed
+SUMMARY: 29/29 passed

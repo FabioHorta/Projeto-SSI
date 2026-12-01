@@ -6,7 +6,7 @@ from urllib.parse import urljoin, urlsplit
 import httpx
 
 
-def login_test(directory, *, origin=None, account=None, verify=True):
+def login_test(directory, *, origin=None, account=None, verify=True, while_signed_in=None):
     """Defaults read the shared demo's prepared files; the isolated file demo passes its own values."""
     origin = origin or json.loads((directory / "prepared.json").read_text())["origin"]
     account = account or json.loads((directory / "account.json").read_text())
@@ -63,6 +63,8 @@ def login_test(directory, *, origin=None, account=None, verify=True):
         cache_directives = {part.strip().lower() for part in response.headers.get("cache-control", "").split(",")}
         if not session or "no-store" not in cache_directives:
             raise RuntimeError("Session cookie/cache protection missing.")
+        if while_signed_in:
+            while_signed_in(client, csrf)  # extra checks inside the live session, before logout
         if client.post(origin + "/auth/logout", headers={"X-CSRF-Token": "invalid"}).status_code != 403:
             raise RuntimeError("Invalid CSRF was accepted.")
         if client.get(origin + "/auth/session").status_code != 200:

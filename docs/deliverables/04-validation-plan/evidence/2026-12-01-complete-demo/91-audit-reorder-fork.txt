@@ -1,0 +1,36 @@
+Disposable test database only (ssi-test-pg), 2026-12-01T21:10:58Z
+$ python integration/demo-ui/audit_tamper_demo.py
+1. Five real events written by the backend's audit writer (hash chain)
+$ python -m scripts.audit_verify verify
+OK: hash chain of 5 records verified; last record 5, hash 2d727ecc3a6785f2...
+
+2. Administrator rewrites record 2 to hide a download:
+$ psql -c "UPDATE audit_log SET action='file.download.denied' WHERE id=2"
+$ python -m scripts.audit_verify verify
+FAIL: audit record 2: record content does not match its hash (modified record)
+
+3. Administrator deletes record 3 instead:
+$ psql -c "DELETE FROM audit_log WHERE id=3"
+$ python -m scripts.audit_verify verify
+FAIL: audit record 4: record is not linked to the previous one (deleted or inserted record)
+
+4. Fresh chain; administrator swaps the order of records 2 and 3:
+$ psql -c "UPDATE audit_log SET id = ... -- swap ids 2 and 3"
+$ python -m scripts.audit_verify verify
+FAIL: audit record 2: record is not linked to the previous one (deleted or inserted record)
+
+Dropping the newest records or rewriting the whole chain is caught by the signed external
+checkpoint (unit tests: tests/test_audit_verify.py).
+
+$ python -m pytest -v tests/test_audit_verify.py
+tests/test_audit_verify.py::test_valid_chain_verifies PASSED             [ 10%]
+tests/test_audit_verify.py::test_modified_record_is_detected PASSED      [ 20%]
+tests/test_audit_verify.py::test_deleted_record_is_detected PASSED       [ 30%]
+tests/test_audit_verify.py::test_reordered_records_are_detected PASSED   [ 40%]
+tests/test_audit_verify.py::test_reordered_content_under_original_ids_is_detected PASSED [ 50%]
+tests/test_audit_verify.py::test_fork_after_anchor_is_detected_by_checkpoint PASSED [ 60%]
+tests/test_audit_verify.py::test_truncated_tail_needs_checkpoint PASSED  [ 70%]
+tests/test_audit_verify.py::test_valid_checkpoint_still_contained_after_new_events PASSED [ 80%]
+tests/test_audit_verify.py::test_forged_checkpoint_is_rejected PASSED    [ 90%]
+tests/test_audit_verify.py::test_full_rewrite_is_detected_by_checkpoint PASSED [100%]
+============================= 10 passed in 0.41s ==============================

@@ -99,6 +99,40 @@ test('round trip through envelopes: any k participants decrypt the file; fewer c
     await assert.rejects(combineDekLib(await Promise.all([0, 1].map(open)), K), FormatError);
 });
 
+test('exhaustive 3-of-5: every 3/4/5 subset decrypts, every 2-subset and mixed distribution fails', async () => {
+    const plaintext = 'exhaustive threshold secret';
+    const content = await files.encryptContent(dek, new TextEncoder().encode(plaintext), fileId, revision);
+    const shares = await splitDekLib(dek, K, N);
+    const decrypts = async (key) => {
+        try { return new TextDecoder().decode(await files.decryptContent(key, content.nonce, content.ciphertext, fileId, revision)) === plaintext }
+        catch { return false }
+    };
+    const subsets = (size, start = 0, prefix = []) => size === 0 ? [prefix]
+        : Array.from({ length: N - start }, (_, i) => start + i).flatMap((i) => subsets(size - 1, i + 1, [...prefix, i]));
+    const counts = { opened: 0, refusedBelowK: 0, forcedLowKFailed: 0, mixedFailed: 0 };
+    for (const size of [3, 4, 5]) {
+        for (const subset of subsets(size)) {
+            assert.ok(await decrypts(await combineDekLib(subset.map((i) => shares[i]), K)), `subset ${subset} must open`);
+            counts.opened++;
+        }
+    }
+    for (const pair of subsets(2)) {
+        await assert.rejects(combineDekLib(pair.map((i) => shares[i]), K), FormatError);
+        counts.refusedBelowK++;
+        // An attacker bypassing the adapter's k still gets a key the content tag rejects.
+        assert.equal(await decrypts(await combineDekLib(pair.map((i) => shares[i]), 2)), false);
+        counts.forcedLowKFailed++;
+    }
+    const other = await splitDekLib(dek, K, N); // second distribution of the same DEK
+    for (const triple of subsets(3)) {
+        const mixed = [shares[triple[0]], shares[triple[1]], other[triple[2]]];
+        assert.equal(await decrypts(await combineDekLib(mixed, K)), false, `mixed ${triple} must fail`);
+        counts.mixedFailed++;
+    }
+    assert.deepEqual(counts, { opened: 16, refusedBelowK: 10, forcedLowKFailed: 10, mixedFailed: 10 });
+    console.log('3-of-5 exhaustive:', JSON.stringify(counts));
+});
+
 test('a substituted share is caught by the commitment', async () => {
     const other = await buildShareEnvelopesLib({ dek, k: K, participants: people, fileId, revision });
     await assert.rejects(openShareEnvelope({

@@ -49,5 +49,17 @@ with engine.begin() as c:
 print("\n3. Administrator deletes record 3 instead:")
 print("$ psql -c \"DELETE FROM audit_log WHERE id=3\"")
 print(verify())
+with engine.begin() as c:
+    c.execute(text("TRUNCATE audit_log RESTART IDENTITY"))
+with Session(engine) as db:
+    for action in ["file.upload", "file.download", "file.share", "file.delete.intent", "file.delete.completed"]:
+        record_audit_event(db, actor_id=None, actor_label="anon-7F42", action=action, resource_type="file",
+                           resource_id=None, outcome=AuditOutcome.SUCCESS, event_metadata={"demo": True})
+with engine.begin() as c:
+    c.execute(text("UPDATE audit_log SET id = -id WHERE id IN (2, 3)"))
+    c.execute(text("UPDATE audit_log SET id = CASE id WHEN -2 THEN 3 WHEN -3 THEN 2 END WHERE id IN (-2, -3)"))
+print("\n4. Fresh chain; administrator swaps the order of records 2 and 3:")
+print("$ psql -c \"UPDATE audit_log SET id = ... -- swap ids 2 and 3\"")
+print(verify())
 print("\nDropping the newest records or rewriting the whole chain is caught by the signed external")
 print("checkpoint (unit tests: tests/test_audit_verify.py).")

@@ -1,0 +1,17 @@
+node --test frontend/tests/shamir-library.test.mjs  (2026-12-01T21:10:21Z, commit b3d2f3e + this change)
+✔ library shares are 33 opaque bytes and any k recover the DEK (1335.0179ms)
+✔ fewer than k shares are refused by the adapter (the library would return wrong bytes) (0.7122ms)
+✔ k comes from the caller: a wrong k is not hidden by the share bytes (0.5448ms)
+✔ duplicates, malformed shares and bad sizes are rejected (0.6949ms)
+✔ a wrong share gives a wrong DEK silently; the content tag catches it (2.5656ms)
+✔ envelope entries: 384 bytes, labels 1..n, distinct digests and commitments (0.2583ms)
+✔ round trip through envelopes: any k participants decrypt the file; fewer cannot (11.6413ms)
+3-of-5 exhaustive: {"opened":16,"refusedBelowK":10,"forcedLowKFailed":10,"mixedFailed":10}
+✔ exhaustive 3-of-5: every 3/4/5 subset decrypts, every 2-subset and mixed distribution fails (8.1073ms)
+✔ a substituted share is caught by the commitment (3.9233ms)
+✔ participant and parameter limits are enforced by the library builder (0.3868ms)
+✔ vendored library files match the hashes recorded in VENDOR.md (1.3206ms)
+✔ reference sharing.js and the library do the same job: k of n recover the DEK, fewer do not (0.9978ms)
+ℹ tests 12
+ℹ pass 12
+ℹ fail 0
