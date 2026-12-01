@@ -378,6 +378,22 @@ def test_repeat_identity_reuses_account(flow):
     assert len(events) == 2
 
 
+def test_display_name_held_by_other_identity_does_not_block_login(flow, monkeypatch):
+    client, factory, provider, _, _ = flow
+    with factory() as db:
+        db.add(User(auth_type=AuthType.SSO, sso_issuer="https://old-idp.example",
+                    sso_subject="other-subject", username="Alice"))
+        db.commit()
+    original = provider.identity
+    monkeypatch.setattr(provider, "identity",
+                        lambda **values: original(**values) | {"preferred_username": "alice"})
+    assert finish(client, start(client)).status_code == 303
+    with factory() as db:
+        new = db.scalar(select(User).where(User.sso_subject == "institutional-subject"))
+        assert new.username is None
+        assert db.scalar(select(User.username).where(User.sso_subject == "other-subject")) == "Alice"
+
+
 def test_inactive_identity_denied(flow):
     client, factory, _, events, _ = flow
     with factory() as db:

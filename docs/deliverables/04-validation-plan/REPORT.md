@@ -54,7 +54,7 @@ The T01–T18 identifiers follow the consolidated decisions. T19–T24 cover rec
 | T27 — FR-01, SR-19 | Institutional OIDC session for a user without registered keys (DEC5). Attempt list/upload/download before registering keys, then register and retry. | File operations are denied while the session is limited; after audited key association they are allowed. | Matilde + Chloe |
 | T24 — FR-03/04, SR-02/11 | Shared synthetic vector and actual browser/Python crypto implementations. Test canonical bytes, raw/DER signature conversion, digests, padding, duplicate JSON fields, invalid Unicode/sparse arrays and OAEP parameters. | Implementations agree on exact bytes and reject negative cases; do not infer full JCS conformance from ASCII examples or gate fixtures. | Alessandra + Benedita + Chloe |
 
-**Execution status:** section 4.2 maps the per-requirement observations, the failed T11 logout assertion and the unexecuted complete cases. Section 5 identifies the recorded environments and their scope.
+**Execution status:** section 4.2 maps the per-requirement observations, the T11 logout outcome (an earlier harness failure, since rerun) and the unexecuted complete cases. Section 5 identifies the recorded environments and their scope.
 
 ## 4. Requirements-to-tests coverage
 
@@ -142,7 +142,7 @@ The linked files are archived observations. Where a single requirement relies on
 
 **Criteria.** Pass if a fresh valid proof has one effect and stale/invalid authority is rejected. Fail on repeated effect or successful post-logout use.
 
-**Observation.** FAIL for the later T11 old-cookie assertion. The older login run succeeded and the control run supports some proof checks. The recorded assertion does not isolate a cause. [results.json](evidence/2026-12-01-complete-demo/results.json) · [demo-login.txt](evidence/2026-11-30/demo-login.txt) · [controls-results.json](evidence/2026-12-01-complete-demo/controls-results.json)
+**Observation.** PASS for logout and revoked-cookie replay at the HTTP level. A later run with five synthetic OIDC identities completed login, invalid-CSRF denial, logout and old-cookie replay (401 each time). The earlier browser FAIL came from the test harness: its replay request also carried the browser profile's newer cookies. The test now replays from an isolated request context. A browser rerun of that case is still pending. The same run found a login defect. When an identity's display name was already held by another issuer/sub, the callback failed with 503. It now leaves the name unset and has a regression test. [89-security-probes.txt](evidence/2026-12-01-complete-demo/89-security-probes.txt) · [results.json](evidence/2026-12-01-complete-demo/results.json) · [demo-login.txt](evidence/2026-11-30/demo-login.txt) · [controls-results.json](evidence/2026-12-01-complete-demo/controls-results.json)
 
 #### SR-06 Browser and CSRF controls
 
@@ -162,7 +162,7 @@ The linked files are archived observations. Where a single requirement relies on
 
 **Criteria.** Pass when data stays data and allowed calls work. Fail on input selecting extra commands, unintended queries or arbitrary paths.
 
-**Observation.** INSUFFICIENT for integrated acceptance. Static checks completed, but functional SQL/path assertions need case-specific output. [quality-gate.txt](evidence/2026-11-30/quality-gate.txt) · [83-final-frontend-static-checks.txt](evidence/2026-12-01-complete-demo/83-final-frontend-static-checks.txt)
+**Observation.** PASS for the executed API cases. SQL metacharacters, UNION/comment text, encoded and raw path traversal, and script markup in resource IDs were rejected with 4xx responses and returned no data or 500. SQL and command-like text in the cursor and limit parameters was rejected with 400. Writes without a CSRF token or with a foreign Origin were rejected with 403, and the session and store stayed healthy afterwards. Inert rendering in the browser is covered under SR-06. [89-security-probes.txt](evidence/2026-12-01-complete-demo/89-security-probes.txt) · [quality-gate.txt](evidence/2026-11-30/quality-gate.txt) · [83-final-frontend-static-checks.txt](evidence/2026-12-01-complete-demo/83-final-frontend-static-checks.txt)
 
 #### SR-08 Distinct privileges and checkpoint writer scope
 
@@ -202,7 +202,7 @@ The linked files are archived observations. Where a single requirement relies on
 
 **Criteria.** Pass if accepted inputs stay within limits, rejected inputs stop within bounds and incomplete data is inaccessible. Fail on availability-limit bypass or partial active data.
 
-**Observation.** INSUFFICIENT for full deployed coverage. Aggregate backend passed, without a case-specific final no-Content-Length record. [82-final-backend-with-audit.txt](evidence/2026-12-01-complete-demo/82-final-backend-with-audit.txt)
+**Observation.** PASS for the executed deployed cases. A body above 12 MiB and a 13 MiB chunked upload without Content-Length were stopped with 413. Duplicate, unknown and missing parts and invalid UTF-8 were rejected with 422. The user's file count was unchanged afterwards. Memory and concurrency behaviour were not measured. [89-security-probes.txt](evidence/2026-12-01-complete-demo/89-security-probes.txt) · [82-final-backend-with-audit.txt](evidence/2026-12-01-complete-demo/82-final-backend-with-audit.txt)
 
 #### SR-12 Consistent retries and failure recovery
 

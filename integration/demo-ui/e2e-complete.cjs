@@ -4,7 +4,7 @@ const path = require('node:path')
 const crypto = require('node:crypto')
 const assert = require('node:assert/strict')
 const { execFileSync } = require('node:child_process')
-const { chromium } = require(path.join(process.cwd(), '.tools/browser-tests/node_modules/playwright'))
+const { chromium, request: playwrightRequest } = require(path.join(process.cwd(), '.tools/browser-tests/node_modules/playwright'))
 const { ORIGIN, NGROK, waitStatus, statusOf } = require('./browser_helpers.cjs')
 
 const out = process.argv[2] || 'docs/deliverables/04-validation-plan/evidence/2026-12-01-complete-demo'
@@ -307,7 +307,10 @@ function commandEvidence(action, id) {
                 && new URL(response.url()).pathname === '/auth/logout')
             await page.getByRole('button', { name: 'Log out', exact: true }).click()
             assert.equal((await loggedOut).status(), 204)
-            const replay = await api('B', '/auth/session', { headers: { Cookie: cookie.name + '=' + cookie.value } })
+            // Fresh request context: only the revoked cookie is sent, never a newer one from the browser profile.
+            const isolated = await playwrightRequest.newContext({ ignoreHTTPSErrors: true, extraHTTPHeaders: NGROK })
+            const response = await isolated.fetch(ORIGIN + '/auth/session', { headers: { Cookie: cookie.name + '=' + cookie.value } })
+            const replay = { status: response.status() }; await isolated.dispose()
             assert.equal(replay.status, 401); await shot('B', '52-logout-replay-denied'); return { replay_status: replay.status }
         })
         assert.deepEqual(pageErrors, [])

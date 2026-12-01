@@ -170,7 +170,10 @@ def callback(request: Request, db: Session = Depends(get_db), provider: OidcProv
         # Display/lookup name only (sharing by name); identity stays issuer/sub.
         name = claims.get("preferred_username")
         if isinstance(name, str) and re.fullmatch(r"[A-Za-z0-9._@-]{1,150}", name) and user.username != name:
-            user.username = name
+            # A name held by a different issuer/sub stays with that account; it never blocks this login.
+            taken = db.scalar(select(User.id).where(func.lower(User.username) == name.lower(), User.id != user.id))
+            if taken is None:
+                user.username = name
         raw, _ = create_session(
             db, user, auth_method="oidc", previous_token=request.cookies.get(settings.session_cookie_name), commit=False
         )

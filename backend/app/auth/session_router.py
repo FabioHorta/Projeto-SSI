@@ -36,7 +36,7 @@ def logout(loaded: sessions.LoadedSession = Depends(get_csrf_protected_session),
     except SQLAlchemyError:
         raise HTTPException(status_code=503,
                             detail="Authentication service temporarily unavailable.") from None
-    response = Response(status_code=204)          # <- linha nova
+    response = Response(status_code=204)
     sessions.clear_session_cookie(response)
     response.headers["Cache-Control"] = "no-store"
     return response

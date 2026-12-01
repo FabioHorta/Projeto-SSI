@@ -1,0 +1,25 @@
+Security probes 2026-12-01T21:06:29+00:00 | commit 681fcdb | public origin configured: False
+PASS [T11/SR-05] synthetic OIDC user 1: login, CSRF denial, logout, revoked-cookie replay: expected replay 401, observed replay 401
+PASS [T11/SR-05] synthetic OIDC user 2: login, CSRF denial, logout, revoked-cookie replay: expected replay 401, observed replay 401
+PASS [T11/SR-05] synthetic OIDC user 3: login, CSRF denial, logout, revoked-cookie replay: expected replay 401, observed replay 401
+PASS [T11/SR-05] synthetic OIDC user 4: login, CSRF denial, logout, revoked-cookie replay: expected replay 401, observed replay 401
+PASS [T11/SR-05] synthetic OIDC user 5: login, CSRF denial, logout, revoked-cookie replay: expected replay 401, observed replay 401
+PASS [SR-03] authenticated user without registered keys lists files: expected 403 (audited denial), observed 403
+PASS [T20/SR-11] declared body above 12 MiB: expected 413, observed 413
+PASS [T20/SR-11] chunked transfer, no Content-Length, 13 MiB: expected 413, observed 413
+PASS [T20/SR-11] duplicate part: expected 422, observed 422
+PASS [T20/SR-11] unknown part: expected 422, observed 422
+PASS [T20/SR-11] missing parts: expected 422, observed 422
+PASS [T20/SR-11] invalid UTF-8 in JSON part: expected 422, observed 422
+PASS [T20/SR-11] no partial/active file after rejected uploads: expected 0 files, observed 0 files
+PASS [T18/SR-07] SQL metacharacters in file ID: expected 4xx, no data, no 500, observed 422
+PASS [T18/SR-07] SQL comment/union in file ID: expected 4xx, no data, no 500, observed 422
+PASS [T18/SR-07] path traversal in file ID: expected 4xx, no data, no 500, observed 400
+PASS [T18/SR-07] traversal in content route: expected 4xx, no data, no 500, observed 404
+PASS [T18/SR-07] script tag in shared-file ID: expected 4xx, no data, no 500, observed 404
+PASS [T18/SR-07] SQL in cursor: expected 400/422, observed 400
+PASS [T18/SR-07] command-like limit: expected 400/422, observed 400
+PASS [T18/SR-07] write without CSRF token: expected 403, observed 403
+PASS [T18/SR-07] write with foreign Origin: expected 403, observed 403
+PASS [T18/SR-07] session and data store still healthy after probes: expected 200, observed 200
+SUMMARY: 23/23 passed
