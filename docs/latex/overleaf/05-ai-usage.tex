@@ -1,7 +1,7 @@
 \documentclass{ssi-report}
 \deliverable{5}{AI Usage Documentation and Critical Analysis}
 \metaitem{Project}{Perdeu-se na Cloud}
-\metaitem{Responsible AI users}{Benedita and Fábio}
+\metaitem{AI quality leads}{Benedita and Fábio}
 \metaitem{Independent human critics}{Matilde, Chloe, Alessandra and Daniel}
 \metaitem{Version}{Working draft, 2026-11-27. Human critical review and comparison with original conversations pending.}
 \begin{document}
@@ -13,22 +13,22 @@
 This document describes how AI contributed to the project, the principal instructions and outputs, limitations identified and human review still required. It accompanies the dated interaction records in this directory. It is not a complete automatic chat export and does not include private internal model reasoning or credentials.
 
 
-Only Benedita and Fábio may interact directly with AI for project tasks under the team's fixed role allocation. Other members may implement, inspect, criticise and correct outputs they receive. AI-generated analysis or an additional AI reviewer is not independent human validation. A user's permission to execute a step is not proof that the resulting implementation is correct.
+The original workflow reserved direct AI interaction to Benedita and Fábio. The latest clarification communicated by Daniel allows AI support for all members. Benedita and Fábio remain specifically responsible for AI-assisted product-quality justification. AI-assisted analysis requires personal confirmation before it is entered as human critical review. Authorising a step does not establish that the implementation is correct.
 
 
-The team previously reset the recording boundary so unrelated initial preparation/language requests would be excluded. Existing implementation records begin on 2026-11-20. Do not reconstruct excluded preparation as though it had been recorded contemporaneously. This final consolidation is recorded below because it directly authors the assessed deliverables.
+The team previously reset the recording boundary so unrelated initial preparation/\allowbreak{}language requests would be excluded. Existing implementation records begin on 2026-11-20. Do not reconstruct excluded preparation as though it had been recorded contemporaneously. This final consolidation is recorded below because it directly authors the assessed deliverables.
 
 
 \section{Human work before and after interaction}
 
 
-Before interaction, the team selected its roles and scenario; Benedita developed architecture/cryptographic decisions, and Fábio supplied implementation scope and approval constraints. Course materials and the professor's threshold clarification were made available by the user, who reported obtaining the relevant authorisation for their use.
+Before interaction, the team selected its roles and scenario; Benedita developed architecture/\allowbreak{}cryptographic decisions, and Fábio supplied implementation scope and approval constraints. Course materials and the professor's threshold clarification were made available by the user, who reported obtaining the relevant authorisation for their use.
 
 
 During interaction, Fábio repeatedly required explanations of parameters and consequences before implementation, prioritised protection against injection and XSS, chose technologies after discussion and required independent local development environments. These are recorded project directions, not invented human code-review outcomes.
 
 
-After generation, specialist owners must verify consistency with the assignment, taught material and their actual code, execute appropriate tests and record accepted/rejected outputs with reasons. Several dated records explicitly show this review is pending. This draft preserves those limitations.
+After generation, specialist owners must verify consistency with the assignment, taught material and their actual code, execute appropriate tests and record accepted/\allowbreak{}rejected outputs with reasons. Several dated records explicitly show this review is pending. This draft preserves those limitations.
 
 
 \section{Tools and areas of contribution}
@@ -37,12 +37,13 @@ After generation, specialist owners must verify consistency with the assignment,
 {\small
 \begin{longtable}{>{\raggedright\arraybackslash}p{0.198\linewidth}>{\raggedright\arraybackslash}p{0.344\linewidth}>{\raggedright\arraybackslash}p{0.344\linewidth}}
 \tablestart
-\tableheader{Tool / actor} & \tableheader{Contribution} & \tableheader{Reporting boundary} \\
+\tableheader{Tool /\allowbreak{} actor} & \tableheader{Contribution} & \tableheader{Reporting boundary} \\
 \tablemid
 \endhead
-Codex used by Fábio & Infrastructure/adapters/operator tools, integration contracts, tests, diagnostics, CI, documentation and this consolidation & Model/version is not consistently recorded in the original per-session artifacts; do not infer a historical exact model from the current session. \\
-Claude Code (Anthropic, Claude Opus 5.5) used by Fábio & Anonymity/traceability analysis, scoped secret-scanning exception, project and assignment gap analysis, read-path performance changes with benchmark, refactor inventory (not applied), removal and later restoration of the Shamir module (the removal was an AI recommendation, reversed because threshold sharing is required), and this declaration correction & Session record\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}fabio-\allowbreak{}interactions/\allowbreak{}2026-\allowbreak{}11-\allowbreak{}27-\allowbreak{}claude-\allowbreak{}code-\allowbreak{}session.\allowbreak{}md}}. Prompts verbatim, responses summarised. Not disclosed in earlier drafts; corrected 2026-11-27. \\
-OpenAI Codex used by Benedita & Owner-only closed schemas and fail-closed permissions, with tests and a dated record & Scope/evidence comes from the preserved Contract-branch record; no access to her complete private conversation is claimed. \\
+Codex used by Fábio & Infrastructure/\allowbreak{}adapters/\allowbreak{}operator tools, integration contracts, tests, diagnostics, CI, documentation and this consolidation & Model/\allowbreak{}version is not consistently recorded in the original per-session artifacts; do not infer a historical exact model from the current session. \\
+Claude Code (Anthropic, Claude Opus 5.5) used by Fábio & Anonymity/\allowbreak{}traceability analysis, scoped secret-scanning exception, project and assignment gap analysis, read-path performance changes with benchmark, refactor inventory (not applied), removal and later restoration of the Shamir module (the removal was an AI recommendation, reversed because threshold sharing is required), and this declaration correction & Session record\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}fabio-\allowbreak{}interactions/\allowbreak{}2026-\allowbreak{}11-\allowbreak{}27-\allowbreak{}claude-\allowbreak{}code-\allowbreak{}session.\allowbreak{}md}}. Prompts verbatim, responses summarised. Not disclosed in earlier drafts; corrected 2026-11-27. \\
+OpenAI Codex used by Benedita & Owner-only closed schemas and fail-closed permissions, with tests and a dated record & Scope/\allowbreak{}evidence comes from the preserved Contract-branch record; no access to her complete private conversation is claimed. \\
+OpenAI Codex used by Daniel & Document drafting and editorial review, evidence comparison and preparation of his §6 entry & 2026-12-01 contribution record\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}daniel-\allowbreak{}documentation-\allowbreak{}review.\allowbreak{}md}}. Personal review confirmation pending. \\
 Additional AI review & Focused source reviews of selected changes and reasoning about edge cases & Supplements tests; cannot be described as a human reviewer or a complete security audit. \\
 \tableend
 \end{longtable}}
@@ -63,7 +64,7 @@ Quoted prompts below come from the available user conversation or dated records.
 \textbf{Human prompt:} the storage record\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}fabio-\allowbreak{}interactions/\allowbreak{}2026-\allowbreak{}11-\allowbreak{}25-\allowbreak{}storage-\allowbreak{}adapter.\allowbreak{}md}} identifies Fábio's approval “okay podes” in the context of an explained isolated storage adapter, not an unrestricted authorisation to replace the backend.
 
 
-\textbf{AI response — summary:} generated the storage adapter, isolated tests, an opt-in check and dependency/integration documentation. The adapter uses explicit credentials, UUID-derived object names, bounded payloads, conditional writes and safe failure handling.
+\textbf{AI response — summary:} generated the storage adapter, isolated tests, an opt-in check and dependency/\allowbreak{}integration documentation. The adapter uses explicit credentials, UUID-derived object names, bounded payloads, conditional writes and safe failure handling.
 
 
 \textbf{Correction and evidence:} tests exposed unsafe response-close failure handling; it was sanitised. The record reports 14 tests and actual local restricted MinIO checks using synthetic bytes. These do not prove browser AES encryption or end-to-end API authorisation. Human review of integration remains pending in the source record.
@@ -75,10 +76,10 @@ Quoted prompts below come from the available user conversation or dated records.
 \textbf{Benedita prompt — quoted from her record:} “ok entao podes implementar schemas e permissoes de acordo com o que decidimos?”
 
 
-\textbf{AI response — summary:} created closed version-1 Pydantic schemas, strict encodings/bounds and owner-only access policies. Other sharing modes and inactive files are denied in this phase rather than treated as implemented access modes.
+\textbf{AI response — summary:} created closed version-1 Pydantic schemas, strict encodings/\allowbreak{}bounds and owner-only access policies. Other sharing modes and inactive files are denied in this phase rather than treated as implemented access modes.
 
 
-\textbf{Evidence and limits:} 21 positive/negative tests were recorded. No router, cryptographic verifier, real persistent upload or complete authentication flow was produced by that increment. The preserved record\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}benedita-\allowbreak{}interactions/\allowbreak{}2026-\allowbreak{}11-\allowbreak{}25-\allowbreak{}owner-\allowbreak{}only-\allowbreak{}schemas-\allowbreak{}permissions.\allowbreak{}md}} names Matilde, Alessandra, Daniel and Fábio review topics as pending.
+\textbf{Evidence and limits:} 21 positive/\allowbreak{}negative tests were recorded. No router, cryptographic verifier, real persistent upload or complete authentication flow was produced by that increment. The preserved record\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}benedita-\allowbreak{}interactions/\allowbreak{}2026-\allowbreak{}11-\allowbreak{}25-\allowbreak{}owner-\allowbreak{}only-\allowbreak{}schemas-\allowbreak{}permissions.\allowbreak{}md}} names Matilde, Alessandra, Daniel and Fábio review topics as pending.
 
 
 \subsection{Upload recovery and truthful state}
@@ -93,7 +94,7 @@ Quoted prompts below come from the available user conversation or dated records.
 \textbf{Corrections:} a test showed that an injected verifier could mutate a payload; post-verification binding checks were added. Another test exposed ambiguous error precedence for changed retries; structurally valid changed input under a known operation now yields 409. See the dated recovery record\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}fabio-\allowbreak{}interactions/\allowbreak{}2026-\allowbreak{}11-\allowbreak{}26-\allowbreak{}upload-\allowbreak{}recovery.\allowbreak{}md}}.
 
 
-\textbf{Limits:} mock transaction/lock behavior does not prove real database durability or distributed exactly-once execution. Persistent adapters, real cryptography and audit integration remain separate work. The coordinator supports resubmission-based recovery, not an unimplemented autonomous background recovery service.
+\textbf{Limits:} mock transaction/\allowbreak{}lock behavior does not prove real database durability or distributed exactly-once execution. Persistent adapters, real cryptography and audit integration remain separate work. The coordinator supports resubmission-based recovery, not an unimplemented autonomous background recovery service.
 
 
 \subsection{Code hygiene}
@@ -114,13 +115,13 @@ Quoted prompts below come from the available user conversation or dated records.
 \textbf{Human prompts:} “analisa todas as branchs atuais e diz me o que ja implementaram o que falta implementar e o que falar e fazer no proximo sprint”; later, “podes acrescentar e meter mais coisas que aches necessario” authorised additional pipeline checks after explanation.
 
 
-\textbf{AI response — summary:} reviewed available branch heads without merging and identified concrete crypto syntax/encoding/nonce defects and empty implementations. It then added a separate unprivileged CI workflow for quality, tests, advisories and secret scanning, preserving the existing declaration workflow.
+\textbf{AI response — summary:} reviewed available branch heads without merging and identified concrete crypto syntax/\allowbreak{}encoding/\allowbreak{}nonce defects and empty implementations. It then added a separate unprivileged CI workflow for quality, tests, advisories and secret scanning, preserving the existing declaration workflow.
 
 
 \textbf{Correction:} an AI source review found that a URL string in a valid one-line JS suite could confuse a preflight comment detector. A failing regression reproduced it and the detector was corrected. See CI interaction\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}fabio-\allowbreak{}interactions/\allowbreak{}2026-\allowbreak{}11-\allowbreak{}27-\allowbreak{}ci-\allowbreak{}quality.\allowbreak{}md}} and evidence\footnote{Repository file: \texttt{security/\allowbreak{}CI.\allowbreak{}md}}.
 
 
-\textbf{Limits:} code checks cannot prove cryptographic soundness, authorship or the absence of injection. The original crypto branch was not silently fixed. At the recorded validation point, GitHub execution/ruleset enforcement were still pending and missing application crypto tests were explicitly not applicable, not passed.
+\textbf{Limits:} code checks cannot prove cryptographic soundness, authorship or the absence of injection. The original crypto branch was not silently fixed. At the recorded validation point, GitHub execution/\allowbreak{}ruleset enforcement were still pending and missing application crypto tests were explicitly not applicable, not passed.
 
 
 \subsection{Authorship of the deliverables}
@@ -132,13 +133,13 @@ Quoted prompts below come from the available user conversation or dated records.
 \textbf{Context:} Fábio first asked what the assignment actually required, then requested a gap analysis and the team's responsibilities. He subsequently requested creation of these Markdown deliverables.
 
 
-\textbf{AI response — summary:} consolidated five reports in English, preserving existing primary documents; introduced editorial requirement/attack IDs, diagrams and a planned validation matrix; separated accepted design, historical evidence, missing implementation and pending human review. Added navigation, a preserved Benedita interaction record and an index of available Fábio records.
+\textbf{AI response — summary:} consolidated five reports in English, preserving existing primary documents; introduced editorial requirement/\allowbreak{}attack IDs, diagrams and a planned validation matrix; separated accepted design, historical evidence, missing implementation and pending human review. Added navigation, a preserved Benedita interaction record and an index of available Fábio records.
 
 
 \textbf{Required human contribution:} every coordinator must verify the report against source material, correct assumptions, add exact course citations and contribute an independent critical review. These drafts must not be submitted as human-reviewed final documents without that work.
 
 
-\textbf{Draft checks and correction:} local links, code fences and requirement/scenario references were checked. A focused read-only AI review identified ambiguous wording about forbidden deletion in T17: it was clarified to distinguish prohibited runtime KMS key deletion from permitted scoped S3 cleanup. This review did not execute the proposed scenarios and is not human acceptance.
+\textbf{Draft checks and correction:} local links, code fences and requirement/\allowbreak{}scenario references were checked. A focused read-only AI review identified ambiguous wording about forbidden deletion in T17: it was clarified to distinguish prohibited runtime KMS key deletion from permitted scoped S3 cleanup. This review did not execute the proposed scenarios and is not human acceptance.
 
 
 \subsection{Claude Code session (2026-11-21 to 2026-11-27)}
@@ -150,7 +151,7 @@ Quoted prompts below come from the available user conversation or dated records.
 \textbf{AI response — summary:} explained pseudonymity as the assignment's “anonimato… sem prejuízo… rastreabilidade”; added an exact path-and-value gitleaks exception instead of bypassing the hook; implemented and measured two read-path changes (metadata reads no longer fetch ciphertext; paginated listing) and rejected a proposed index on \texttt{EXPLAIN} evidence; concluded that the assignment assesses design documents rather than a working implementation and recommended freezing implementation.
 
 
-\textbf{Corrections and limits:} the AI's own initial test baseline and benchmark double were wrong and were corrected; measurements use in-memory MinIO/OpenBao doubles. The metadata-read change is a security trade-off awaiting Alessandra and Daniel. These AI outputs were not independently human-reviewed at the time of recording.
+\textbf{Corrections and limits:} the AI's own initial test baseline and benchmark double were wrong and were corrected; measurements use in-memory MinIO/\allowbreak{}OpenBao doubles. The metadata-read change is a security trade-off awaiting Alessandra and Daniel. These AI outputs were not independently human-reviewed at the time of recording.
 
 
 \textbf{Later in the same session:} the AI merged Chloe's frontend update and fixed four defects in it; wrote a real-service end-to-end test that exposed a privilege bug in its own deletion code; diagnosed a red CI run caused by merge-conflict markers committed during a manual merge; and built an isolated file deployment. It also lost the unseal key of its first demo OpenBao instance through a wrong response field and had to recreate it. Fábio chose the isolated deployment over using the project OpenBao and deferred the Authentik staging client; these choices are listed for the human review register.
@@ -159,7 +160,7 @@ Quoted prompts below come from the available user conversation or dated records.
 \section{Critical analysis of AI contribution}
 
 
-\textbf{Later implementation record, 2026-11-27:} Fabio explicitly delegated the remaining backend implementation. Codex added OIDC, trusted key versions, encrypted persistence and file-service assembly; it also corrected defects exposed by negative tests and focused AI reviews. The detailed prompt/response record\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}fabio-\allowbreak{}interactions/\allowbreak{}2026-\allowbreak{}11-\allowbreak{}27-\allowbreak{}backend-\allowbreak{}completion.\allowbreak{}md}} and validation\footnote{Repository file: \texttt{docs/\allowbreak{}reviews/\allowbreak{}BACKEND-\allowbreak{}COMPLETION-\allowbreak{}VALIDATION-\allowbreak{}2026-\allowbreak{}11-\allowbreak{}27.\allowbreak{}md}} distinguish real disposable PostgreSQL/image results from provider/service doubles. This contribution belongs to Fabio's declared AI usage; it must not be described as Matilde independently writing or reviewing the generated source. Human specialist review remains pending.
+\textbf{Later implementation record, 2026-11-27:} Fabio explicitly delegated the remaining backend implementation. Codex added OIDC, trusted key versions, encrypted persistence and file-service assembly; it also corrected defects exposed by negative tests and focused AI reviews. The detailed prompt/\allowbreak{}response record\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}fabio-\allowbreak{}interactions/\allowbreak{}2026-\allowbreak{}11-\allowbreak{}27-\allowbreak{}backend-\allowbreak{}completion.\allowbreak{}md}} and validation\footnote{Repository file: \texttt{docs/\allowbreak{}reviews/\allowbreak{}BACKEND-\allowbreak{}COMPLETION-\allowbreak{}VALIDATION-\allowbreak{}2026-\allowbreak{}11-\allowbreak{}27.\allowbreak{}md}} distinguish real disposable PostgreSQL/\allowbreak{}image results from provider/\allowbreak{}service doubles. This contribution belongs to Fabio's declared AI usage; it must not be described as Matilde independently writing or reviewing the generated source. Human specialist review remains pending.
 
 
 AI made it faster to structure interfaces, generate negative-case tests and connect infrastructure decisions with failure scenarios. The concrete fixes above illustrate the value of testing and review beyond accepting a plausible first answer. These benefits are observed in the available artifacts, not a claim of measured time savings.
@@ -171,15 +172,15 @@ There are material limitations:
 \begin{itemize}
 \item \textbf{Plausible but incorrect code:} syntax, encodings, constants and transaction reasoning require executable checks and specialist review. The crypto branch findings do not establish how that code was authored; no AI-authorship accusation is justified.
 \item \textbf{False confidence from isolated tests:} simulated repositories and fixtures test a bounded model, not real concurrency, deployment or cross-language crypto. Scope must accompany every result.
-\item \textbf{Requirements drift:} extensive deployment/CI work can distract from the assignment's five documents. The initial team message selected the demo as additional evidence; AI assistance should have kept that priority more visible.
+\item \textbf{Requirements drift:} extensive deployment/\allowbreak{}CI work can distract from the assignment's five documents. The initial team message selected the demo as additional evidence; AI assistance should have kept that priority more visible.
 \item \textbf{Terminology overstatement:} encryption does not automatically hide metadata; GCM is not an uploader signature; a hash chain is not absolute immutability; pseudonymity is not network anonymity; object deletion is not unconditional erasure.
 \item \textbf{Source inconsistency:} old callback paths, provider-candidate wording and challenge-consumption descriptions can persist in historical notes. Later confirmed choices supersede history; unresolved contradictions must be flagged, not silently resolved by the assistant.
-\item \textbf{Course alignment:} technical plausibility does not demonstrate that a mechanism was taught. Exact lecture/lab citations remain a human verification task; product choices require their own rationale.
+\item \textbf{Course alignment:} technical plausibility does not demonstrate that a mechanism was taught. Exact lecture/\allowbreak{}lab citations remain a human verification task; product choices require their own rationale.
 \item \textbf{Secret exposure:} prompts, tool output and screenshots must be checked for credentials. Repository scanning cannot detect material never included in its scan scope.
 \end{itemize}
 
 
-The professor's clarification of the reversed threshold condition is an example of necessary human/instructor intervention. The group must require at least k valid participants and preserve the clarification as a source, instead of presenting the original inequality as a workable Shamir policy.
+The professor's clarification of the reversed threshold condition is an example of necessary human/\allowbreak{}instructor intervention. The group must require at least k valid participants and preserve the clarification as a source, instead of presenting the original inequality as a workable Shamir policy.
 
 
 \subsection{AI suggestions the team rejected or changed}
@@ -221,31 +222,43 @@ and are proposed as the main ones; the remaining dated records stay as supportin
 \item Storage adapter and restricted runtime access (2026-11-25): storage and least-privilege foundations.
 \item Upload coordination and recovery (2026-11-26): truthful pending and failure states.
 \item Backend completion (2026-11-27): OIDC, trusted keys and encrypted persistence.
-\item Claude Code session (2026-11-21 to 2026-11-30): anonymity/traceability analysis, assignment gap analysis, lifecycle workers, real-service E2E, file deployment, Shamir reversal and repository consolidation.
+\item Claude Code session (2026-11-21 to 2026-11-30): anonymity/\allowbreak{}traceability analysis, assignment gap analysis, lifecycle workers, real-service E2E, file deployment, Shamir reversal and repository consolidation.
 \item Benedita's owner-only schemas and permissions record.
 \end{enumerate}
+
+
+\subsection{Critical comparison prepared for Daniel's review}
+
+
+\begin{itemize}
+\item \textbf{Fábio's Claude Code metadata-read optimisation.} The output separates metadata browsing from large file reads. The benchmark used service doubles and its initial baseline and double required corrections. The owner-service regressions exercise signed metadata integrity and content verification. The proposed acceptance requires per-release ciphertext verification and clear reporting of late content faults. Original session\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}fabio-\allowbreak{}interactions/\allowbreak{}2026-\allowbreak{}11-\allowbreak{}27-\allowbreak{}claude-\allowbreak{}code-\allowbreak{}session.\allowbreak{}md}} · Regression tests\footnote{Repository file: \texttt{backend/\allowbreak{}tests/\allowbreak{}test\_\allowbreak{}owner\_\allowbreak{}file\_\allowbreak{}service.\allowbreak{}py}}.
+\item \textbf{Fábio's Codex audit verifier and checkpoints.} The output adds a verifier and shares the writer's serialiser. The archived runs verify the local chain and detect changes to individual records. That agreement does not establish DEC-06 canonical interoperability, because the prototype hash omits the sequence prefix. Local signature and separate WORM results do not establish independently retained Supabase anchors, rollback/\allowbreak{}fork detection or freshness. The proposed decision accepts the scoped observations and keeps the independent tests open. Original session\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}fabio-\allowbreak{}interactions/\allowbreak{}2026-\allowbreak{}11-\allowbreak{}30-\allowbreak{}demo-\allowbreak{}ui-\allowbreak{}completion.\allowbreak{}md}} · Verifier run\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}86-\allowbreak{}live-\allowbreak{}audit-\allowbreak{}chain.\allowbreak{}txt}}.
+\end{itemize}
+
+
+Both entries were prepared with Codex in this documentation contribution and await Daniel's own decision and date. The interaction review\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}daniel-\allowbreak{}documentation-\allowbreak{}review.\allowbreak{}md}} links the actual outputs, checks and proposed dispositions.
 
 
 \section{Human review register}
 
 
 {\small
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.276\linewidth}>{\raggedright\arraybackslash}p{0.159\linewidth}>{\raggedright\arraybackslash}p{0.311\linewidth}>{\raggedright\arraybackslash}p{0.112\linewidth}}
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.246\linewidth}>{\raggedright\arraybackslash}p{0.151\linewidth}>{\raggedright\arraybackslash}p{0.324\linewidth}>{\raggedright\arraybackslash}p{0.137\linewidth}}
 \tablestart
 \tableheader{Review area} & \tableheader{Human owner(s)} & \tableheader{Decision, corrections and rationale} & \tableheader{Status} \\
 \tablemid
 \endhead
 Architecture and assignment coverage & Benedita & To be recorded after reading reports 1–5 & Pending \\
 Infrastructure, KMS, backup and evidence boundaries & Fábio & To be recorded; authorising execution alone is not a review result & Pending \\
-Cryptography, representation and sharing/deletion & Alessandra & To be recorded with checked parameters/vectors & Pending \\
-Authentication, schemas, persistence and API & Matilde & To be recorded against actual branch/commit & Pending \\
+Cryptography, representation and sharing/\allowbreak{}deletion & Alessandra & To be recorded with checked parameters/\allowbreak{}vectors & Pending \\
+Authentication, schemas, persistence and API & Matilde & To be recorded against actual branch/\allowbreak{}commit & Pending \\
 Browser UX, key handling and safe rendering & Chloe & To be recorded against actual caller flows & Pending \\
-Threats, audit, adversarial tests and residual risk & Daniel & To be recorded with independent criticism & Pending \\
+Threats, audit, adversarial tests and residual risk & Daniel & Two recorded AI outputs compared with source and evidence\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}daniel-\allowbreak{}documentation-\allowbreak{}review.\allowbreak{}md}}. Proposed dispositions: retain metadata separation with conditions and restrict local audit claims to observed evidence. & Prepared for Daniel's personal decision and date \\
 \tableend
 \end{longtable}}
 
 
-Use explicit \textbf{accepted / corrected / rejected}, reasons, reviewer and date. Preserve the original suggestion or a faithful summary alongside the correction. Do not fill this table with generated endorsements.
+Use explicit \textbf{accepted /\allowbreak{} corrected /\allowbreak{} rejected}, reasons, reviewer and date. Preserve the original suggestion or a faithful summary alongside the correction. Do not fill this table with generated endorsements.
 
 
 \section{Artifact inventory and remaining submission work}
@@ -254,6 +267,6 @@ Use explicit \textbf{accepted / corrected / rejected}, reasons, reviewer and dat
 The Fábio interaction index\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}fabio-\allowbreak{}interactions/\allowbreak{}README.\allowbreak{}md}} links the available implementation records. The Benedita record\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}benedita-\allowbreak{}interactions/\allowbreak{}2026-\allowbreak{}11-\allowbreak{}25-\allowbreak{}owner-\allowbreak{}only-\allowbreak{}schemas-\allowbreak{}permissions.\allowbreak{}md}} was preserved from the available Contract reference; it is not a merge of her branch or proof that all her AI work is documented. Ask Benedita to validate completeness and add any missing relevant interactions herself.
 
 
-Before submission: compare quotations and summaries with the original conversations; add representative exact response excerpts where useful without dumping unrelated conversation; complete human critical reviews; redact sensitive output; check all links and final PDF readability; and ensure the AI declarations in Deliverables 1–4 and the presentation accurately describe the actual assistance. Exact historical model versions, reviewer names/dates and unrecorded results must remain unknown until supplied.
+Before submission: compare quotations and summaries with the original conversations; add representative exact response excerpts where useful without dumping unrelated conversation; complete human critical reviews; redact sensitive output; check all links and final PDF readability; and ensure the AI declarations in Deliverables 1–4 and the presentation accurately describe the actual assistance. Exact historical model versions, reviewer names/\allowbreak{}dates and unrecorded results must remain unknown until supplied.
 
 \end{document}

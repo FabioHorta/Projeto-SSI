@@ -44,6 +44,7 @@
 % ---- Paragraphs, lists, tables, code ----
 \setlength{\parindent}{1.2em}
 \setlength{\parskip}{0.25em}
+\setlength{\emergencystretch}{1.5em}
 \linespread{1.06}
 \setlist{itemsep=0.15em,topsep=0.4em,leftmargin=1.6em}
 \setlist[itemize]{label=\textendash}

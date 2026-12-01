@@ -40,10 +40,15 @@ def escape_code(text):
     return re.sub(r"([/_.\-])", r"\1\\allowbreak{}", escape(text).replace(r"\_", "_")).replace("_", r"\_")
 
 
+def escape_prose(text):
+    # Keep slash-separated terms readable in narrow table columns.
+    return escape(text).replace("/", r"/\allowbreak{}")
+
+
 def inline(text, source):
     parts, last = [], 0
     for match in INLINE.finditer(text):
-        parts.append(escape(text[last:match.start()]))
+        parts.append(escape_prose(text[last:match.start()]))
         code, label, target, bold, italic = match.groups()
         if code is not None:
             parts.append(r"\texttt{" + escape_code(code) + "}")
@@ -54,7 +59,7 @@ def inline(text, source):
         else:
             parts.append(r"\emph{" + inline(italic, source) + "}")
         last = match.end()
-    parts.append(escape(text[last:]))
+    parts.append(escape_prose(text[last:]))
     return "".join(parts)
 
 
