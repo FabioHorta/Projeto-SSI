@@ -13,18 +13,17 @@ Pending before use: Fábio and Benedita confirm the rows of report 5, sections 5
 **On the slide**
 
 - Generative AI was used in this project, as the assignment allows.
-- **Who:** only Benedita and Fábio interacted with AI tools (roles fixed for the whole semester).
+- **Who:** Benedita and Fábio used AI and lead the product-quality justification. Daniel used Codex for drafting, comparing evidence and preparing his critical analysis. The group still has to confirm which rule applied to Daniel's use.
 - **Tools:**
   - Fábio: OpenAI Codex and Claude Code (Anthropic, Claude Opus 5.5).
-  - Benedita: OpenAI Codex.
+  - Benedita and Daniel: OpenAI Codex, with the respective contributions listed in Deliverable 5.
 - **For:** infrastructure and integration code, tests, contracts, review support and drafting the reports.
-- **Not AI:** the attackers' and reviewers' sections (Alessandra, Daniel, Matilde and Chloe), the role split and the final decisions.
+- **Roles and decisions:** Daniel continues to contribute as an attacker and critical reviewer. Daniel confirmed his two decisions on 2026-12-01 after AI-assisted preparation.
 - Declared in every deliverable except (v), and in this presentation.
 
 **Speaker notes**
 
-All AI output was reviewed by a human before it was accepted. Several suggestions were rejected; see the slide on
-changed suggestions. Prompts and outputs are recorded in Deliverable 5.
+Deliverable 5 records the prompts, outputs, confirmed decisions and outstanding human reviews. Daniel confirmed both decisions recorded under his name. His supporting comparison was prepared with AI assistance.
 
 ---
 

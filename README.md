@@ -14,16 +14,18 @@ A cloud file storage system with advanced sharing. Documentation is the main pri
 
 | Member | Responsibilities |
 | --- | --- |
-| Benedita | Group representative, architecture, documentation integration, presentation, and AI |
-| Fábio | Infrastructure, PostgreSQL, MinIO, Docker Compose, ngrok, backend integration, and AI |
+| Benedita | Group representative, architecture, documentation integration, presentation, and AI-assisted product-quality justification |
+| Fábio | Infrastructure, PostgreSQL, MinIO, Docker Compose, ngrok, backend integration, and AI-assisted product-quality justification |
 | Alessandra | Cryptography, key management, Shamir's Secret Sharing, cryptographic deletion, and attack analysis |
 | Matilde | Python/FastAPI backend, authentication, access control, and review |
 | Chloe | HTML/CSS/JavaScript frontend, API integration, and review |
 | Daniel | Audit logging, security testing, and attack scenarios |
 
-AI users: Benedita and Fábio. Attackers: Alessandra and Daniel. Reviewers: Matilde and Chloe. Roles remain fixed throughout the project.
+Attackers: Alessandra and Daniel. Reviewers: Matilde and Chloe. Benedita and Fábio lead the AI-assisted product-quality justification.
 
-Only Fábio and Benedita may interact directly with AI tools for project tasks, including coding assistants. Other members may receive, implement, analyse, and critically review the outputs provided by these two members, without directly using AI for those tasks. Every pull request must include the AI usage declaration in the [PR template](.github/pull_request_template.md), identifying direct use, received outputs, the relevant interaction record, and human review. This is a team responsibility rule; the template does not automatically detect or block AI use.
+The original team rule reserved direct AI use for project tasks to Fábio and Benedita. Daniel used OpenAI Codex for documentation drafting, evidence comparison and preparation of his critical analysis. He reported a later interpretation allowing AI assistance for all members. The group has yet to confirm whether that interpretation applied to his contribution. [AI usage and review record](docs/deliverables/05-ai-usage/REPORT.md).
+
+Every pull request must declare actual direct use, received outputs, the interaction record and any human review. The [PR template](.github/pull_request_template.md) and automated check still apply the original restriction.
 
 The [automated declaration check](security/PR-DECLARATION.md) validates the PR declaration format. Required-check enforcement must be verified in the actual GitHub ruleset; the workflow file alone does not prove merge protection.
 
