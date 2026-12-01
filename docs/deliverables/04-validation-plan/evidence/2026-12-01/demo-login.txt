@@ -1,5 +1,5 @@
 # Isolated file demo: OIDC login, CSRF, logout, revoked-session replay
-# commit 826ea6e, 2026-12-01 22:09 UTC
+# commit 1481dd6, 2026-12-01 22:38 UTC
 # command (from .): python.exe infra/file-demo.py login-test
 # exit code 0
 

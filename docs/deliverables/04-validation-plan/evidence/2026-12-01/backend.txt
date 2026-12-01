@@ -1,5 +1,5 @@
 # Backend unit/integration tests (pytest, disposable PostgreSQL)
-# commit 826ea6e, 2026-12-01 22:09 UTC
+# commit 1481dd6, 2026-12-01 22:38 UTC
 # command (from backend): python.exe -m pytest tests -q -p no:cacheprovider
 # exit code 0
 
@@ -19,4 +19,4 @@
     from ._compat import httpx2
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-429 passed, 2 warnings, 25 subtests passed in 21.10s
+429 passed, 2 warnings, 25 subtests passed in 22.54s

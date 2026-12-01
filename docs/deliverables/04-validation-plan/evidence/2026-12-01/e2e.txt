@@ -1,5 +1,5 @@
 # End-to-end owner flow against real PostgreSQL, MinIO (TLS) and OpenBao
-# commit 826ea6e, 2026-12-01 22:09 UTC
+# commit 1481dd6, 2026-12-01 22:38 UTC
 # command (from .): python.exe infra/e2e-owner-flow.py
 # exit code 0
 

@@ -1,9 +1,9 @@
 # Isolated file demo: per-participant envelopes and cryptographic deletion
-# commit 826ea6e, 2026-12-01 22:09 UTC
+# commit 1481dd6, 2026-12-01 22:38 UTC
 # command (from .): python.exe infra/file-demo.py scenario envelopes
 # exit code 0
 
-1. Provisioner created the per-file KE for file fd350609-9b04-4786-8c06-b5543844c08d
+1. Provisioner created the per-file KE for file 7449c90c-bf39-45e1-bd31-5833e6da099c
 2. Three participants' RSA-encrypted shares protected under the file KE (runtime identity)
    participant 1: own envelope unwraps -> True
    participant 2: own envelope unwraps -> True

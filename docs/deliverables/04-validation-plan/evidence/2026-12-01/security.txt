@@ -1,10 +1,10 @@
 # Security gate tests (unittest)
-# commit 826ea6e, 2026-12-01 22:09 UTC
+# commit 1481dd6, 2026-12-01 22:38 UTC
 # command (from .): python.exe -m unittest discover -s security -p test_*.py
 # exit code 0
 
 .....s...............ssss
 ----------------------------------------------------------------------
-Ran 25 tests in 1.488s
+Ran 25 tests in 1.382s
 
 OK (skipped=5)
