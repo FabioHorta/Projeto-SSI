@@ -36,6 +36,10 @@ const RECORD_FIELDS = [
     'rsa_key_id', 'signing_key_id', 'challenge_id'
 ]
 
+// Anonymous accounts also keep their server-generated pseudonym in the record: without it the
+// user could not request a login challenge again. Absent (or null) for non-anonymous vaults.
+const PSEUDONYM_RE = /^anon-[A-Za-z0-9_-]{1,59}$/
+
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const isUuid = (v) => typeof v === 'string' && UUID_RE.test(v)
 
@@ -52,8 +56,12 @@ const isUuid = (v) => typeof v === 'string' && UUID_RE.test(v)
  */
 export function validateVaultRecord(r) {
     if (!isObject(r)) throw new FormatError('vault record must be an object')
-    if (Object.keys(r).sort().join() !== [...RECORD_FIELDS].sort().join())
+    const expected = Object.hasOwn(r, 'pseudonym') ? [...RECORD_FIELDS, 'pseudonym'] : RECORD_FIELDS
+    if (Object.keys(r).sort().join() !== [...expected].sort().join())
         throw new FormatError('vault record fields mismatch')
+    if (Object.hasOwn(r, 'pseudonym') && r.pseudonym !== null
+        && !(typeof r.pseudonym === 'string' && PSEUDONYM_RE.test(r.pseudonym)))
+        throw new FormatError('invalid pseudonym')
     if (r.version !== VAULT_RECORD_VERSION) throw new FormatError('unsupported vault record version')
     if (!isUuid(r.user_id)) throw new FormatError('invalid user_id')
     if (!VAULT_PHASES.has(r.phase)) throw new FormatError('invalid vault phase')
