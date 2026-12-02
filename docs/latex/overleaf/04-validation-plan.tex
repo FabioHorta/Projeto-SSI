@@ -50,8 +50,8 @@ T07 — FR-06, SR-05/\allowbreak{}15 & Collective request protocol available. Re
 T08 — FR-05/\allowbreak{}06, SR-16 & Shared file has two revisions. Revoke B, rotate/\allowbreak{}distribute new keys and publish new authenticated revision; B retains old data. & B cannot obtain new protected revision through the system; old copied plaintext/\allowbreak{}keys remain recoverable and are explicitly outside revocation claims. & Alessandra + Daniel \\
 T09 — FR-07, SR-09/\allowbreak{}15 & Isolated disposable KMS/\allowbreak{}files only. Try owner-only and collective deletion with insufficient, sufficient, expired and replayed approvals; race a stale upload worker. & No unauthorised KE destruction; collective owner+k−1 is enforced; approved deletion destroys relevant KE, retains tombstone and prevents stale reactivation. & Alessandra + Daniel + Fábio \\
 T10 — FR-07/\allowbreak{}10, SR-09 & Approved isolated backup/\allowbreak{}restore exercise. Retain only ciphertext/\allowbreak{}database backup, destroy test KE, restore data; separately demonstrate the effect of a recoverable KE snapshot. & Application backup alone cannot recover deleted access. A recoverable KE snapshot demonstrates the guarantee's limit rather than being reported as a deletion pass. & Fábio + Alessandra \\
-T11 — FR-01, SR-05/\allowbreak{}06 & Reachable approved Authentik origin and exact \texttt{/\allowbreak{}auth/\allowbreak{}callback} URI. Exercise correct flow; wrong state/\allowbreak{}nonce/\allowbreak{}issuer/\allowbreak{}audience/\allowbreak{}expiry, reused code, wrong redirect and missing PKCE verifier; logout/\allowbreak{}replay. & Only valid flow issues a fresh session; invalid callback/\allowbreak{}replay rejected; logout invalidates server state. Prototype auth does not bypass final policy. & Matilde + Daniel \\
-T12 — FR-02, SR-04/\allowbreak{}05 & Reviewed invitation/\allowbreak{}challenge state machine and pseudonymous credential. Test expired/\allowbreak{}used invitation, incorrect signature, expired/\allowbreak{}replayed challenge and concurrent valid responses. & Public-key binding is authenticated; at most one successful session per challenge; invalid attempts follow one documented consumption/\allowbreak{}rate-limit policy; audit identifies credential, not an invented civil identity. & Matilde + Daniel \\
+T11 — FR-01, SR-06/\allowbreak{}22 & Reachable approved Authentik origin and exact \texttt{/\allowbreak{}auth/\allowbreak{}callback} URI. Exercise correct flow; wrong state/\allowbreak{}nonce/\allowbreak{}issuer/\allowbreak{}audience/\allowbreak{}expiry, reused code, wrong redirect and missing PKCE verifier; logout/\allowbreak{}replay. & Only valid flow issues a fresh session; invalid callback/\allowbreak{}replay rejected; logout invalidates server state. Prototype auth does not bypass final policy. & Matilde + Daniel \\
+T12 — FR-02, SR-04/\allowbreak{}21/\allowbreak{}25 & Reviewed invitation/\allowbreak{}challenge state machine and pseudonymous credential. Test expired/\allowbreak{}used invitation, incorrect signature, expired/\allowbreak{}replayed challenge and concurrent valid responses. & Public-key binding is authenticated; at most one successful session per challenge; invalid attempts follow one documented consumption/\allowbreak{}rate-limit policy; audit identifies credential, not an invented civil identity. & Matilde + Daniel \\
 T13 — FR-08, SR-10/\allowbreak{}12 & Durable audit interface integrated. Fail audit before a critical action and at upload activation; restart between intent/\allowbreak{}result. & No prohibited action or active success without required durable evidence; incomplete intent/\allowbreak{}result is recoverable and truthfully reported. & Daniel + Matilde \\
 T14 — FR-09, SR-12 & Persistent operation repository and real transaction constraints. Send identical retries concurrently, changed data under same key and separate owners using the same operation UUID. & One owner-scoped logical operation and success event; changed data yields 409; scopes do not collide; terminal outcomes remain stable. & Fábio + Matilde + Daniel \\
 T15 — FR-08, SR-10/\allowbreak{}16 & Independent verifier and trusted checkpoint key/\allowbreak{}state. Edit, reorder, fork and truncate events/\allowbreak{}checkpoints; replace keys and replay older references. & Invalid history/\allowbreak{}signature/\allowbreak{}sequence detected relative to trusted anchor; unanchored tail and missing freshness reported, not certified immutable. Test denied uploader update/\allowbreak{}delete/\allowbreak{}upsert. & Daniel \\
@@ -70,9 +70,24 @@ T24 — FR-03/\allowbreak{}04, SR-02/\allowbreak{}11 & Shared synthetic vector a
 \tableend
 \end{longtable}}
 
-
 \textbf{Execution status:} section 4.2 maps the per-requirement observations, the T11 logout outcome (an earlier harness failure; the final browser run passed) and the unexecuted complete cases. Section 5 identifies the recorded environments and their scope.
 
+\subsection{Identity and access-control tests}
+\label{sec:identity-tests}
+
+These procedures refine T04, T05, T11, T18 and T27 for SR-03, SR-06, SR-19 and SR-22. They are plans; observed results are recorded per requirement in the validation records by security requirement. Each case uses synthetic accounts (A authorised, B authenticated without permission, K keyless institutional) and a disposable deployment. Expiry cases use a controllable clock or test double, not real waiting time.
+{\small
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.100\linewidth}>{\raggedright\arraybackslash}p{0.400\linewidth}>{\raggedright\arraybackslash}p{0.400\linewidth}}
+\tablestart
+\tableheader{Test} & \tableheader{Procedure} & \tableheader{Expected outcome / evidence} \\
+\tablemid
+\endhead
+T11-a OIDC and PKCE validation & Complete the valid flow as control. Then repeat with an invalid authorisation code, a reused code, wrong \texttt{state}, wrong \texttt{nonce}, an expired ID token, an invalid signature, an unexpected issuer, an unexpected audience, and a missing or wrong PKCE verifier. & The control creates a session. Every negative case is rejected, no session cookie is issued and no valid server-side session exists. Errors are generic and contain no codes or tokens. The failure is audited. Save sanitised responses and the session-store state. \\
+T11-b Session lifecycle & Compare the session identifier before and after login and after key association. Expire a session by 15-minute inactivity and by the 8-hour absolute limit. Expire pre-authentication state after 5 minutes. Log out, then replay the old cookie. & The identifier changes at login and at privilege change. Expired and logged-out sessions return 401 and the server-side record is gone. The old pre-authentication identifier is never promoted to a session. \\
+T11-c Cookies and CSRF & Inspect \texttt{Set-Cookie} for \texttt{Secure}, \texttt{HttpOnly} and \texttt{SameSite}. Send state-changing requests with a valid CSRF token and Origin, with a missing token, with an invalid token and with a foreign Origin. Check that read requests change no state. & Attributes are present. Only the valid request succeeds. The others return 403 with no state change and the session remains healthy. \\
+T04/T05/T27-a Access-control matrix & For every protected operation (list, metadata, content, status, share, delete, key registration), call the API directly as unauthenticated, B, K and A. Substitute file, operation and recipient IDs belonging to A. Repeat for pending, failed and deleted states. & Unauthenticated gets 401. B and K are denied (K only key setup is allowed) and receive the same generic response for missing and inaccessible resources. Only A reaches A's resources. No data or wrapper is exposed and every denial is audited with opaque IDs. \\
+\tableend
+\end{longtable}}
 
 \section{Requirements-to-tests coverage}
 
@@ -511,12 +526,12 @@ Failure/\allowbreak{}limitation and next action & To be supplied \\
 \section{First demo acceptance and remaining work}
 
 
-The initial demo should show one real OIDC session, browser encryption, verified persistent owner upload, durable basic audit, authorised download and identical decrypted bytes. A second user is denied; tampering is rejected; pending/\allowbreak{}failure states remain truthful. \textbf{Status, 2026-12-01:} the archived API and browser runs demonstrate those flows in their tested environments, including real OIDC and rejection of changed stored content. The archived later logout failure remains open.
+The initial demo should show one real OIDC session, browser encryption, verified persistent owner upload, durable basic audit, authorised download and identical decrypted bytes. A second user is denied; tampering is rejected; pending/\allowbreak{}failure states remain truthful. \textbf{Status, 2026-12-01:} the archived API and browser runs demonstrate those flows in their tested environments, including real OIDC and rejection of changed stored content. An earlier harness failure was traced to the test; the final browser run passed (SR-05).
 
 
 Daniel's matrix and audit procedures are prepared for team review. The handoff identifies evidence and controls that require development, execution or human confirmation. Handoff\footnote{Repository file: \texttt{docs/\allowbreak{}sprints/\allowbreak{}DANIEL-\allowbreak{}HANDOFF.\allowbreak{}md}}
 
 
-The earlier isolated HTTPS authentication demo\footnote{Repository file: \texttt{infra/\allowbreak{}SHARED-\allowbreak{}HTTPS-\allowbreak{}DEMO.\allowbreak{}md}} recorded browser login/\allowbreak{}logout on its authentication-only deployment. That run does not resolve the later full-demo logout failure.
+The earlier isolated HTTPS authentication demo\footnote{Repository file: \texttt{infra/\allowbreak{}SHARED-\allowbreak{}HTTPS-\allowbreak{}DEMO.\allowbreak{}md}} recorded browser login/\allowbreak{}logout on its authentication-only deployment.
 
 \end{document}
