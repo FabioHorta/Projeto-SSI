@@ -20,6 +20,8 @@ python -m scripts.audit_verify verify --checkpoint cp-0.json --public-key cp.pub
 
 Exit code 0 means verified; 1 prints the first problem, for example `FAIL: audit record 2: record content does not match its hash (modified record)`.
 
+For the hosted DEC-06 store, stage the signed checkpoint locally after downloading it with the independent verifier identity. The CLI uses the trusted public key and a read-only application database. The [Supabase runbook](../../security/supabase/README.md) records the verified access boundary and the uploader handoff.
+
 ## Evidence (2026-11-30)
 
 - Unit tests `tests/test_audit_verify.py`: valid chain, modification, deletion, truncation, forged checkpoint, full rewrite.
