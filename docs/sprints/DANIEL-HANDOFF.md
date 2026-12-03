@@ -4,22 +4,22 @@ Data: 1 de dezembro de 2026. Código e evidências avaliados a partir da base 8e
 
 | Responsabilidade | Onde rever |
 | --- | --- |
-| (i) Fluxo da auditoria, eventos, registo, checkpoints e verificação | [Descrição técnica §5.7](../deliverables/01-technical-description/REPORT.md#57-audit-and-checkpoints) |
+| (i) Fluxo da auditoria, eventos, registo, checkpoints e verificação | [Descrição técnica §7.7](../deliverables/01-technical-description/REPORT.md#77-audit-and-checkpoints) |
 | (ii) Ameaças, adversários e cinco cenários focados, com riscos residuais | [Modelo de ameaças §5.2](../deliverables/02-requirements-threat-model/REPORT.md#52-audit-and-identity-scenarios-reviewed-for-validation) |
 | (iii) Mecanismos, alternativas, pressupostos, limites e recomendação sobre a rota de metadados | [Mecanismos §6 e §8](../deliverables/03-security-mechanisms/REPORT.md) |
 | (iv) Matriz dos 19 SR, ligação dos 16 AT, plano de auditoria e leitura das evidências | [Plano](../deliverables/04-validation-plan/REPORT.md) · [Matriz](../deliverables/04-validation-plan/REPORT.md#42-validation-records-by-security-requirement) · [Evidências](../deliverables/04-validation-plan/EVIDENCE-REVIEW.md) |
-| (v) Dois outputs reais analisados e linha pessoal preparada | [Análise](../deliverables/05-ai-usage/2026-12-01-daniel-documentation-review.md) · [Tabela §6](../deliverables/05-ai-usage/REPORT.md#6-human-review-register) |
+| (v) Duas análises de outputs de IA e decisões do Daniel registadas | [Análise](../deliverables/05-ai-usage/2026-12-01-daniel-documentation-review.md) · [Tabela §6](../deliverables/05-ai-usage/REPORT.md#6-human-review-register) |
 
 ## Para o Fábio
 
 1. ~~**Resolver T11 (SR-05).**~~ Resolvido a 1 de dezembro de 2026. A falha vinha do teste: o perfil do browser guardava cookies de duas origens e o teste apanhava uma sessão válida da outra origem. A corrida final no browser passou as 26 verificações, incluindo o replay depois do logout (401) ([resultados](../deliverables/04-validation-plan/evidence/2026-12-01-final-demo/results.json)).
 2. **Validar T13/T15/T16/T25 em conjunto.** O verificador demonstra integridade local e assinatura. Falta evidência conjunta de retenção do checkpoint confirmado e da referência mais recente numa fronteira independente, permissões do uploader, deteção de rollback, contingência durável, suspensão/retoma e alertas. Rever também a minimização de rótulos/IP/metadados das fontes, alvo de SR-14.
 3. **Fechar a recolha da revisão de demonstração.** Quando o Docker estiver disponível, executar `python infra/collect-evidence.py` num checkout isolado e limpo do commit integrado, com as dependências do projeto. Preservar recolhas anteriores e guardar as observações e limitações. O plano identifica as dependências de restauro, revogação, eliminação e autorizações que permanecem por evidenciar. Só colocar como executados os casos realmente observados. [Plano e evidências](../deliverables/04-validation-plan/EVIDENCE-REVIEW.md).
-4. **Alinhar o formulário e a verificação de PR com a autorização atual.** A verificação .github/workflows/pr-declaration.yml mantém a condição histórica sobre quem pode usar IA. A declaração desta contribuição identifica Daniel como utilizador direto. A condição antiga não pode ser confirmada. A atualização cabe aos responsáveis pelo processo com a autorização do grupo.
+4. **Confirmar a regra de IA no grupo.** O formulário e a verificação automática continuam a aplicar a restrição original. O uso direto de Codex pelo Daniel está declarado. Eventuais alterações à regra ou à sua verificação dependem de decisão do grupo.
 
 ## Confirmações pessoais e externas
 
-- **Daniel** revê as duas comparações e regista as suas decisões e a data na linha §6.
-- **Daniel e Alessandra** registam a decisão conjunta sobre a rota de metadados na revisão testada. A proposta é manter a separação, condicionada à verificação em cada entrega de conteúdo e à comunicação de falhas detetadas na abertura. O contrato ainda assinala as duas confirmações como pendentes.
+- **Daniel** confirmou as duas decisões da análise crítica e a separação da rota de metadados em 1 de dezembro de 2026. A preparação da análise foi assistida por Codex. [Registo §6](../deliverables/05-ai-usage/REPORT.md#6-human-review-register).
+- **Alessandra** ainda tem de confirmar a decisão sobre metadados. O [contrato](../architecture/OWNER-ONLY-CONTRACT.md) regista a decisão do Daniel, a verificação em cada entrega e a comunicação de falhas durante a abertura.
 - **Fábio e Benedita** mantêm a responsabilidade pela justificação da qualidade do produto com apoio de IA. Os revisores confirmam as secções e os nomes/datas quando tiverem efetivamente revisto. Validar o pacote final em Overleaf ou no ambiente LaTeX partilhado antes da entrega académica.
 - **Responsáveis pelo ambiente de demonstração** disponibilizam o armazenamento administrado independentemente, as identidades de teste e o ambiente Docker para a execução final. A presença do adaptador a Supabase não prova que o serviço configurado satisfaça as políticas.

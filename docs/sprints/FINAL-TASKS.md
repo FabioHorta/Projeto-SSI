@@ -1,6 +1,6 @@
 # Final tasks per member — human critical review evidence
 
-Date: 2026-11-30. Purpose: close the gaps before submission. The assignment values human critical analysis of AI outputs, and Deliverable 5, section 6 ("Human review register") is still all *Pending*. Each member fills their own row with 2–3 entries in this format:
+Date: 2026-11-30. Purpose: close the gaps before submission. The assignment values human critical analysis of AI outputs, and Deliverable 5, section 6 ("Human review register") tracks actual decisions and open reviews. Each member fills their own row with 2–3 entries in this format:
 
 > **AI suggestion / received output** → **accepted / corrected / rejected** → **reason** → **evidence (commit/file)** → **date**
 
@@ -76,7 +76,7 @@ What the assignment expects: the definition of the tests needed to show each req
 | Chloe | Client tests: plaintext and private keys never leave the browser; malicious filenames are displayed safely. |
 
 ### Deliverable (v) — Main prompts, outputs and discussion
-Coordinators: **Benedita and Fábio** (the two AI users). Independent criticism: Matilde, Chloe, Alessandra, Daniel.
+Coordinators for AI-assisted product-quality justification: **Benedita and Fábio**. Critical analysis: Matilde, Chloe, Alessandra and Daniel. Daniel's own AI assistance is disclosed in [Deliverable 5](../deliverables/05-ai-usage/REPORT.md). The group still needs to confirm the rule applicable to that use.
 
 What the assignment expects: the main prompts, the outputs and the human discussion, reported in proportion to use, including human contribution before and after each interaction. The presentation needs a slide on this element, a slide justifying changes to chatbot suggestions and a critical analysis slide.
 
@@ -145,7 +145,7 @@ Owner: **Benedita** (spokesperson). Max 12 slides, ~10 minutes, assignment §1.5
 **To do (attacker role has no recorded evidence yet)**
 1. Write an attack analysis on the crypto design: forged Shamir threshold/index headers, nonce reuse, wrong/malicious share submission (R02), key retention after deletion, metadata leakage. For each: does the design stop it, and what is the residual risk?
 2. Review the AI's integration corrections to her code and record accepted/corrected/rejected.
-3. Decide on the metadata-route trade-off (§5.1, pending her and Daniel).
+3. Record Alessandra's decision on the metadata-route trade-off (§5.1). Daniel confirmed his on 2026-12-01.
 4. Fill the Alessandra row in §6 and contribute to the attack scenarios in report 2.
 
 ## Chloe — reviewer, frontend
@@ -161,14 +161,14 @@ Owner: **Benedita** (spokesperson). Max 12 slides, ~10 minutes, assignment §1.5
 
 ## Daniel — attacker, audit and security tests
 
-**Evidence available: none in the repository** (0 commits). The sprint notes assign him Supabase administration, KMS destruction/recovery tests and denial/threshold/deletion validation, all still "to be confirmed".
+**Original snapshot (2026-11-30).** The sprint notes recorded Supabase administration, KMS destruction/recovery tests and denial/threshold/deletion validation as open. For the integrated documentation and current scope, see the [Daniel handoff](DANIEL-HANDOFF.md).
 
-**To do (highest priority)**
+**Original tasks**
 1. Hand over any unpublished work now.
 2. Write the attacker review of the threat model and attack scenarios in report 2: add or contest at least 3–5 scenarios.
 3. Review the audit design (hash chain, Supabase checkpoints, DEC6): what can an admin or attacker still do (deletion of checkpoints, missing-checkpoint detection, signing-key compromise)?
 4. Review report 4 (validation plan): mark which security tests are missing or weak.
-5. Decide on the metadata-route trade-off with Alessandra; fill the Daniel row in §6.
+5. **Status on 2026-12-01:** Daniel confirmed his metadata decision and both entries in section 6. Alessandra's confirmation on the metadata route and group confirmation of the AI-use rule remain pending.
 
 ---
 

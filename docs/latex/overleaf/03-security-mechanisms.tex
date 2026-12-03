@@ -17,7 +17,7 @@ The M identifiers are cross-references for the existing controls. The requiremen
 
 
 {\small
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.149\linewidth}>{\raggedright\arraybackslash}p{0.356\linewidth}>{\raggedright\arraybackslash}p{0.382\linewidth}}
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.147\linewidth}>{\raggedright\arraybackslash}p{0.370\linewidth}>{\raggedright\arraybackslash}p{0.369\linewidth}}
 \tablestart
 \tableheader{Mechanism} & \tableheader{Requirements} & \tableheader{Design and boundary} \\
 \tablemid
@@ -27,7 +27,7 @@ M-02 & SR-02/\allowbreak{}SR-04 & Canonical, signed context and trusted key vers
 M-03 & SR-01/\allowbreak{}SR-04 & RSA-OAEP and encrypted local vault (section 4). Weak vault passwords remain vulnerable to offline guessing. \\
 M-04 & SR-05/\allowbreak{}SR-15/\allowbreak{}SR-20 & Shamir, signed share policy and re-key for future revisions (section 5). A qualified coalition can reconstruct and keep the result. \\
 M-05 & SR-09/\allowbreak{}SR-12/\allowbreak{}SR-18 & Per-file KE and deletion state machine (section 6). Destruction depends on custody of every usable KE copy. \\
-M-06 & SR-03/\allowbreak{}SR-04/\allowbreak{}SR-06/\allowbreak{}SR-19/\allowbreak{}SR-21/\allowbreak{}SR-22/\allowbreak{}SR-25 & OIDC/\allowbreak{}PKCE, pseudonym challenge, bounded sessions, CSRF and registered-key guard (section~\ref{sec:identity-mechanisms}). Key control gives credential continuity. \\
+M-06 & SR-03/\allowbreak{}SR-04/\allowbreak{}SR-06/\allowbreak{}SR-19/\allowbreak{}SR-21/\allowbreak{}SR-22/\allowbreak{}SR-25 & OIDC/\allowbreak{}PKCE, pseudonym challenge, bounded sessions, CSRF and registered-key guard (section 7). Key control gives credential continuity. \\
 M-07 & SR-03/\allowbreak{}SR-08/\allowbreak{}SR-13/\allowbreak{}SR-14 & Least privilege, verified TLS and restricted exposure (section 9). Privileged roles remain distinct trust boundaries. \\
 M-08 & SR-10/\allowbreak{}SR-23 & Serialised, canonical audit chain and transaction binding (section 8). Local consistency has no independent freshness guarantee. \\
 M-09 & SR-08/\allowbreak{}SR-10 & Signed checkpoints, insert-only external publication and independent verification (section 8). Trust depends on the signer and the latest independently retained state. \\
@@ -123,10 +123,10 @@ The layers protecting one file key are shown below. The browser applies the inne
 \end{center}
 
 
-\textbf{Read path (implemented; Daniel and Alessandra confirmation pending).} The metadata endpoint verifies the signed file/\allowbreak{}owner/\allowbreak{}revision context and metadata/\allowbreak{}wrapper digests after removing the KE layer. It does not need to fetch the ciphertext. Keep this separation if the content endpoint verifies the ciphertext digest on every release and the browser validates the signed context and GCM before releasing plaintext. Each route must independently check the live session, ownership/\allowbreak{}recipient scope and active revision. Both should report release authorisation with opaque IDs. A metadata audit event is no evidence of a content delivery or client decryption. Keep original name and MIME encrypted to the browser. The service and ingress still observe access identifiers, timing and potentially sizes. Metadata browsing can survive a ciphertext-only storage fault, while missing/\allowbreak{}corrupt content is reported as an error on opening. KMS or audit failures that prevent a required check must block the corresponding release.
+\textbf{Read path (implemented).} Daniel confirmed on 2026-12-01 that he supports keeping the metadata route separate from the content download. Alessandra's confirmation remains pending. The metadata endpoint verifies the signed file/\allowbreak{}owner/\allowbreak{}revision context and metadata/\allowbreak{}wrapper digests after removing the KE layer. It does not need to fetch the ciphertext. The conditions are ciphertext-digest verification on every content release and browser validation of the signed context and GCM before releasing plaintext. Each route must independently check the live session, ownership/\allowbreak{}recipient scope and active revision. Both should report release authorisation with opaque IDs. A metadata audit event is no evidence of a content delivery or client decryption. Keep original name and MIME encrypted to the browser. The service and ingress still observe access identifiers, timing and potentially sizes. A successful metadata read establishes only the integrity of the returned artifacts. It gives no assurance that the separately stored ciphertext is available or intact. Metadata browsing can survive a ciphertext-only storage fault. Missing or corrupt content must be reported when opening the file. KMS or audit failures that prevent a required check must block the corresponding release.
 
 
-The alternative is to fetch and verify the ciphertext during metadata reads. It detects storage faults earlier but adds work proportional to the file size and a content dependency to metadata browsing, and content verification is still necessary when the object is actually released. The archived benchmark used in-memory service doubles. The regression tests cover the split and reject tampered stored artifacts. The two reviewers still need to record their decision against the tested revision. Regression tests\footnote{Repository file: \texttt{backend/\allowbreak{}tests/\allowbreak{}test\_\allowbreak{}owner\_\allowbreak{}file\_\allowbreak{}service.\allowbreak{}py}} · Decision record\footnote{Repository file: \texttt{docs/\allowbreak{}architecture/\allowbreak{}OWNER-\allowbreak{}ONLY-\allowbreak{}CONTRACT.\allowbreak{}md}}
+The alternative is to fetch and verify the ciphertext during metadata reads. It detects storage faults earlier but adds work proportional to the file size and a content dependency to metadata browsing, and content verification is still necessary when the object is actually released. The archived benchmark used in-memory service doubles. The regression tests cover the split and reject tampered stored artifacts. Regression tests\footnote{Repository file: \texttt{backend/\allowbreak{}tests/\allowbreak{}test\_\allowbreak{}owner\_\allowbreak{}file\_\allowbreak{}service.\allowbreak{}py}} · Decision record\footnote{Repository file: \texttt{docs/\allowbreak{}architecture/\allowbreak{}OWNER-\allowbreak{}ONLY-\allowbreak{}CONTRACT.\allowbreak{}md}}
 
 
 Deletion destroys all relevant versions of the per-file KE, then maintains a tombstone and consistent audit/\allowbreak{}result state and cleans retained objects/\allowbreak{}shares as appropriate. Setting a flag, revoking a session, rotating a key or deleting only the S3 object is not proof of cryptographic erasure. Ordinary database/\allowbreak{}object backups must not carry recoverable KE snapshots within the claimed deletion boundary.
@@ -151,27 +151,37 @@ OpenBao's operator unseal/\allowbreak{}recovery quorum is \textbf{2-of-3} in the
 
 
 \section{Identity mechanisms: OIDC, sessions and pseudonymous login}
-\label{sec:identity-mechanisms}
+
 
 This section covers M-06 and supports SR-03, SR-06, SR-19, SR-21, SR-22 and SR-25.
 
+
 \subsection{Institutional login: OIDC with PKCE}
 
-Authentication is delegated to an identity provider that supports OpenID Connect (the selected Authentik instance). The application starts the Authorization Code flow with PKCE: it generates a random \texttt{code\_verifier} and derives the \texttt{code\_challenge} from it. When the provider redirects back to \texttt{/\allowbreak{}auth/\allowbreak{}callback}, the backend validates the response and exchanges the authorisation code for tokens over a direct channel to the provider. The \texttt{state} parameter prevents forged authentication requests, and the \texttt{nonce} binds the ID Token to the request that was sent. The backend verifies the ID Token signature and its issuer, audience, permitted algorithms and validity, using maintained libraries. Only then does it create a local session. A failed check issues no session (FR-01, SR-22). \href{https://openid.net/specs/openid-connect-core-1_0.html}{OpenID Connect Core}
+
+Authentication is delegated to an identity provider that supports OpenID Connect (the selected Authentik instance). The application starts the Authorization Code flow with PKCE: it generates a random \texttt{code\_\allowbreak{}verifier} and derives the \texttt{code\_\allowbreak{}challenge} from it. When the provider redirects back to \texttt{/\allowbreak{}auth/\allowbreak{}callback}, the backend validates the response and exchanges the authorisation code for tokens over a direct channel to the provider. The \texttt{state} parameter prevents forged authentication requests, and the \texttt{nonce} binds the ID Token to the request that was sent. The backend verifies the ID Token signature and its issuer, audience, permitted algorithms and validity, using maintained libraries. Only then does it create a local session. A failed check issues no session (FR-01, SR-22). \href{https://openid.net/specs/openid-connect-core-1_0.html}{OpenID Connect Core}
+
 
 Allowed complete redirect URIs, IdP reachability and the MFA policy must be stated from the real Authentik integration, not assumed. A prototype password/\allowbreak{}JWT route in a branch must be removed or isolated before the OIDC design is presented as final.
 
+
 \subsection{Sessions and CSRF}
 
-Local sessions use random, unpredictable identifiers that carry no personal data. The identifier is stored in a cookie with the \texttt{Secure}, \texttt{HttpOnly} and \texttt{SameSite=Lax} attributes. A session expires after 15 minutes of inactivity or 8 hours in total; pre-authentication state expires after 5 minutes. The identifier is regenerated after authentication and after relevant privilege changes. On logout the session is invalidated on the server and the cookie is deleted on the client. The December demo failed the old-cookie rejection check, so T11 requires a controlled rerun before this property is claimed.
+
+Local sessions use random, unpredictable identifiers that carry no personal data. The identifier is stored in a cookie with the \texttt{Secure}, \texttt{HttpOnly} and \texttt{SameSite=Lax} attributes. A session expires after 15 minutes of inactivity or 8 hours in total; pre-authentication state expires after 5 minutes. The identifier is regenerated after authentication and after relevant privilege changes. On logout the session is invalidated on the server and the cookie is deleted on the client. An earlier December run reported an old-cookie rejection failure; it was traced to the test harness, and the corrected browser rerun\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}final-\allowbreak{}demo/\allowbreak{}results.\allowbreak{}json}} rejected reuse after logout in the tested setup (Deliverable 4, SR-05).
+
 
 Every state-changing request must be protected against CSRF: the backend checks a CSRF token bound to the session and the \texttt{Origin} header. Read requests never change state. \texttt{SameSite} is an additional layer and does not replace the token check. \texttt{HttpOnly} prevents scripts from reading the cookie but not from acting through the session, so safe rendering and CSP remain separate controls (AT-02, SR-06).
 
+
 An institutional session for a user without registered keys is limited to key generation and association; file routes reject it (SR-19, T27).
+
 
 \subsection{Pseudonymous login}
 
+
 Invited pseudonymous users hold a persistent ECDSA P-256 key pair whose public key was registered through an invitation-limited enrolment (FR-02). Login proves possession of the private key and does not disclose a real name:
+
 
 \begin{enumerate}
 \item the client requests a challenge for a credential key ID;
@@ -180,15 +190,21 @@ Invited pseudonymous users hold a persistent ECDSA P-256 key pair whose public k
 \item the server verifies the signature under the registered key version, consumes the challenge atomically (the exact order is the open design point below) and then issues a session as described above.
 \end{enumerate}
 
+
 Binding purpose, key ID and origin into the signed context prevents a signature made for one purpose or site from being replayed for another. SR-25 requires a single-use, short-lived challenge and a limit on failed attempts. The audit trail identifies the actor by the persistent credential, never by civil identity (SR-21, SR-24).
+
 
 \textbf{Open design point (challenge consumption).} The source documents disagree on when a challenge is consumed, and the protocol must not be frozen before this is settled with Matilde. A single state machine must cover invalid signature, expiry, concurrent use and replay (T07/\allowbreak{}T11/\allowbreak{}T12). Lifetimes and attempt limits are proposed values, not measurements.
 
+
 Invitations limit enrolment but do not prevent one person from holding several credentials. A stolen, unlocked key acts as its holder. Credential pseudonymity does not make the user anonymous: IP address, timing and the sharing graph can still allow correlation (AT-14), so access to any mapping between external identity and credential must be restricted and audited (SR-14, SR-21, SR-24).
+
 
 \subsection{File authorisation after authentication}
 
+
 Identity is always derived from the validated session, never from a client-supplied field. Every lookup checks ownership or recipient policy and active state. For owner-only files the signed \texttt{owner\_\allowbreak{}id} must match the session. Missing and inaccessible resources return the same generic response to limit enumeration (SR-03, AT-01).
+
 
 \section{Audit integrity and independent verification}
 
@@ -201,7 +217,7 @@ Identity is always derived from the validated session, never from a client-suppl
 \textbf{Checkpoint and alternatives.} The CLI signs a commitment to chain ID, checkpoint sequence, last event ID/\allowbreak{}hash and count with ECDSA P-256/\allowbreak{}SHA-256. A recomputed chain can look internally valid after a local rewrite. Per-row hashes alone leave order and deletion unbound. A signed local-only checkpoint can disappear with the database, and sharing an HMAC signing secret with verifiers would let them issue commitments. The public verification key allows separate read-only verification, with independent custody of the private key and last observed state. A distributed consensus ledger would introduce operational and governance dependencies beyond this design's trust model. The observed local result is real and the external boundary remains a separate test. Checkpoint verification guide\footnote{Repository file: \texttt{backend/\allowbreak{}docs/\allowbreak{}AUDIT-\allowbreak{}VERIFY.\allowbreak{}md}}
 
 
-Supabase is selected for separately administered signed checkpoints, with a private bucket and restricted insert-only uploader, no service-role/\allowbreak{}admin credential on the application host, no upsert and an independent read verifier. The first of 20 confirmed events or one minute triggers the proposed cadence. Volume-based checkpoints limit the number of unanchored events during bursts. The time bound limits the delay when events are sparse. Both bounds depend on successful external confirmation. Retention until assessment plus 30 days is a proposed operational baseline. Supabase Storage uses RLS to restrict insertion, updates and deletion. This does not confer native WORM retention and an external administrator can change the policies or remove the history. \href{https://supabase.com/docs/guides/storage/security/access-control}{Supabase Storage access control}
+The independently administered Free project ssi-audit has a private bucket. Its permission test demonstrated insert-only upload, separate read access and intact signed fixture bytes after denied mutation. Production scheduling and freshness remain integration work. Hosted permission evidence\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}supabase-\allowbreak{}checkpoints.\allowbreak{}md}}. The first of 20 confirmed events or one minute triggers the proposed cadence. Volume-based checkpoints limit the number of unanchored events during bursts. The time bound limits the delay when events are sparse. Both bounds depend on successful external confirmation. Retention until assessment plus 30 days is a proposed operational baseline. Supabase Storage uses RLS to restrict insertion, updates and deletion. This does not confer native WORM retention and an external administrator can change the policies or remove the history. \href{https://supabase.com/docs/guides/storage/security/access-control}{Supabase Storage access control}
 
 
 \textbf{Write-once adapter and retention demo (2026-11-29):} as an alternative or complement to Supabase, checkpoints can be written to a MinIO bucket with Object Lock in COMPLIANCE mode. The anchor writer can only put objects, named \texttt{chain/\allowbreak{}sequence-\allowbreak{}sha256.\allowbreak{}json}. In the demonstration, rewriting the checkpoint, deleting the locked version (also with the governance bypass) and shortening the retention were all refused, including for the MinIO administrator, and the original bytes stayed intact (evidence \texttt{demo-\allowbreak{}worm.\allowbreak{}txt}). This protects against the storage administrator, not against someone who controls the host disks. A later demo verifies separately generated signed checkpoints. The two records do not establish an integrated independently administered writer, cadence or full DEC6 recovery. Retention evidence\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}85-\allowbreak{}kms-\allowbreak{}envelopes-\allowbreak{}worm.\allowbreak{}txt}} · Signature evidence\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}86-\allowbreak{}live-\allowbreak{}audit-\allowbreak{}chain.\allowbreak{}txt}}

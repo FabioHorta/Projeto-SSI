@@ -4,7 +4,7 @@ The checkpoint format and its ECDSA signature belong to the audit writer. A stor
 given bytes under `chain_id/<sequence>-<sha256>.json` and never replaces or deletes an object.
 Two interchangeable stores implement `put(chain_id, sequence, document)`:
 
-- SupabaseCheckpointStore: separately administered Supabase bucket, insert-only key (target).
+- SupabaseCheckpointStore: separate Supabase bucket with an insert-only Auth identity.
 - ObjectLockCheckpointStore: S3/MinIO bucket with Object Lock in COMPLIANCE mode, so even the
   bucket administrator cannot overwrite or delete a checkpoint before its retention ends.
 
@@ -64,17 +64,23 @@ def _bucket_name(value):
 
 
 class SupabaseCheckpointStore:
-    def __init__(self, *, project_url, bucket, key_provider, ca_file=None, timeout=10, opener=None):
+    def __init__(self, *, project_url, bucket, key_provider, publishable_key=None, ca_file=None, timeout=10, opener=None):
         parts = urlsplit(project_url)
         if (parts.scheme != "https" or not parts.hostname or parts.username or parts.password
                 or parts.query or parts.fragment or parts.path not in {"", "/"}):
             raise ValueError("An HTTPS project origin without embedded credentials is required.")
         if not callable(key_provider):
             raise ValueError("An insert-only key provider is required.")
+        if publishable_key is not None and (
+            not isinstance(publishable_key, str)
+            or not re.fullmatch(r"sb_publishable_[A-Za-z0-9_-]+", publishable_key)
+        ):
+            raise ValueError("A Supabase publishable key is required.")
         if type(timeout) not in {int, float} or not math.isfinite(timeout) or timeout <= 0:
             raise ValueError("A positive finite timeout is required.")
         self._origin, self._bucket = project_url.rstrip("/"), _bucket_name(bucket)
         self._key_provider, self._timeout = key_provider, timeout
+        self._publishable_key = publishable_key
         if opener is None:
             context = ssl.create_default_context(cafile=None if ca_file is None else str(ca_file))
             context.minimum_version = ssl.TLSVersion.TLSv1_2
@@ -92,7 +98,8 @@ class SupabaseCheckpointStore:
             raise CheckpointUnavailable("Checkpoint storage could not be completed.")
         path = f"{self._origin}/storage/v1/object/{self._bucket}/{name}"
         request = Request(quote(path, safe=":/"), data=document, method="POST", headers={
-            "Authorization": "Bearer " + key, "apikey": key, "Content-Type": "application/json",
+            "Authorization": "Bearer " + key, "apikey": self._publishable_key or key,
+            "Content-Type": "application/json",
             "x-upsert": "false", "Cache-Control": "no-store",
         })
         try:

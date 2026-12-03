@@ -54,6 +54,18 @@ def test_checkpoint_is_stored_once_and_never_replaced():
     assert request.get_header("X-upsert") == "false"
 
 
+def test_hosted_storage_separates_publishable_key_and_uploader_session():
+    service = FakeStorageService()
+    uploader = SupabaseCheckpointStore(
+        project_url="https://example.supabase.co", bucket="audit-checkpoints",
+        publishable_key="sb_publishable_fixture", key_provider=lambda: "synthetic-session", opener=service,
+    )
+    uploader.put("ssi-audit", 7, b"{}")
+    request = service.requests[0]
+    assert request.get_header("Apikey") == "sb_publishable_fixture"
+    assert request.get_header("Authorization") == "Bearer synthetic-session"
+
+
 @pytest.mark.parametrize("failure", [OSError("network down"), TimeoutError()])
 def test_unconfirmed_upload_is_unavailable_not_success(failure):
     with pytest.raises(CheckpointUnavailable):
