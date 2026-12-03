@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Encrypted files, direct/collective sharing and deletion, built on Chloe's layout/CSS.
  * Plaintext, file keys and private keys never leave the browser; untrusted text is rendered with textContent only.
  */
@@ -12,7 +12,6 @@ import {
 import { createOwnerDeletionAuthorization } from './crypto/src/deletion.js'
 import { checkManifest } from './crypto/src/signatures.js'
 import { enrollAnonymous, loginAnonymous } from './crypto/src/anonymous-auth.js'
-import { exportPrivateKeyEncrypted } from './crypto/src/key-vault.js'
 import * as shared from './shared-flow.js'
 
 const root = document.getElementById('app')
@@ -105,8 +104,9 @@ function anonymousSection() {
                 if (!password.value) throw new Error('Enter your local key password.')
                 const unlocked = await unlockKeyVault({ userId, password: password.value, store })
                 password.value = ''
-                await loginAnonymous({ pseudonym: pseudonym.value,
-                    signingPrivateKey: unlocked.signingPrivateKey, api: api.anonymousApi })
+                await loginAnonymous({ pseudonym: pseudonym.value, userId,
+                    signingPrivateKey: unlocked.signingPrivateKey, signingPublicKey: unlocked.signingPublicKey,
+                    api: api.anonymousApi })
                 vault = unlocked
                 session = await api.getSession()
                 await mainScreen()
@@ -124,16 +124,9 @@ function anonymousSection() {
                     throw new Error('That is not an invitation code. Paste the code you received (about 43 characters).')
                 if (newPassword.value.length < 12) throw new Error('The password needs at least 12 characters.')
                 status('Creating your keys…')
-                const { account, rsa, signing, rsaJwk, signingJwk } =
-                    await enrollAnonymous({ invitation: invitation.value.trim(), api: api.anonymousApi })
-                await store.create({
-                    version: 1, user_id: account.id, phase: 'registered',
-                    rsa_private_blob: await exportPrivateKeyEncrypted(rsa.privateKey, newPassword.value, 'rsa'),
-                    signing_private_blob: await exportPrivateKeyEncrypted(signing.privateKey, newPassword.value, 'ecdsa'),
-                    rsa_public_jwk: rsaJwk, signing_public_jwk: signingJwk,
-                    rsa_key_id: account.key_ids.rsa_key_id, signing_key_id: account.key_ids.signing_key_id,
-                    challenge_id: null
-                })
+                // enrollAnonymous stores the encrypted vault itself (staged, then registered).
+                const { account } = await enrollAnonymous({ invitation: invitation.value.trim(),
+                    password: newPassword.value, store, api: api.anonymousApi })
                 rememberPseudonym(account.pseudonym, account.id)
                 vault = await unlockKeyVault({ userId: account.id, password: newPassword.value, store })
                 newPassword.value = ''
