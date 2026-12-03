@@ -111,7 +111,7 @@ Quoted prompts below come from the available user conversation or dated records.
 
 This section documents the main interactions between Benedita and ChatGPT that influenced DEC-01 to DEC-07. Introductory requests, flow descriptions, diagram reviews and repeated questions were excluded. The ten interactions were recovered retrospectively from the history supplied by Benedita. They include interactions from 19 November 2026, before the implementation records described in §1 began, and are not presented as records written contemporaneously with the implementation.
 
-The prompts use the professional wording prepared for this selection and are not represented as verbatim transcripts of the historical messages. The AI responses are retrospective summaries of interactions present in the exported history, prepared with AI assistance; the original responses remain in the source archive. The critical discussion was prepared separately with AI assistance from the consolidated decisions and sprint notes and remains subject to Benedita's validation. Dates and original identifiers allow each interaction to be located in the private source archive supplied for this report.
+The prompts use the professional wording prepared for this selection and are not represented as verbatim transcripts of the historical messages. The AI responses are retrospective summaries of interactions present in the exported history, prepared with AI assistance; the original responses remain in the source archive. The critical discussion was prepared separately with AI assistance from the consolidated decisions and sprint notes. Benedita confirmed the selection and the six resulting architectural dispositions on 2026-12-03. Dates and original identifiers allow each interaction to be located in the private source archive supplied for this report.
 
 #### 4.8.1 P006 — Rationale for AES-256-GCM
 
@@ -287,9 +287,18 @@ Finally, inconsistencies were identified across different versions of the docume
 
 These observations improved the architectural proposal and exposed aspects requiring further validation. The review demonstrates that AI suggestions must be evaluated critically, considering not only their individual technical correctness but also their compatibility with the other mechanisms and the assignment requirements.
 
+**Benedita's confirmed dispositions (2026-12-03):**
+
+- **R01 — Accepted and incorporated.** Benedita accepted extending the file's outer KE protection to all persisted collective-opening material, including pending contributions. Backup-restoration testing remains necessary before claiming irrecoverability.
+- **R02 — Accepted with a design change.** Benedita accepted that a valid signature proves origin and integrity but not the mathematical validity of a Shamir share. The design must validate shares and permit a new collaboration attempt with other authorised participants while preserving expiry and anti-reuse controls.
+- **R03 — Accepted and incorporated.** Benedita accepted atomic challenge consumption after context, signature and expiry validation and before session issuance. The invalid-attempt policy and concurrent-request behaviour still require validation, and Matilde's identity review remains independent.
+- **R04 — Accepted with an explicit evidence condition.** Benedita accepted that signed checkpoints alone do not prove monotonic sequence progression. Trusted sequence state, atomic handling and post-restore regression detection remain properties that must be demonstrated.
+- **R05 — Accepted and incorporated.** Benedita accepted a single versioned normative contract using canonical JSON (JCS), UTF-8 and unpadded base64url, with authenticated bytes and signature/tag representations defined explicitly. Shared browser–backend test vectors remain required.
+- **R06 — Accepted and applied editorially.** Benedita accepted the documentation corrections: reflect Authentik as the selected provider, preserve the lecturer's threshold clarification, distinguish remote HTTPS from the secure-context exception for local development, correct figure/component references and avoid assigning an unsupported date to the lecturer's email.
+
 ### 5.2 Main prompts selected for this deliverable
 
-*Proposal, to be confirmed by Fábio and Benedita.* The assignment asks for the **main** prompts, reported in
+*Benedita confirmed her selected architecture prompts on 2026-12-03; Fábio's selection remains to be confirmed.* The assignment asks for the **main** prompts, reported in
 proportion to their use, not every interaction. The following records carry the decisions that shaped the system
 and are proposed as the main ones; the remaining dated records stay as supporting evidence:
 
@@ -312,7 +321,7 @@ Daniel confirmed both decisions on 2026-12-01. Codex assisted the technical comp
 
 | Review area | Human owner(s) | Decision, corrections and rationale | Status |
 | --- | --- | --- | --- |
-| Architecture and assignment coverage | Benedita | Documented DEC-01–DEC-07, obtained the threshold clarification from the lecturer, recorded selected ChatGPT interactions and contributed the critical architectural review in §5.1. Confirmation of which corrections were accepted, changed or rejected, together with the review of reports 1–5, remains pending. | Pending personal confirmation |
+| Architecture and assignment coverage | Benedita | Documented DEC-01–DEC-07, obtained the threshold clarification from the lecturer, recorded selected ChatGPT interactions and contributed the critical architectural review in §5.1. Accepted R01, R03 and R05; accepted and incorporated design changes or evidence conditions for R02 and R04; and accepted and applied the R06 editorial corrections. This confirms her architectural dispositions but does not claim an independent specialist review of every part of reports 2–5. | Confirmed by Benedita on 2026-12-03 |
 | Infrastructure, KMS, backup and evidence boundaries | Fábio | To be recorded; authorising execution alone is not a review result | Pending |
 | Cryptography, representation and sharing/deletion | Alessandra | To be recorded with checked parameters/vectors | Pending |
 | Authentication, schemas, persistence and API | Matilde | To be recorded against actual branch/commit | Pending |
@@ -329,6 +338,6 @@ Use explicit **accepted / corrected / rejected**, reasons, reviewer and date. Pr
 
 ## 7. Artifact inventory and remaining submission work
 
-The [Fábio interaction index](fabio-interactions/README.md) links the available implementation records. The [Benedita record](benedita-interactions/2026-11-25-owner-only-schemas-permissions.md) was preserved from the available Contract reference; it is not a merge of her branch or proof that all her AI work is documented. Benedita has supplied a retrospective selection of architecture interactions, now included in §4.8. The completeness of the selected record and her individual review decisions remain subject to her confirmation.
+The [Fábio interaction index](fabio-interactions/README.md) links the available implementation records. The [Benedita record](benedita-interactions/2026-11-25-owner-only-schemas-permissions.md) was preserved from the available Contract reference; it is not a merge of her branch or proof that all her AI work is documented. Benedita supplied the retrospective selection of architecture interactions included in §4.8 and confirmed her six architectural dispositions in §5.1 on 2026-12-03. This confirmation does not establish that every historical interaction was selected or that every specialist area in reports 2–5 was independently reviewed.
 
 Before submission: compare quotations and summaries with the original conversations; add representative exact response excerpts where useful without dumping unrelated conversation; complete human critical reviews; redact sensitive output; check all links and final PDF readability; and ensure the AI declarations in Deliverables 1–4 and the presentation accurately describe the actual assistance. Exact historical model versions, reviewer names/dates and unrecorded results must remain unknown until supplied.

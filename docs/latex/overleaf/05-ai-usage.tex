@@ -167,7 +167,7 @@ Quoted prompts below come from the available user conversation or dated records.
 This section documents the main interactions between Benedita and ChatGPT that influenced DEC-01 to DEC-07. Introductory requests, flow descriptions, diagram reviews and repeated questions were excluded. The ten interactions were recovered retrospectively from the history supplied by Benedita. They include interactions from 19 November 2026, before the implementation records described in §1 began, and are not presented as records written contemporaneously with the implementation.
 
 
-The prompts use the professional wording prepared for this selection and are not represented as verbatim transcripts of the historical messages. The AI responses are retrospective summaries of interactions present in the exported history, prepared with AI assistance; the original responses remain in the source archive. The critical discussion was prepared separately with AI assistance from the consolidated decisions and sprint notes and remains subject to Benedita's validation. Dates and original identifiers allow each interaction to be located in the private source archive supplied for this report.
+The prompts use the professional wording prepared for this selection and are not represented as verbatim transcripts of the historical messages. The AI responses are retrospective summaries of interactions present in the exported history, prepared with AI assistance; the original responses remain in the source archive. The critical discussion was prepared separately with AI assistance from the consolidated decisions and sprint notes. Benedita confirmed the selection and the six resulting architectural dispositions on 2026-12-03. Dates and original identifiers allow each interaction to be located in the private source archive supplied for this report.
 
 
 \subsubsection{P006 — Rationale for AES-256-GCM}
@@ -176,7 +176,7 @@ The prompts use the professional wording prepared for this selection and are not
 Date: 2026-11-19 18:57; original ID: \texttt{975fae7a-\allowbreak{}443c-\allowbreak{}4ac9-\allowbreak{}b36b-\allowbreak{}05ad178db37c}
 
 
-\textbf{Prompt:}
+\textbf{Prompt (professional wording):}
 
 
 \ssiquote{What is the rationale for choosing AES-256-GCM instead of other encryption algorithms?}
@@ -194,7 +194,7 @@ Date: 2026-11-19 18:57; original ID: \texttt{975fae7a-\allowbreak{}443c-\allowbr
 Date: 2026-11-19 20:19; original ID: \texttt{06a4f5e9-\allowbreak{}9432-\allowbreak{}48b5-\allowbreak{}b76c-\allowbreak{}b9fccc7e095a}
 
 
-\textbf{Prompt:}
+\textbf{Prompt (professional wording):}
 
 
 \ssiquote{Why was RSA-OAEP with SHA-256 chosen instead of other alternatives for protecting keys?}
@@ -212,7 +212,7 @@ Date: 2026-11-19 20:19; original ID: \texttt{06a4f5e9-\allowbreak{}9432-\allowbr
 Date: 2026-11-19 22:37; original ID: \texttt{310bddb0-\allowbreak{}8219-\allowbreak{}43e9-\allowbreak{}acc7-\allowbreak{}9d76b911d41c}
 
 
-\textbf{Prompt:}
+\textbf{Prompt (professional wording):}
 
 
 \ssiquote{The assignment also asks for file-sharing mechanisms in which a file can only be opened when a number of users less than or equal to a predefined value is gathered. Why is this wording ambiguous?}
@@ -230,7 +230,7 @@ Date: 2026-11-19 22:37; original ID: \texttt{310bddb0-\allowbreak{}8219-\allowbr
 Date: 2026-11-20 15:07; original ID: \texttt{fab13294-\allowbreak{}2ac8-\allowbreak{}4ba9-\allowbreak{}ae81-\allowbreak{}3381e109082f}
 
 
-\textbf{Prompt:}
+\textbf{Prompt (professional wording):}
 
 
 \ssiquote{The intention is to require a minimum number of users to open the file and, in fact, to use Shamir's Secret Sharing for this purpose. The sentence should be read in the opposite direction: “greater than or equal to a predefined value”. The value may be predefined by the system or by the users. This was the lecturer's response to the ambiguity that was identified.}
@@ -248,7 +248,7 @@ Date: 2026-11-20 15:07; original ID: \texttt{fab13294-\allowbreak{}2ac8-\allowbr
 Date: 2026-11-20 10:19; original ID: \texttt{9b499f78-\allowbreak{}7c73-\allowbreak{}424b-\allowbreak{}a9ea-\allowbreak{}fde0d397ab66}
 
 
-\textbf{Prompt:}
+\textbf{Prompt (professional wording):}
 
 
 \ssiquote{What procedure should be used to eliminate key copies present in PostgreSQL backups? Deleting a database row does not guarantee that its bytes immediately disappear from disk. For a strong crypto-shredding claim, key management must support effective destruction rather than relying only on SQL \texttt{DELETE}. What solution do you propose?}
@@ -266,7 +266,7 @@ Date: 2026-11-20 10:19; original ID: \texttt{9b499f78-\allowbreak{}7c73-\allowbr
 Date: 2026-11-21 19:18; original ID: \texttt{13613740-\allowbreak{}bbeb-\allowbreak{}4694-\allowbreak{}b804-\allowbreak{}278113e1acd4}
 
 
-\textbf{Prompt:}
+\textbf{Prompt (professional wording):}
 
 
 \ssiquote{Is OpenBao suitable for this project, and why?}
@@ -284,7 +284,7 @@ Date: 2026-11-21 19:18; original ID: \texttt{13613740-\allowbreak{}bbeb-\allowbr
 Date: 2026-11-20 10:39; original ID: \texttt{3623ff69-\allowbreak{}9b55-\allowbreak{}480f-\allowbreak{}82f6-\allowbreak{}4434ca82cd35}
 
 
-\textbf{Prompt:}
+\textbf{Prompt (professional wording):}
 
 
 \ssiquote{Which alternatives to Keycloak could implement the authentication required by the project?}
@@ -302,7 +302,7 @@ Date: 2026-11-20 10:39; original ID: \texttt{3623ff69-\allowbreak{}9b55-\allowbr
 Date: 2026-11-21 18:24; original ID: \texttt{e40f4fb8-\allowbreak{}84e1-\allowbreak{}487e-\allowbreak{}873b-\allowbreak{}58399bcddb75}
 
 
-\textbf{Prompt:}
+\textbf{Prompt (professional wording):}
 
 
 \ssiquote{Does the assignment require anonymity or pseudonymity, and how should that distinction be interpreted?}
@@ -320,7 +320,7 @@ Date: 2026-11-21 18:24; original ID: \texttt{e40f4fb8-\allowbreak{}84e1-\allowbr
 Date: 2026-11-21 19:31; original ID: \texttt{23cd045a-\allowbreak{}85ef-\allowbreak{}47cc-\allowbreak{}9f22-\allowbreak{}90b8f245acef}
 
 
-\textbf{Prompt:}
+\textbf{Prompt (professional wording):}
 
 
 \ssiquote{We intend to use an external bucket for audit checkpoints. Can Supabase Storage be considered?}
@@ -338,7 +338,7 @@ Date: 2026-11-21 19:31; original ID: \texttt{23cd045a-\allowbreak{}85ef-\allowbr
 Date: 2026-11-21 00:37; original ID: \texttt{225fc65c-\allowbreak{}5cec-\allowbreak{}4feb-\allowbreak{}9519-\allowbreak{}5b43dd1ee970}
 
 
-\textbf{Prompt:}
+\textbf{Prompt (professional wording):}
 
 
 \ssiquote{Which technological and architectural choices are most suitable for the project, and what is the rationale for each one?}
@@ -430,10 +430,23 @@ Finally, inconsistencies were identified across different versions of the docume
 These observations improved the architectural proposal and exposed aspects requiring further validation. The review demonstrates that AI suggestions must be evaluated critically, considering not only their individual technical correctness but also their compatibility with the other mechanisms and the assignment requirements.
 
 
+\textbf{Benedita's confirmed dispositions (2026-12-03):}
+
+
+\begin{itemize}
+\item \textbf{R01 — Accepted and incorporated.} Benedita accepted extending the file's outer KE protection to all persisted collective-opening material, including pending contributions. Backup-restoration testing remains necessary before claiming irrecoverability.
+\item \textbf{R02 — Accepted with a design change.} Benedita accepted that a valid signature proves origin and integrity but not the mathematical validity of a Shamir share. The design must validate shares and permit a new collaboration attempt with other authorised participants while preserving expiry and anti-reuse controls.
+\item \textbf{R03 — Accepted and incorporated.} Benedita accepted atomic challenge consumption after context, signature and expiry validation and before session issuance. The invalid-attempt policy and concurrent-request behaviour still require validation, and Matilde's identity review remains independent.
+\item \textbf{R04 — Accepted with an explicit evidence condition.} Benedita accepted that signed checkpoints alone do not prove monotonic sequence progression. Trusted sequence state, atomic handling and post-restore regression detection remain properties that must be demonstrated.
+\item \textbf{R05 — Accepted and incorporated.} Benedita accepted a single versioned normative contract using canonical JSON (JCS), UTF-8 and unpadded base64url, with authenticated bytes and signature/\allowbreak{}tag representations defined explicitly. Shared browser–backend test vectors remain required.
+\item \textbf{R06 — Accepted and applied editorially.} Benedita accepted the documentation corrections: reflect Authentik as the selected provider, preserve the lecturer's threshold clarification, distinguish remote HTTPS from the secure-context exception for local development, correct figure/\allowbreak{}component references and avoid assigning an unsupported date to the lecturer's email.
+\end{itemize}
+
+
 \subsection{Main prompts selected for this deliverable}
 
 
-\emph{Proposal, to be confirmed by Fábio and Benedita.} The assignment asks for the \textbf{main} prompts, reported in
+\emph{Benedita confirmed her selected architecture prompts on 2026-12-03; Fábio's selection remains to be confirmed.} The assignment asks for the \textbf{main} prompts, reported in
 proportion to their use, not every interaction. The following records carry the decisions that shaped the system
 and are proposed as the main ones; the remaining dated records stay as supporting evidence:
 
@@ -464,12 +477,12 @@ Daniel confirmed both decisions on 2026-12-01. Codex assisted the technical comp
 
 
 {\small
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.230\linewidth}>{\raggedright\arraybackslash}p{0.146\linewidth}>{\raggedright\arraybackslash}p{0.305\linewidth}>{\raggedright\arraybackslash}p{0.177\linewidth}}
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.234\linewidth}>{\raggedright\arraybackslash}p{0.147\linewidth}>{\raggedright\arraybackslash}p{0.309\linewidth}>{\raggedright\arraybackslash}p{0.168\linewidth}}
 \tablestart
 \tableheader{Review area} & \tableheader{Human owner(s)} & \tableheader{Decision, corrections and rationale} & \tableheader{Status} \\
 \tablemid
 \endhead
-Architecture and assignment coverage & Benedita & Documented DEC-01–DEC-07, obtained the threshold clarification from the lecturer, recorded selected ChatGPT interactions and contributed the critical architectural review in §5.1. Confirmation of which corrections were accepted, changed or rejected, together with the review of reports 1–5, remains pending. & Pending personal confirmation \\
+Architecture and assignment coverage & Benedita & Documented DEC-01–DEC-07, obtained the threshold clarification from the lecturer, recorded selected ChatGPT interactions and contributed the critical architectural review in §5.1. Accepted R01, R03 and R05; accepted and incorporated design changes or evidence conditions for R02 and R04; and accepted and applied the R06 editorial corrections. This confirms her architectural dispositions but does not claim an independent specialist review of every part of reports 2–5. & Confirmed by Benedita on 2026-12-03 \\
 Infrastructure, KMS, backup and evidence boundaries & Fábio & To be recorded; authorising execution alone is not a review result & Pending \\
 Cryptography, representation and sharing/\allowbreak{}deletion & Alessandra & To be recorded with checked parameters/\allowbreak{}vectors & Pending \\
 Authentication, schemas, persistence and API & Matilde & To be recorded against actual branch/\allowbreak{}commit & Pending \\
@@ -499,7 +512,7 @@ Use explicit \textbf{accepted /\allowbreak{} corrected /\allowbreak{} rejected},
 \section{Artifact inventory and remaining submission work}
 
 
-The Fábio interaction index\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}fabio-\allowbreak{}interactions/\allowbreak{}README.\allowbreak{}md}} links the available implementation records. The Benedita record\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}benedita-\allowbreak{}interactions/\allowbreak{}2026-\allowbreak{}11-\allowbreak{}25-\allowbreak{}owner-\allowbreak{}only-\allowbreak{}schemas-\allowbreak{}permissions.\allowbreak{}md}} was preserved from the available Contract reference; it is not a merge of her branch or proof that all her AI work is documented. Benedita has supplied a retrospective selection of architecture interactions, now included in §4.8. The completeness of the selected record and her individual review decisions remain subject to her confirmation.
+The Fábio interaction index\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}fabio-\allowbreak{}interactions/\allowbreak{}README.\allowbreak{}md}} links the available implementation records. The Benedita record\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}benedita-\allowbreak{}interactions/\allowbreak{}2026-\allowbreak{}11-\allowbreak{}25-\allowbreak{}owner-\allowbreak{}only-\allowbreak{}schemas-\allowbreak{}permissions.\allowbreak{}md}} was preserved from the available Contract reference; it is not a merge of her branch or proof that all her AI work is documented. Benedita supplied the retrospective selection of architecture interactions included in §4.8 and confirmed her six architectural dispositions in §5.1 on 2026-12-03. This confirmation does not establish that every historical interaction was selected or that every specialist area in reports 2–5 was independently reviewed.
 
 
 Before submission: compare quotations and summaries with the original conversations; add representative exact response excerpts where useful without dumping unrelated conversation; complete human critical reviews; redact sensitive output; check all links and final PDF readability; and ensure the AI declarations in Deliverables 1–4 and the presentation accurately describe the actual assistance. Exact historical model versions, reviewer names/\allowbreak{}dates and unrecorded results must remain unknown until supplied.
