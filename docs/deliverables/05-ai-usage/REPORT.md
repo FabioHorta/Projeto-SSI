@@ -4,7 +4,7 @@
 **AI quality leads:** Benedita and Fábio
 
 **Critical-review roles:** Matilde, Chloe, Alessandra and Daniel
-**Version:** 2026-12-01. Daniel's decisions recorded. Other reviews and confirmation of the AI-use rule remain pending.
+**Version:** 2026-12-03. Benedita's architecture interactions and critical review added; Daniel's decisions preserved. Other reviews and confirmation of the AI-use rule remain pending.
 
 ## 1. Purpose and reporting method
 
@@ -28,11 +28,14 @@ After generation, specialist owners must verify consistency with the assignment,
 | --- | --- | --- |
 | Codex used by Fábio | Infrastructure/adapters/operator tools, integration contracts, tests, diagnostics, CI, documentation and this consolidation | Model/version is not consistently recorded in the original per-session artifacts; do not infer a historical exact model from the current session. |
 | Claude Code (Anthropic, Claude Opus 5.5) used by Fábio | Anonymity/traceability analysis, scoped secret-scanning exception, project and assignment gap analysis, read-path performance changes with benchmark, refactor inventory (not applied), removal and later restoration of the Shamir module (the removal was an AI recommendation, reversed because threshold sharing is required), and this declaration correction | [Session record](fabio-interactions/2026-11-27-claude-code-session.md). Prompts verbatim, responses summarised. Not disclosed in earlier drafts; corrected 2026-11-27. |
-| OpenAI Codex used by Benedita | Owner-only closed schemas and fail-closed permissions, with tests and a dated record | Scope/evidence comes from the preserved Contract-branch record; no access to her complete private conversation is claimed. |
+| ChatGPT (OpenAI) used by Benedita | Architectural design and justification of DEC-01 to DEC-07; comparison of security mechanisms and technological alternatives; identification of ambiguities and residual risks; critical review and consolidation of architectural decisions; assistance with technical documentation and critical analysis | Based on the supplied conversation archive and selected interactions in §4.8. Prompts are professionally reformulated and responses summarised. The exact historical model version is not confirmed. AI suggestions are not evidence of implementation or independent human approval. |
+| OpenAI Codex used by Benedita | Implementation of owner-only closed schemas and fail-closed permissions; positive and negative tests; preparation, translation and consolidation of her selected architecture interactions; critical review of the architectural decisions; and editing and reorganisation of her contribution to Deliverable 5 | The implementation scope and test evidence come from the dated Contract-branch record. The documentation work is recorded in the current revision of this report. Generated tests and written analysis do not, by themselves, prove complete integration, experimental validation or independent human approval. |
 | OpenAI Codex used by Daniel | Document drafting and editorial review, evidence comparison and preparation of his §6 entry | [2026-12-01 contribution record](2026-12-01-daniel-documentation-review.md). Decisions confirmed by Daniel on 2026-12-01. |
 | Additional AI review | Focused source reviews of selected changes and reasoning about edge cases | Supplements tests; cannot be described as a human reviewer or a complete security audit. |
 
 AI also helped structure sprint responsibilities and technical choices. The report should disclose this proportionately even though detailed archived records focus on implementation after the agreed reset.
+
+ChatGPT was also used by Benedita to explore and revise the architecture (DEC-01 to DEC-07) and to prepare the current selection and critical discussion. The historical model version is not established by the available records. The selected architecture interactions in §4.8 are retrospective summaries based on the conversation archive supplied by Benedita, distinct from the original implementation records.
 
 ## 4. Selected prompts, responses and limitations
 
@@ -104,6 +107,132 @@ Quoted prompts below come from the available user conversation or dated records.
 
 **Later in the same session:** the AI merged Chloe's frontend update and fixed four defects in it; wrote a real-service end-to-end test that exposed a privilege bug in its own deletion code; diagnosed a red CI run caused by merge-conflict markers committed during a manual merge; and built an isolated file deployment. It also lost the unseal key of its first demo OpenBao instance through a wrong response field and had to recreate it. Fábio chose the isolated deployment over using the project OpenBao and deferred the Authentik staging client; these choices are listed for the human review register.
 
+### 4.8 Benedita — Architectural design and decision review
+
+This section documents the main interactions between Benedita and ChatGPT that influenced DEC-01 to DEC-07. Introductory requests, flow descriptions, diagram reviews and repeated questions were excluded. The ten interactions were recovered retrospectively from the history supplied by Benedita. They include interactions from 19 November 2026, before the implementation records described in §1 began, and are not presented as records written contemporaneously with the implementation.
+
+The prompts use the professional wording prepared for this selection and are not represented as verbatim transcripts of the historical messages. The AI responses are retrospective summaries of interactions present in the exported history, prepared with AI assistance; the original responses remain in the source archive. The critical discussion was prepared separately with AI assistance from the consolidated decisions and sprint notes and remains subject to Benedita's validation. Dates and original identifiers allow each interaction to be located in the private source archive supplied for this report.
+
+#### 4.8.1 P006 — Rationale for AES-256-GCM
+
+Date: 2026-11-19 18:57; original ID: `975fae7a-443c-4ac9-b36b-05ad178db37c`
+
+**Prompt (professional wording):**
+
+> What is the rationale for choosing AES-256-GCM instead of other encryption algorithms?
+
+**AI response — summary:** the AI recommended AES-256-GCM because it combines confidentiality and integrity in one operation, unlike CBC and CTR, which require an additional authentication mechanism. It highlighted support in the Web Crypto API and recognised ChaCha20-Poly1305 as a valid alternative. It proposed an independent key for each file and a random 96-bit nonce, warning that a nonce must never be reused with the same key.
+
+**Critical discussion and decision impact:** AES-GCM addresses content confidentiality and integrity and is compatible with browser-side encryption. Its protection still depends on correct nonce management, and it does not replace signed manifests that bind an operation to an identity. This interaction informed DEC-01.
+
+#### 4.8.2 P015 — Why RSA-OAEP with SHA-256
+
+Date: 2026-11-19 20:19; original ID: `06a4f5e9-9432-48b5-b76c-b9fccc7e095a`
+
+**Prompt (professional wording):**
+
+> Why was RSA-OAEP with SHA-256 chosen instead of other alternatives for protecting keys?
+
+**AI response — summary:** the AI proposed RSA-OAEP with SHA-256 to protect the AES key using the recipient's public key. It explained that OAEP introduces randomised encoding and that SHA-256 is used by the scheme's hashing operations, including MGF1, rather than encrypting the key directly. The recommendation was based on its security properties and Web Crypto API compatibility.
+
+**Critical discussion and decision impact:** RSA-OAEP with SHA-256 protects the DEK for a recipient; it does not replace symmetric content encryption. The consolidated architecture uses 3072-bit RSA. The protection and authenticity of public keys remain relevant assumptions in DEC-02.
+
+#### 4.8.3 P029 — Analysis of the “less than or equal to” ambiguity
+
+Date: 2026-11-19 22:37; original ID: `310bddb0-8219-43e9-acc7-9d76b911d41c`
+
+**Prompt (professional wording):**
+
+> The assignment also asks for file-sharing mechanisms in which a file can only be opened when a number of users less than or equal to a predefined value is gathered. Why is this wording ambiguous?
+
+**AI response — summary:** the AI identified a conflict between “less than or equal to”, which expresses a maximum, and the collaboration requirement implied by the assignment. It explained that Shamir's Secret Sharing uses a minimum threshold and distinguished the number of authorised recipients from the number of participants required to open a file. It recommended obtaining clarification from the lecturer rather than assuming the intended meaning.
+
+**Critical discussion and decision impact:** the analysis exposed an incompatibility between Shamir's minimum threshold and the literal assignment wording. The choice should not have been consolidated before lecturer clarification: limiting the number of recipients is not equivalent to requiring a minimum number of collaborators.
+
+#### 4.8.4 P047 — Formal clarification from the lecturer
+
+Date: 2026-11-20 15:07; original ID: `fab13294-2ac8-4ba9-ae81-3381e109082f`
+
+**Prompt (professional wording):**
+
+> The intention is to require a minimum number of users to open the file and, in fact, to use Shamir's Secret Sharing for this purpose. The sentence should be read in the opposite direction: “greater than or equal to a predefined value”. The value may be predefined by the system or by the users. This was the lecturer's response to the ambiguity that was identified.
+
+**AI response — summary:** the AI interpreted the clarification as confirmation of a configurable minimum threshold and the use of Shamir's Secret Sharing. It warned that alternative individual DEK-recovery paths, including a copy wrapped only for the owner, would have to be removed. It also recognised that Shamir does not prevent a participant from retaining a reconstructed key or decrypted file after a legitimate collective opening.
+
+**Critical discussion and decision impact:** the clarification confirmed a minimum threshold and the use of Shamir. The adopted design requires at least `k` valid, distinct shares and must not expose a complete DEK that one user can recover independently. Collective opening cannot prevent a recipient from retaining a key that has already been legitimately reconstructed.
+
+#### 4.8.5 P042 — Deleting key copies from backups
+
+Date: 2026-11-20 10:19; original ID: `9b499f78-7c73-424b-a9ea-fde0d397ab66`
+
+**Prompt (professional wording):**
+
+> What procedure should be used to eliminate key copies present in PostgreSQL backups? Deleting a database row does not guarantee that its bytes immediately disappear from disk. For a strong crypto-shredding claim, key management must support effective destruction rather than relying only on SQL `DELETE`. What solution do you propose?
+
+**AI response — summary:** the AI explained that a PostgreSQL `DELETE` does not necessarily remove copies from backups and WAL files. It proposed protecting the RSA-wrapped material with an independent per-file deletion key (KE). The guarantee depends on effective KE destruction, the absence of recoverable KE copies, and the prior non-retention of the DEK, the wrapper without the outer protection layer, or the decrypted file.
+
+**Critical discussion and decision impact:** deleting SQL records alone does not establish irrecoverability. An outer layer protected by an independent per-file KE limits recovery from system-controlled backups, provided that the KE is actually destroyed.
+
+#### 4.8.6 P132 — Assessment of OpenBao Transit
+
+Date: 2026-11-21 19:18; original ID: `13613740-bbeb-4694-b804-278113e1acd4`
+
+**Prompt (professional wording):**
+
+> Is OpenBao suitable for this project, and why?
+
+**AI response — summary:** the AI recommended OpenBao Transit to manage deletion keys instead of building a custom KMS. It proposed a non-exportable KE for each file, distinct permissions for key use and destruction, and deletion and backup-restore tests. It explained that the service removes the outer protection layer without receiving a plaintext DEK or Shamir share. The recommendation remained conditional on validation of KMS behaviour and its backup policy.
+
+**Critical discussion and decision impact:** OpenBao Transit implements a separation between client-side DEK protection and KE management. The decision depends on restricted deletion permissions and the KMS backup policy. The tests suggested in the response were proposals, not executed results.
+
+#### 4.8.7 P045 — Alternatives to Keycloak
+
+Date: 2026-11-20 10:39; original ID: `3623ff69-9b55-480f-82f6-4434ca82cd35`
+
+**Prompt (professional wording):**
+
+> Which alternatives to Keycloak could implement the authentication required by the project?
+
+**AI response — summary:** the AI proposed OIDC Authorization Code with PKCE independently of the identity-provider product. It suggested comparing Keycloak and Authentik on integration, security and maintenance in a self-hosted environment and expressed a conditional initial preference for Authentik. It noted that the signature-based pseudonymous mechanism could remain separate and that easier configuration would not by itself demonstrate greater security.
+
+**Critical discussion and decision impact:** unified authentication does not require one specific product. The architecture adopted Authentik with OIDC while keeping a separate pseudonymous identity model. Ease of installation does not demonstrate security superiority over Keycloak.
+
+#### 4.8.8 P121 — Anonymity or pseudonymity
+
+Date: 2026-11-21 18:24; original ID: `e40f4fb8-84e1-487e-873b-58399bcddb75`
+
+**Prompt (professional wording):**
+
+> Does the assignment require anonymity or pseudonymity, and how should that distinction be interpreted?
+
+**AI response — summary:** the AI distinguished the anonymity named in the assignment from the pseudonymity proposed by the architecture. It explained that a persistent digital identity can associate operations with the same actor without directly revealing a civil identity. It recognised this as one possible interpretation of the combined anonymity and traceability requirements, but not necessarily one that satisfies every interpretation of the requirement.
+
+**Critical discussion and decision impact:** pseudonymity can link operations to the same technical identity without necessarily collecting the person's civil identity. It is not network anonymity. The design must state this interpretation explicitly and must not claim that every possible reading of the requirement was confirmed by the lecturer.
+
+#### 4.8.9 P138 — Supabase Storage as an external alternative
+
+Date: 2026-11-21 19:31; original ID: `23cd045a-85ef-47cc-9f22-90b8f245acef`
+
+**Prompt (professional wording):**
+
+> We intend to use an external bucket for audit checkpoints. Can Supabase Storage be considered?
+
+**AI response — summary:** the AI considered Supabase Storage viable for external checkpoint storage but, based on the documentation consulted at the time, identified the absence of S3 Object Lock and the versioning required by that mechanism. It preferred Amazon S3 with Object Lock for immutable retention. It accepted Supabase as a demonstration alternative with ECDSA signatures, unique object names and restricted permissions, without attributing immutable-storage guarantees to it.
+
+**Critical discussion and decision impact:** the answer distinguished external storage from immutable retention. The group architecture uses Supabase for signed checkpoints, with restricted write credentials and independent administration, instead of the AI's preferred S3 Object Lock alternative. The goal is to detect tampering, not to claim absolute immutability. Administrative independence and the inability of the service credentials to alter or delete checkpoints must be verified. External-service availability and the interval between checkpoints also bound the protection.
+
+#### 4.8.10 P056 — DEC-01 to DEC-07 synthesis and selection criteria
+
+Date: 2026-11-21 00:37; original ID: `225fc65c-5cec-4feb-9519-5b43dd1ee970`
+
+**Prompt (professional wording):**
+
+> Which technological and architectural choices are most suitable for the project, and what is the rationale for each one?
+
+**AI response — summary:** the AI recommended AES-GCM with AAD bound to the file identifier and format version; RSA-OAEP with SHA-256 and 3072-bit keys; and PBKDF2-HMAC-SHA-256 with 600,000 iterations as a reference parameter requiring validation. It reinforced the absence of individual DEK recovery for collective files, limited deletion claims to system-controlled data and backups, and suggested Authentik for OIDC. It proposed pseudonymous traceability, SHA-256 hash chains, ECDSA P-256-signed checkpoints, and Docker-internal network isolation for PostgreSQL and object storage.
+
+**Critical discussion and decision impact:** this review connected the decisions and exposed dependencies among encryption, key management, Shamir thresholds, deletion and auditing. PBKDF2-HMAC-SHA-256 was integrated into local private-key protection because of Web Crypto API compatibility. Database and storage isolation became part of DEC-07. Operational parameters and concrete technologies should only be described as adopted once confirmed by the documentation and the team.
+
 ## 5. Critical analysis of AI contribution
 
 **Later implementation record, 2026-11-27:** Fabio explicitly delegated the remaining backend implementation. Codex added OIDC, trusted key versions, encrypted persistence and file-service assembly; it also corrected defects exposed by negative tests and focused AI reviews. The [detailed prompt/response record](fabio-interactions/2026-11-27-backend-completion.md) and [validation](../../reviews/BACKEND-COMPLETION-VALIDATION-2026-11-27.md) distinguish real disposable PostgreSQL/image results from provider/service doubles. This contribution belongs to Fabio's declared AI usage; it must not be described as Matilde independently writing or reviewing the generated source. Human specialist review remains pending.
@@ -140,6 +269,24 @@ suggestions.*
 | Let the metadata route skip reading the ciphertext | Daniel accepted with conditions on 2026-12-01. Alessandra's confirmation is pending. | Avoid full reads on metadata queries. Authorise both routes, validate every content release and report late faults at opening. |
 | Commit archived worktrees with the secret-scanning hook disabled | Blocked by the tool's safety check; redone with the hook enabled | Secret scanning must not be bypassed |
 
+**Architectural decision review — Benedita**
+
+During the consolidation of the architecture, AI was used to identify inconsistencies among the decisions, assess the compatibility of the security mechanisms and analyse potential limitations in the proposed solutions.
+
+The review showed that the cryptographic protection associated with the file deletion key should also cover persisted contributions from participants in a collective opening. This change seeks to maintain consistency between Shamir's Secret Sharing and crypto-shredding, preventing material retained in backups from enabling the recovery of deleted files.
+
+The review also identified that digital signatures on contributions establish their origin and integrity but do not guarantee the mathematical validity of the submitted shares. This limitation was considered when analysing risks associated with malicious participants.
+
+For pseudonymous authentication, the review highlighted the need for atomic consumption of cryptographic challenges, preventing their reuse and reducing risks associated with concurrent requests.
+
+In the audit mechanism, the review clarified that valid digital signatures on checkpoints do not, by themselves, guarantee that the recorded states are current. Verifying sequence progression is therefore an additional responsibility of the audit mechanism.
+
+The review further emphasised the importance of defining uniform, fully specified cryptographic formats to ensure interoperability between the components that generate and verify cryptographic material.
+
+Finally, inconsistencies were identified across different versions of the documentation, particularly in the selected technologies, the descriptions of security mechanisms and references to architectural components.
+
+These observations improved the architectural proposal and exposed aspects requiring further validation. The review demonstrates that AI suggestions must be evaluated critically, considering not only their individual technical correctness but also their compatibility with the other mechanisms and the assignment requirements.
+
 ### 5.2 Main prompts selected for this deliverable
 
 *Proposal, to be confirmed by Fábio and Benedita.* The assignment asks for the **main** prompts, reported in
@@ -152,6 +299,7 @@ and are proposed as the main ones; the remaining dated records stay as supportin
 4. Claude Code session (2026-11-21 to 2026-11-30): anonymity/traceability analysis, assignment gap analysis,
    lifecycle workers, real-service E2E, file deployment, Shamir reversal and repository consolidation.
 5. Benedita's owner-only schemas and permissions record.
+6. Benedita's ten selected ChatGPT architecture interactions and consolidated architectural review: cryptographic choices, threshold clarification, deletion, identity, external audit and design consolidation.
 
 ### 5.3 Daniel's decisions on two AI outputs
 
@@ -164,7 +312,7 @@ Daniel confirmed both decisions on 2026-12-01. Codex assisted the technical comp
 
 | Review area | Human owner(s) | Decision, corrections and rationale | Status |
 | --- | --- | --- | --- |
-| Architecture and assignment coverage | Benedita | To be recorded after reading reports 1–5 | Pending |
+| Architecture and assignment coverage | Benedita | Documented DEC-01–DEC-07, obtained the threshold clarification from the lecturer, recorded selected ChatGPT interactions and contributed the critical architectural review in §5.1. Confirmation of which corrections were accepted, changed or rejected, together with the review of reports 1–5, remains pending. | Pending personal confirmation |
 | Infrastructure, KMS, backup and evidence boundaries | Fábio | To be recorded; authorising execution alone is not a review result | Pending |
 | Cryptography, representation and sharing/deletion | Alessandra | To be recorded with checked parameters/vectors | Pending |
 | Authentication, schemas, persistence and API | Matilde | To be recorded against actual branch/commit | Pending |
@@ -181,6 +329,6 @@ Use explicit **accepted / corrected / rejected**, reasons, reviewer and date. Pr
 
 ## 7. Artifact inventory and remaining submission work
 
-The [Fábio interaction index](fabio-interactions/README.md) links the available implementation records. The [Benedita record](benedita-interactions/2026-11-25-owner-only-schemas-permissions.md) was preserved from the available Contract reference; it is not a merge of her branch or proof that all her AI work is documented. Ask Benedita to validate completeness and add any missing relevant interactions herself.
+The [Fábio interaction index](fabio-interactions/README.md) links the available implementation records. The [Benedita record](benedita-interactions/2026-11-25-owner-only-schemas-permissions.md) was preserved from the available Contract reference; it is not a merge of her branch or proof that all her AI work is documented. Benedita has supplied a retrospective selection of architecture interactions, now included in §4.8. The completeness of the selected record and her individual review decisions remain subject to her confirmation.
 
 Before submission: compare quotations and summaries with the original conversations; add representative exact response excerpts where useful without dumping unrelated conversation; complete human critical reviews; redact sensitive output; check all links and final PDF readability; and ensure the AI declarations in Deliverables 1–4 and the presentation accurately describe the actual assistance. Exact historical model versions, reviewer names/dates and unrecorded results must remain unknown until supplied.
