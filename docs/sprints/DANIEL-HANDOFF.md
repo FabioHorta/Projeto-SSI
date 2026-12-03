@@ -4,7 +4,7 @@ Data: 1 de dezembro de 2026. Código e evidências avaliados a partir da base 8e
 
 | Responsabilidade | Onde rever |
 | --- | --- |
-| (i) Fluxo da auditoria, eventos, registo, checkpoints e verificação | [Descrição técnica §5.7](../deliverables/01-technical-description/REPORT.md#57-audit-and-checkpoints) |
+| (i) Fluxo da auditoria, eventos, registo, checkpoints e verificação | [Descrição técnica §7.7](../deliverables/01-technical-description/REPORT.md#77-audit-and-checkpoints) |
 | (ii) Ameaças, adversários e cinco cenários focados, com riscos residuais | [Modelo de ameaças §5.2](../deliverables/02-requirements-threat-model/REPORT.md#52-audit-and-identity-scenarios-reviewed-for-validation) |
 | (iii) Mecanismos, alternativas, pressupostos, limites e recomendação sobre a rota de metadados | [Mecanismos §6 e §8](../deliverables/03-security-mechanisms/REPORT.md) |
 | (iv) Matriz dos 19 SR, ligação dos 16 AT, plano de auditoria e leitura das evidências | [Plano](../deliverables/04-validation-plan/REPORT.md) · [Matriz](../deliverables/04-validation-plan/REPORT.md#42-validation-records-by-security-requirement) · [Evidências](../deliverables/04-validation-plan/EVIDENCE-REVIEW.md) |
