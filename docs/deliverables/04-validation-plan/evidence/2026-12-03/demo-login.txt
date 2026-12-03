@@ -1,0 +1,12 @@
+# Isolated file demo: OIDC login, CSRF, logout, revoked-session replay
+# commit dd8ac8d (uncommitted changes), 2026-12-03 13:59 UTC
+# command (from .): python.exe infra/file-demo.py login-test
+# exit code 0
+
+PASS ssi-file-demo-user-fabio: OIDC login, session, CSRF denial, logout, revoked replay (stages: ak-stage-identification, post:ak-stage-password, ak-stage-password, post:xak-flow-redirect)
+PASS ssi-file-demo-user-benedita: OIDC login, session, CSRF denial, logout, revoked replay (stages: ak-stage-identification, post:ak-stage-password, ak-stage-password, post:xak-flow-redirect)
+PASS ssi-file-demo-user-provafabio: OIDC login, session, CSRF denial, logout, revoked replay (stages: ak-stage-identification, post:ak-stage-password, ak-stage-password, post:xak-flow-redirect)
+PASS ssi-file-demo-user-provabenedita: OIDC login, session, CSRF denial, logout, revoked replay (stages: ak-stage-identification, post:ak-stage-password, ak-stage-password, post:xak-flow-redirect)
+PASS ssi-file-demo-user-provaauditor: OIDC login, session, CSRF denial, logout, revoked replay (stages: ak-stage-identification, post:ak-stage-password, ak-stage-password, post:xak-flow-redirect)
+PASS ssi-file-demo-user-provafabio2: OIDC login, session, CSRF denial, logout, revoked replay (stages: ak-stage-identification, post:ak-stage-password, ak-stage-password, post:xak-flow-redirect)
+PASS ssi-file-demo-user-provabenedita2: OIDC login, session, CSRF denial, logout, revoked replay (stages: ak-stage-identification, post:ak-stage-password, ak-stage-password, post:xak-flow-redirect)

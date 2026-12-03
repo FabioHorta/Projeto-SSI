@@ -1,0 +1,13 @@
+# Isolated file demo: per-participant envelopes and cryptographic deletion
+# commit dd8ac8d (uncommitted changes), 2026-12-03 13:59 UTC
+# command (from .): python.exe infra/file-demo.py scenario envelopes
+# exit code 0
+
+1. Provisioner created the per-file KE for file d0ad09de-d942-4be7-b3a5-23cdca330676
+2. Three participants' RSA-encrypted shares protected under the file KE (runtime identity)
+   participant 1: own envelope unwraps -> True
+   participant 2: own envelope unwraps -> True
+   participant 3: own envelope unwraps -> True
+3. Participant 1's envelope presented as participant 2's -> refused by OpenBao
+4. Deleter destroyed the KE and confirmed it is absent
+5. After deletion, envelopes nobody can open any more: 3/3 -> PASS (cryptographic deletion)
