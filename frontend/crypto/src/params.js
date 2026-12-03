@@ -60,6 +60,10 @@ export const ECDSA = "ECDSA"
 export const ECDSA_CURVE = "P-256"
 export const ECDSA_SIGNATURE_LENGTH_BYTES = 64 // raw r||s
 
+// Owner deletion request lifetime. The backend rejects expires_at more than 5 min ahead of ITS clock,
+// so the browser uses 4 min to leave room for clock skew and network latency.
+export const DELETION_REQUEST_TTL_MS = 4 * 60 * 1000
+
 // Shamir
 export const SHAMIR_MIN_THRESHOLD = 2
 export const SHAMIR_MAX_PARTICIPANTS = 10 // prototype limit
