@@ -4,7 +4,7 @@
 **Coordinator:** Alessandra; contributors: Fábio, Matilde and Daniel  
 **Version:** Working draft, 2026-11-27. Cryptographic and human review pending.
 
-**AI usage declaration:** Fábio used Codex to consolidate this mechanism analysis from team decisions and technical documentation. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document ([record](../05-ai-usage/fabio-interactions/2026-11-27-claude-code-session.md)). It does not establish that the described controls are all implemented or independently reviewed. See [Deliverable 5](../05-ai-usage/REPORT.md). Daniel used OpenAI Codex for drafting and editorial review. [Deliverable 5](../05-ai-usage/2026-12-01-daniel-documentation-review.md).
+**AI usage declaration:** Fábio used Codex to consolidate this mechanism analysis from team decisions and technical documentation. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document ([record](../05-ai-usage/fabio-interactions/2026-11-27-claude-code-session.md)). It does not establish that the described controls are all implemented or independently reviewed. See [Deliverable 5](../05-ai-usage/REPORT.md). Daniel used OpenAI Codex for drafting and editorial review.
 
 ## 1. Mechanism selection and traceability
 
@@ -15,15 +15,15 @@ The M identifiers are cross-references for the existing controls. The requiremen
 | Mechanism | Requirements | Design and boundary |
 | --- | --- | --- |
 | M-01 | SR-01/SR-02 | Browser-side authenticated encryption (section 2). The unlocked browser remains trusted for plaintext. |
-| M-02 | SR-02/SR-04/SR-05/SR-16 | Canonical, signed context and trusted key versions (sections 3 and 7). The signature binds data to the registered key. |
+| M-02 | SR-02/SR-04 | Canonical, signed context and trusted key versions (sections 3 and 7). The signature binds data to the registered key. |
 | M-03 | SR-01/SR-04 | RSA-OAEP and encrypted local vault (section 4). Weak vault passwords remain vulnerable to offline guessing. |
-| M-04 | SR-05/SR-15/SR-16 | Shamir, signed share policy and re-key for future revisions (section 5). A qualified coalition can reconstruct and keep the result. |
+| M-04 | SR-05/SR-15/SR-20 | Shamir, signed share policy and re-key for future revisions (section 5). A qualified coalition can reconstruct and keep the result. |
 | M-05 | SR-09/SR-12/SR-18 | Per-file KE and deletion state machine (section 6). Destruction depends on custody of every usable KE copy. |
-| M-06 | SR-03/SR-04/SR-05/SR-06/SR-19 | OIDC/PKCE, pseudonym challenge, bounded sessions, CSRF and registered-key guard (section 7). Key control gives credential continuity. |
+| M-06 | SR-03/SR-04/SR-06/SR-19/SR-21/SR-22/SR-25 | OIDC/PKCE, pseudonym challenge, bounded sessions, CSRF and registered-key guard (section 7). Key control gives credential continuity. |
 | M-07 | SR-03/SR-08/SR-13/SR-14 | Least privilege, verified TLS and restricted exposure (section 9). Privileged roles remain distinct trust boundaries. |
-| M-08 | SR-10/SR-12 | Serialised, canonical audit chain and transaction binding (section 8). Local consistency has no independent freshness guarantee. |
-| M-09 | SR-08/SR-10/SR-16 | Signed checkpoints, insert-only external publication and independent verification (section 8). Trust depends on the signer and the latest independently retained state. |
-| M-10 | SR-10/SR-12/SR-17 | Durable outbox, suspension/recovery and monitoring (section 8). The target control deliberately trades availability for integrity. |
+| M-08 | SR-10/SR-23 | Serialised, canonical audit chain and transaction binding (section 8). Local consistency has no independent freshness guarantee. |
+| M-09 | SR-08/SR-10 | Signed checkpoints, insert-only external publication and independent verification (section 8). Trust depends on the signer and the latest independently retained state. |
+| M-10 | SR-10/SR-17/SR-23 | Durable outbox, suspension/recovery and monitoring (section 8). The target control deliberately trades availability for integrity. |
 | M-11 | SR-06/SR-07/SR-11/SR-12/SR-14 | Safe rendering, input/receipt bounds, retries and redacted errors/testing (section 9 and Deliverable 1 section 5.2). Gates and tests demonstrate their exercised cases. |
 
 ## 2. Content encryption and authenticated context
@@ -112,15 +112,42 @@ The guarantee fails for material already copied outside that boundary: plaintext
 
 OpenBao's operator unseal/recovery quorum is **2-of-3** in the current setup. It is unrelated to application Shamir file thresholds. Independent custody is still pending: all staged shares being on one PC does not establish separation of custodians. Bootstrap-root retirement was recorded after authorised recovery tests; these are historical results, not a fresh live-state check.
 
-## 7. Authentication, sessions and authorisation
+## 7. Identity mechanisms: OIDC, sessions and pseudonymous login
 
-Institutional authentication uses the selected Authentik provider through OIDC Authorization Code with PKCE. Check issuer, audience, permitted algorithms, signature, lifetime, nonce and state using maintained libraries. The callback is `/auth/callback`; allowed complete URIs and IdP reachability require actual integration evidence. OIDC authentication is distinct from the application's file permissions. [OpenID Connect Core](https://openid.net/specs/openid-connect-core-1_0.html)
+This section covers M-06 and supports SR-03, SR-06, SR-19, SR-21, SR-22 and SR-25.
 
-Application sessions use opaque server-side IDs in Secure/HttpOnly/SameSite=Lax cookies; state-changing requests require CSRF and Origin validation. The accepted limits are 15-minute idle and 8-hour absolute expiry; pre-authentication expires after 5 minutes. Session ID rotation and server-side logout must invalidate previous authority. The December demo failed its old-cookie rejection check, so T11 requires a controlled rerun. An institutional session for a user without registered keys is **limited** to generating keys and signing their association; full authorisation starts only after that association is audited and activated. File routes use a registered-key guard. T27 tracks the full scope and audited transition. A prototype password/JWT route in a branch must be retired or explicitly isolated before being presented as the final OIDC design.
+### 7.1 Institutional login: OIDC with PKCE
 
-Pseudonymous users sign fresh purpose-bound challenges with a registered ECDSA key. Proof of possession does not disclose a real name; it identifies a persistent credential. Invitations restrict enrolment but do not eliminate multiple identities or traffic correlation. Resolve the source documents' differing challenge-consumption order before freezing this protocol; invalid signatures, expiry, concurrency and replay all need one consistent state machine.
+Authentication is delegated to an identity provider that supports OpenID Connect (the selected Authentik instance). The application starts the Authorization Code flow with PKCE: it generates a random `code_verifier` and derives the `code_challenge` from it. When the provider redirects back to `/auth/callback`, the backend validates the response and exchanges the authorisation code for tokens over a direct channel to the provider. The `state` parameter prevents forged authentication requests, and the `nonce` binds the ID Token to the request that was sent. The backend verifies the ID Token signature and its issuer, audience, permitted algorithms and validity, using maintained libraries. Only then does it create a local session. A failed check issues no session (FR-01, SR-22). [OpenID Connect Core](https://openid.net/specs/openid-connect-core-1_0.html)
 
-File authorisation derives identity from a validated session and checks policy/state on every lookup. For owner-only files, the signed `owner_id` must match the session; a client-supplied owner never grants authority. Missing and inaccessible resources use a generic response convention to reduce enumeration.
+Allowed complete redirect URIs, IdP reachability and the MFA policy must be stated from the real Authentik integration, not assumed. A prototype password/JWT route in a branch must be removed or isolated before the OIDC design is presented as final.
+
+### 7.2 Sessions and CSRF
+
+Local sessions use random, unpredictable identifiers that carry no personal data. The identifier is stored in a cookie with the `Secure`, `HttpOnly` and `SameSite=Lax` attributes. A session expires after 15 minutes of inactivity or 8 hours in total; pre-authentication state expires after 5 minutes. The identifier is regenerated after authentication and after relevant privilege changes. On logout the session is invalidated on the server and the cookie is deleted on the client. An earlier December run reported an old-cookie rejection failure; it was traced to the test harness, and the final browser run confirmed that a replayed cookie is rejected after logout (Deliverable 4, SR-05).
+
+Every state-changing request must be protected against CSRF: the backend checks a CSRF token bound to the session and the `Origin` header. Read requests never change state. `SameSite` is an additional layer and does not replace the token check. `HttpOnly` prevents scripts from reading the cookie but not from acting through the session, so safe rendering and CSP remain separate controls (AT-02, SR-06).
+
+An institutional session for a user without registered keys is limited to key generation and association; file routes reject it (SR-19, T27).
+
+### 7.3 Pseudonymous login
+
+Invited pseudonymous users hold a persistent ECDSA P-256 key pair whose public key was registered through an invitation-limited enrolment (FR-02). Login proves possession of the private key and does not disclose a real name:
+
+1. the client requests a challenge for a credential key ID;
+2. the server returns a random challenge, stored with its purpose (`login`), key ID, expected origin and expiry;
+3. the client signs the canonical challenge context (raw 64-byte `r || s`);
+4. the server verifies the signature under the registered key version, consumes the challenge atomically (the exact order is the open design point below) and then issues a session as described above.
+
+Binding purpose, key ID and origin into the signed context prevents a signature made for one purpose or site from being replayed for another. SR-25 requires a single-use, short-lived challenge and a limit on failed attempts. The audit trail identifies the actor by the persistent credential, never by civil identity (SR-21, SR-24).
+
+**Open design point (challenge consumption).** The source documents disagree on when a challenge is consumed, and the protocol must not be frozen before this is settled with Matilde. A single state machine must cover invalid signature, expiry, concurrent use and replay (T07/T11/T12). Lifetimes and attempt limits are proposed values, not measurements.
+
+Invitations limit enrolment but do not prevent one person from holding several credentials. A stolen, unlocked key acts as its holder. Credential pseudonymity does not make the user anonymous: IP address, timing and the sharing graph can still allow correlation (AT-14), so access to any mapping between external identity and credential must be restricted and audited (SR-14, SR-21, SR-24).
+
+### 7.4 File authorisation after authentication
+
+Identity is always derived from the validated session, never from a client-supplied field. Every lookup checks ownership or recipient policy and active state. For owner-only files the signed `owner_id` must match the session. Missing and inaccessible resources return the same generic response to limit enumeration (SR-03, AT-01).
 
 ## 8. Audit integrity and independent verification
 <!-- author: Daniel (AI-assisted draft); reviewer: pending -->

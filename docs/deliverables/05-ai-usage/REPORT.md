@@ -173,6 +173,12 @@ Both entries were prepared with Codex in this documentation contribution and awa
 
 Use explicit **accepted / corrected / rejected**, reasons, reviewer and date. Preserve the original suggestion or a faithful summary alongside the correction. Do not fill this table with generated endorsements.
 
+### Commits received and changed
+
+| Commit | What it received | What changed | Why |
+| --- | --- | --- | --- |
+| `fcebedc` | The OIDC Authorization Code flow with PKCE, including validation of `state`, `nonce` and the received tokens. | Added authentication through the identity provider and creation of a local session associated with a pseudonymous internal identifier. | To delegate authentication, reduce credential exposure in the application and associate actions with an internal identity without using the external identity directly. |
+
 ## 7. Artifact inventory and remaining submission work
 
 The [Fábio interaction index](fabio-interactions/README.md) links the available implementation records. The [Benedita record](benedita-interactions/2026-11-25-owner-only-schemas-permissions.md) was preserved from the available Contract reference; it is not a merge of her branch or proof that all her AI work is documented. Ask Benedita to validate completeness and add any missing relevant interactions herself.

@@ -17,7 +17,7 @@ The M identifiers are cross-references for the existing controls. The requiremen
 
 
 {\small
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.149\linewidth}>{\raggedright\arraybackslash}p{0.356\linewidth}>{\raggedright\arraybackslash}p{0.382\linewidth}}
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.147\linewidth}>{\raggedright\arraybackslash}p{0.370\linewidth}>{\raggedright\arraybackslash}p{0.369\linewidth}}
 \tablestart
 \tableheader{Mechanism} & \tableheader{Requirements} & \tableheader{Design and boundary} \\
 \tablemid
@@ -27,7 +27,7 @@ M-02 & SR-02/\allowbreak{}SR-04 & Canonical, signed context and trusted key vers
 M-03 & SR-01/\allowbreak{}SR-04 & RSA-OAEP and encrypted local vault (section 4). Weak vault passwords remain vulnerable to offline guessing. \\
 M-04 & SR-05/\allowbreak{}SR-15/\allowbreak{}SR-20 & Shamir, signed share policy and re-key for future revisions (section 5). A qualified coalition can reconstruct and keep the result. \\
 M-05 & SR-09/\allowbreak{}SR-12/\allowbreak{}SR-18 & Per-file KE and deletion state machine (section 6). Destruction depends on custody of every usable KE copy. \\
-M-06 & SR-03/\allowbreak{}SR-04/\allowbreak{}SR-06/\allowbreak{}SR-19/\allowbreak{}SR-21/\allowbreak{}SR-22/\allowbreak{}SR-25 & OIDC/\allowbreak{}PKCE, pseudonym challenge, bounded sessions, CSRF and registered-key guard (section~\ref{sec:identity-mechanisms}). Key control gives credential continuity. \\
+M-06 & SR-03/\allowbreak{}SR-04/\allowbreak{}SR-06/\allowbreak{}SR-19/\allowbreak{}SR-21/\allowbreak{}SR-22/\allowbreak{}SR-25 & OIDC/\allowbreak{}PKCE, pseudonym challenge, bounded sessions, CSRF and registered-key guard (section 7). Key control gives credential continuity. \\
 M-07 & SR-03/\allowbreak{}SR-08/\allowbreak{}SR-13/\allowbreak{}SR-14 & Least privilege, verified TLS and restricted exposure (section 9). Privileged roles remain distinct trust boundaries. \\
 M-08 & SR-10/\allowbreak{}SR-23 & Serialised, canonical audit chain and transaction binding (section 8). Local consistency has no independent freshness guarantee. \\
 M-09 & SR-08/\allowbreak{}SR-10 & Signed checkpoints, insert-only external publication and independent verification (section 8). Trust depends on the signer and the latest independently retained state. \\
@@ -151,27 +151,37 @@ OpenBao's operator unseal/\allowbreak{}recovery quorum is \textbf{2-of-3} in the
 
 
 \section{Identity mechanisms: OIDC, sessions and pseudonymous login}
-\label{sec:identity-mechanisms}
+
 
 This section covers M-06 and supports SR-03, SR-06, SR-19, SR-21, SR-22 and SR-25.
 
+
 \subsection{Institutional login: OIDC with PKCE}
 
-Authentication is delegated to an identity provider that supports OpenID Connect (the selected Authentik instance). The application starts the Authorization Code flow with PKCE: it generates a random \texttt{code\_verifier} and derives the \texttt{code\_challenge} from it. When the provider redirects back to \texttt{/\allowbreak{}auth/\allowbreak{}callback}, the backend validates the response and exchanges the authorisation code for tokens over a direct channel to the provider. The \texttt{state} parameter prevents forged authentication requests, and the \texttt{nonce} binds the ID Token to the request that was sent. The backend verifies the ID Token signature and its issuer, audience, permitted algorithms and validity, using maintained libraries. Only then does it create a local session. A failed check issues no session (FR-01, SR-22). \href{https://openid.net/specs/openid-connect-core-1_0.html}{OpenID Connect Core}
+
+Authentication is delegated to an identity provider that supports OpenID Connect (the selected Authentik instance). The application starts the Authorization Code flow with PKCE: it generates a random \texttt{code\_\allowbreak{}verifier} and derives the \texttt{code\_\allowbreak{}challenge} from it. When the provider redirects back to \texttt{/\allowbreak{}auth/\allowbreak{}callback}, the backend validates the response and exchanges the authorisation code for tokens over a direct channel to the provider. The \texttt{state} parameter prevents forged authentication requests, and the \texttt{nonce} binds the ID Token to the request that was sent. The backend verifies the ID Token signature and its issuer, audience, permitted algorithms and validity, using maintained libraries. Only then does it create a local session. A failed check issues no session (FR-01, SR-22). \href{https://openid.net/specs/openid-connect-core-1_0.html}{OpenID Connect Core}
+
 
 Allowed complete redirect URIs, IdP reachability and the MFA policy must be stated from the real Authentik integration, not assumed. A prototype password/\allowbreak{}JWT route in a branch must be removed or isolated before the OIDC design is presented as final.
 
+
 \subsection{Sessions and CSRF}
 
-Local sessions use random, unpredictable identifiers that carry no personal data. The identifier is stored in a cookie with the \texttt{Secure}, \texttt{HttpOnly} and \texttt{SameSite=Lax} attributes. A session expires after 15 minutes of inactivity or 8 hours in total; pre-authentication state expires after 5 minutes. The identifier is regenerated after authentication and after relevant privilege changes. On logout the session is invalidated on the server and the cookie is deleted on the client. The December demo failed the old-cookie rejection check, so T11 requires a controlled rerun before this property is claimed.
+
+Local sessions use random, unpredictable identifiers that carry no personal data. The identifier is stored in a cookie with the \texttt{Secure}, \texttt{HttpOnly} and \texttt{SameSite=Lax} attributes. A session expires after 15 minutes of inactivity or 8 hours in total; pre-authentication state expires after 5 minutes. The identifier is regenerated after authentication and after relevant privilege changes. On logout the session is invalidated on the server and the cookie is deleted on the client. An earlier December run reported an old-cookie rejection failure; it was traced to the test harness, and the final browser run confirmed that a replayed cookie is rejected after logout (Deliverable 4, SR-05).
+
 
 Every state-changing request must be protected against CSRF: the backend checks a CSRF token bound to the session and the \texttt{Origin} header. Read requests never change state. \texttt{SameSite} is an additional layer and does not replace the token check. \texttt{HttpOnly} prevents scripts from reading the cookie but not from acting through the session, so safe rendering and CSP remain separate controls (AT-02, SR-06).
 
+
 An institutional session for a user without registered keys is limited to key generation and association; file routes reject it (SR-19, T27).
+
 
 \subsection{Pseudonymous login}
 
+
 Invited pseudonymous users hold a persistent ECDSA P-256 key pair whose public key was registered through an invitation-limited enrolment (FR-02). Login proves possession of the private key and does not disclose a real name:
+
 
 \begin{enumerate}
 \item the client requests a challenge for a credential key ID;
@@ -180,15 +190,21 @@ Invited pseudonymous users hold a persistent ECDSA P-256 key pair whose public k
 \item the server verifies the signature under the registered key version, consumes the challenge atomically (the exact order is the open design point below) and then issues a session as described above.
 \end{enumerate}
 
+
 Binding purpose, key ID and origin into the signed context prevents a signature made for one purpose or site from being replayed for another. SR-25 requires a single-use, short-lived challenge and a limit on failed attempts. The audit trail identifies the actor by the persistent credential, never by civil identity (SR-21, SR-24).
+
 
 \textbf{Open design point (challenge consumption).} The source documents disagree on when a challenge is consumed, and the protocol must not be frozen before this is settled with Matilde. A single state machine must cover invalid signature, expiry, concurrent use and replay (T07/\allowbreak{}T11/\allowbreak{}T12). Lifetimes and attempt limits are proposed values, not measurements.
 
+
 Invitations limit enrolment but do not prevent one person from holding several credentials. A stolen, unlocked key acts as its holder. Credential pseudonymity does not make the user anonymous: IP address, timing and the sharing graph can still allow correlation (AT-14), so access to any mapping between external identity and credential must be restricted and audited (SR-14, SR-21, SR-24).
+
 
 \subsection{File authorisation after authentication}
 
+
 Identity is always derived from the validated session, never from a client-supplied field. Every lookup checks ownership or recipient policy and active state. For owner-only files the signed \texttt{owner\_\allowbreak{}id} must match the session. Missing and inaccessible resources return the same generic response to limit enumeration (SR-03, AT-01).
+
 
 \section{Audit integrity and independent verification}
 
