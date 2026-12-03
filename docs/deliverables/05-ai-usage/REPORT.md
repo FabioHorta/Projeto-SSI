@@ -3,14 +3,14 @@
 **Project:** Perdeu-se na Cloud  
 **AI quality leads:** Benedita and Fábio
 
-**Independent human critics:** Matilde, Chloe, Alessandra and Daniel  
-**Version:** Working draft, 2026-11-27. Human critical review and comparison with original conversations pending.
+**Critical-review roles:** Matilde, Chloe, Alessandra and Daniel
+**Version:** 2026-12-01. Daniel's decisions recorded. Other reviews and confirmation of the AI-use rule remain pending.
 
 ## 1. Purpose and reporting method
 
 This document describes how AI contributed to the project, the principal instructions and outputs, limitations identified and human review still required. It accompanies the dated interaction records in this directory. It is not a complete automatic chat export and does not include private internal model reasoning or credentials.
 
-The original workflow reserved direct AI interaction to Benedita and Fábio. The latest clarification communicated by Daniel allows AI support for all members. Benedita and Fábio remain specifically responsible for AI-assisted product-quality justification. AI-assisted analysis requires personal confirmation before it is entered as human critical review. Authorising a step does not establish that the implementation is correct.
+The original team rule reserved direct AI interaction to Benedita and Fábio. Daniel reported a later interpretation allowing AI assistance for all members, with Benedita and Fábio responsible for AI-assisted product-quality justification. Group confirmation of the rule applicable to Daniel's contribution remains pending. Daniel's direct use of Codex for drafting, comparing evidence and preparing his critical analysis is recorded below. On 2026-12-01 he confirmed the two decisions in section 6 after AI-assisted preparation. The record establishes his decisions and the scope of the assistance.
 
 The team previously reset the recording boundary so unrelated initial preparation/language requests would be excluded. Existing implementation records begin on 2026-11-20. Do not reconstruct excluded preparation as though it had been recorded contemporaneously. This final consolidation is recorded below because it directly authors the assessed deliverables.
 
@@ -29,7 +29,7 @@ After generation, specialist owners must verify consistency with the assignment,
 | Codex used by Fábio | Infrastructure/adapters/operator tools, integration contracts, tests, diagnostics, CI, documentation and this consolidation | Model/version is not consistently recorded in the original per-session artifacts; do not infer a historical exact model from the current session. |
 | Claude Code (Anthropic, Claude Opus 5.5) used by Fábio | Anonymity/traceability analysis, scoped secret-scanning exception, project and assignment gap analysis, read-path performance changes with benchmark, refactor inventory (not applied), removal and later restoration of the Shamir module (the removal was an AI recommendation, reversed because threshold sharing is required), and this declaration correction | [Session record](fabio-interactions/2026-11-27-claude-code-session.md). Prompts verbatim, responses summarised. Not disclosed in earlier drafts; corrected 2026-11-27. |
 | OpenAI Codex used by Benedita | Owner-only closed schemas and fail-closed permissions, with tests and a dated record | Scope/evidence comes from the preserved Contract-branch record; no access to her complete private conversation is claimed. |
-| OpenAI Codex used by Daniel | Document drafting and editorial review, evidence comparison and preparation of his §6 entry | [2026-12-01 contribution record](2026-12-01-daniel-documentation-review.md). Personal review confirmation pending. |
+| OpenAI Codex used by Daniel | Document drafting and editorial review, evidence comparison and preparation of his §6 entry | [2026-12-01 contribution record](2026-12-01-daniel-documentation-review.md). Decisions confirmed by Daniel on 2026-12-01. |
 | Additional AI review | Focused source reviews of selected changes and reasoning about edge cases | Supplements tests; cannot be described as a human reviewer or a complete security audit. |
 
 AI also helped structure sprint responsibilities and technical choices. The report should disclose this proportionately even though detailed archived records focus on implementation after the agreed reset.
@@ -100,7 +100,7 @@ Quoted prompts below come from the available user conversation or dated records.
 
 **AI response — summary:** explained pseudonymity as the assignment's “anonimato… sem prejuízo… rastreabilidade”; added an exact path-and-value gitleaks exception instead of bypassing the hook; implemented and measured two read-path changes (metadata reads no longer fetch ciphertext; paginated listing) and rejected a proposed index on `EXPLAIN` evidence; concluded that the assignment assesses design documents rather than a working implementation and recommended freezing implementation.
 
-**Corrections and limits:** the AI's own initial test baseline and benchmark double were wrong and were corrected; measurements use in-memory MinIO/OpenBao doubles. The metadata-read change is a security trade-off awaiting Alessandra and Daniel. These AI outputs were not independently human-reviewed at the time of recording.
+**Corrections and limits:** the AI's own initial test baseline and benchmark double were wrong and were corrected; measurements use in-memory MinIO/OpenBao doubles. The metadata-read change is a security trade-off. Daniel confirmed his decision on 2026-12-01. Alessandra's confirmation remains pending. These AI outputs were not independently human-reviewed at the time of recording.
 
 **Later in the same session:** the AI merged Chloe's frontend update and fixed four defects in it; wrote a real-service end-to-end test that exposed a privilege bug in its own deletion code; diagnosed a red CI run caused by merge-conflict markers committed during a manual merge; and built an isolated file deployment. It also lost the unseal key of its first demo OpenBao instance through a wrong response field and had to recreate it. Fábio chose the isolated deployment over using the project OpenBao and deferred the Authentik staging client; these choices are listed for the human review register.
 
@@ -137,7 +137,7 @@ suggestions.*
 | Create the OIDC staging client by changing the shared Authentik configuration | Changed | A separately named client was created, so the working login demo was not altered |
 | The AI implements the browser frontend | Rejected | The frontend is Chloe's responsibility; the AI provided a contract review and integration guidance |
 | Merge `.env.auth` into `.env` | Rejected | Kept separate so each process receives only the secrets it needs |
-| Let the metadata route skip reading the ciphertext | Implemented as a proposal pending Alessandra and Daniel | It is a security trade-off, not only a performance change |
+| Let the metadata route skip reading the ciphertext | Daniel accepted with conditions on 2026-12-01. Alessandra's confirmation is pending. | Avoid full reads on metadata queries. Authorise both routes, validate every content release and report late faults at opening. |
 | Commit archived worktrees with the secret-scanning hook disabled | Blocked by the tool's safety check; redone with the hook enabled | Secret scanning must not be bypassed |
 
 ### 5.2 Main prompts selected for this deliverable
@@ -153,12 +153,12 @@ and are proposed as the main ones; the remaining dated records stay as supportin
    lifecycle workers, real-service E2E, file deployment, Shamir reversal and repository consolidation.
 5. Benedita's owner-only schemas and permissions record.
 
-### 5.3 Critical comparison prepared for Daniel's review
+### 5.3 Daniel's decisions on two AI outputs
 
-- **Fábio's Claude Code metadata-read optimisation.** The output separates metadata browsing from large file reads. The benchmark used service doubles and its initial baseline and double required corrections. The owner-service regressions exercise signed metadata integrity and content verification. The proposed acceptance requires per-release ciphertext verification and clear reporting of late content faults. [Original session](fabio-interactions/2026-11-27-claude-code-session.md) · [Regression tests](../../../backend/tests/test_owner_file_service.py).
-- **Fábio's Codex audit verifier and checkpoints.** The output adds a verifier and shares the writer's serialiser. The archived runs verify the local chain and detect changes to individual records. That agreement does not establish DEC-06 canonical interoperability, because the prototype hash omits the sequence prefix. Local signature and separate WORM results do not establish independently retained Supabase anchors, rollback/fork detection or freshness. The proposed decision accepts the scoped observations and keeps the independent tests open. [Original session](fabio-interactions/2026-11-30-demo-ui-completion.md) · [Verifier run](../04-validation-plan/evidence/2026-12-01-complete-demo/86-live-audit-chain.txt).
+- **Fábio's Claude Code metadata-read optimisation.** The output separates metadata browsing from large file reads. The benchmark used service doubles and its initial baseline and double required corrections. The owner-service regressions exercise signed metadata integrity and content verification. Daniel accepted the separation with per-release ciphertext verification and clear reporting of late content faults. He rejected definitive production-speed claims from measurements with simulated services. [Original session](fabio-interactions/2026-11-27-claude-code-session.md) · [Regression tests](../../../backend/tests/test_owner_file_service.py).
+- **Fábio's Codex audit verifier and checkpoints.** The output adds a verifier and shares the writer's serialiser. The archived runs verify the local chain and detect changes to individual records. That agreement does not establish DEC-06 canonical interoperability, because the prototype hash omits the sequence prefix. Daniel accepted local detection of altered or missing intermediate events and the local signature check. He limited the conclusions to those observations. Complete DEC-06 conformance, external custody and ongoing freshness still require separate evidence. [Original session](fabio-interactions/2026-11-30-demo-ui-completion.md) · [Verifier run](../04-validation-plan/evidence/2026-12-01-complete-demo/86-live-audit-chain.txt).
 
-Both entries were prepared with Codex in this documentation contribution and await Daniel's own decision and date. The [interaction review](2026-12-01-daniel-documentation-review.md) links the actual outputs, checks and proposed dispositions.
+Daniel confirmed both decisions on 2026-12-01. Codex assisted the technical comparison and preparation of the written rationale. The [interaction record](2026-12-01-daniel-documentation-review.md) links the original outputs and supporting evidence. The confirmation records Daniel's choices after AI-assisted preparation.
 
 ## 6. Human review register
 
@@ -169,7 +169,7 @@ Both entries were prepared with Codex in this documentation contribution and awa
 | Cryptography, representation and sharing/deletion | Alessandra | To be recorded with checked parameters/vectors | Pending |
 | Authentication, schemas, persistence and API | Matilde | To be recorded against actual branch/commit | Pending |
 | Browser UX, key handling and safe rendering | Chloe | To be recorded against actual caller flows | Pending |
-| Threats, audit, adversarial tests and residual risk | Daniel | [Two recorded AI outputs compared with source and evidence](2026-12-01-daniel-documentation-review.md). Proposed dispositions: retain metadata separation with conditions and restrict local audit claims to observed evidence. | Prepared for Daniel's personal decision and date |
+| Threats, audit, adversarial tests and residual risk | Daniel | Accepted metadata separation with mandatory content checks and late-fault reporting. Rejected definitive production-speed claims based on simulated services. Accepted the local audit findings and rejected treating them as proof of full DEC-06 conformance or independent anchoring. [Two AI-assisted comparisons, with evidence](2026-12-01-daniel-documentation-review.md). | Confirmed by Daniel on 2026-12-01 after AI-assisted preparation |
 
 Use explicit **accepted / corrected / rejected**, reasons, reviewer and date. Preserve the original suggestion or a faithful summary alongside the correction. Do not fill this table with generated endorsements.
 

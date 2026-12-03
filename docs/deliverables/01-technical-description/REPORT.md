@@ -27,7 +27,7 @@ The assignment principally requests five design documents and an oral defence. T
 | Infrastructure operator | Manages service configuration, credentials, recovery and availability; is an explicit trusted or potentially compromised actor in the threat model. |
 | Independent audit verifier | Checks signed checkpoints and available history using separately trusted public keys. |
 
-Team ownership is Benedita (coordination/architecture), Fábio (infrastructure/storage/KMS), Alessandra (cryptography), Matilde (backend/authentication), Chloe (vanilla JavaScript frontend), and Daniel (audit/security validation). Only Fábio and Benedita directly use AI for project tasks; the other members critically review outputs.
+Team ownership is Benedita (coordination/architecture), Fábio (infrastructure/storage/KMS), Alessandra (cryptography), Matilde (backend/authentication), Chloe (vanilla JavaScript frontend), and Daniel (audit/security validation). Benedita and Fábio lead the AI-assisted product-quality justification. Daniel remains responsible for attack analysis and critical review and disclosed his use of Codex to assist his documentation. The group has yet to confirm the rule applicable to that use. [AI usage and review record](../05-ai-usage/REPORT.md).
 
 ## 3. Logical architecture
 
@@ -213,7 +213,7 @@ The [earlier 2026-11-27 branch review](../../history/reviews/BRANCH-REVIEW-2026-
 
 **Status update, 2026-11-27 (later).** Separate KE provisioning and owner-only deletion workers, a deletion policy and identities, and an insert-only checkpoint uploader were added. An API-level end-to-end test against real disposable PostgreSQL, MinIO (TLS) and OpenBao (TLS) passes 21/21 checks: key registration, upload pending until the KE exists, activation on retry, byte-identical recovery, cross-user and CSRF denial, storage/database content checks and complete deletion. An isolated persistent file deployment on `https://localhost:18443` runs the same components with least-privilege identities and passed the same flow through its HTTPS ingress. The isolated shared HTTPS authentication demonstration passes automated browser login/logout and human confirmation; it does not expose file operations (`infra/SHARED-HTTPS-DEMO.md`).
 
-The [December demo evidence](../04-validation-plan/EVIDENCE-REVIEW.md) supersedes the November prototype snapshot for browser/OIDC flows, direct and collective opening, pseudonymous re-login and the audit panel. End-to-end independent checkpointing and the DEC6 outage procedure still need evidence. The demo logout/session replay check failed.
+The [December demo evidence](../04-validation-plan/EVIDENCE-REVIEW.md) supersedes the November prototype snapshot for browser/OIDC flows, direct and collective opening, pseudonymous re-login and the audit panel. End-to-end independent checkpointing and the DEC6 outage procedure still need evidence. An early browser logout replay assertion failed. The [later browser run](../04-validation-plan/evidence/2026-12-01-final-demo/results.json) rejected the old session after correcting the test's origin scope.
 
 ## 9. Source hierarchy and review actions
 
