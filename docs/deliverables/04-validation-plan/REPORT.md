@@ -67,6 +67,14 @@ These procedures refine T04, T05, T11, T18 and T27 for SR-03, SR-06, SR-19 and S
 | T11-c Cookies and CSRF | Inspect `Set-Cookie` for `Secure`, `HttpOnly` and `SameSite`. Send state-changing requests with a valid CSRF token and Origin, with a missing token, with an invalid token and with a foreign Origin. Check that read requests change no state. | Attributes are present. Only the valid request succeeds. The others return 403 with no state change and the session remains healthy. |
 | T04/T05/T27-a Access-control matrix | For every protected operation (list, metadata, content, status, share, delete, key registration), call the API directly as unauthenticated, B, K and A. Substitute file, operation and recipient IDs belonging to A. Repeat for pending, failed and deleted states. | Unauthenticated gets 401. B and K are denied (K only key setup is allowed) and receive the same generic response for missing and inaccessible resources. Only A reaches A's resources. No data or wrapper is exposed and every denial is audited with opaque IDs. |
 
+### 3.2 Client-side browser checks
+
+The browser checks below complete scenarios T01, T03, and T18 to make sure the browser protects the user's sensitive data and never runs fake or dangerous content. Each test is run with fake accounts and fake files in a clean browser.
+
+- **No plaintext data sent over the network (T01 check):** Open the browser's Network tab (DevTools) while uploading a file with a clear filename (for example secret-client.txt) and readable text inside, and check everything sent to the server. The filename, the plaintext content, and the file key (DEK) must not appear anywhere: only encrypted data leaves the browser.
+- **Protection of the key vault and private keys in the browser (T03 check):** After creating a key vault with a password, inspect the browser's local storage (IndexedDB), then reload the page or log out. Private keys saved in IndexedDB must stay only in encrypted form (never readable in plaintext), and as soon as the user logs out or their session expires, the unlocked key in memory is cleared and the password must be entered again to open a file.
+- **Safe display of dangerous filenames against XSS (T18 check):** Upload or receive a file whose name contains HTML or JavaScript code (for example <img src=x onerror=alert(1)>.pdf or ../../test.txt), then open the file list and the audit log, and download the file. The code in the filename must be shown only as normal text on screen (using textContent, never innerHTML), no popup or script may run, and / and \ characters must be removed from the downloaded filename.
+
 ## 4. Requirements-to-tests coverage
 
 | Requirement | Planned scenarios |
