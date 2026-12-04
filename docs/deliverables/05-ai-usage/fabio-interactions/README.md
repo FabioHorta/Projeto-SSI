@@ -41,5 +41,6 @@ See the [consolidated analysis](../REPORT.md) and [record template](TEMPLATE.md)
 - [2026-11-26 ? Fabio: workload integration and verification — 2026-11-26](2026-11-26-workload-integration.md)
 - [2026-11-27 ? Fabio: current branches and next sprint review](2026-11-27-branch-review.md)
 - [2026-11-27 ? AI interaction record — repository CI checks](2026-11-27-ci-quality.md)
+- [2026-12-04 ? Fabio: Claude Code integration, validation and evidence session](2026-12-04-claude-code-validation-session.md)
 
 Do not include passwords, tokens, private keys, sensitive files or unredacted operational screenshots. Record actual human corrections and decisions; never generate retrospective reviewer endorsements.

@@ -233,6 +233,20 @@ Date: 2026-11-21 00:37; original ID: `225fc65c-5cec-4feb-9519-5b43dd1ee970`
 
 **Critical discussion and decision impact:** this review connected the decisions and exposed dependencies among encryption, key management, Shamir thresholds, deletion and auditing. PBKDF2-HMAC-SHA-256 was integrated into local private-key protection because of Web Crypto API compatibility. Database and storage isolation became part of DEC-07. Operational parameters and concrete technologies should only be described as adopted once confirmed by the documentation and the team.
 
+### 4.9 Claude Code validation session (2026-12-01 to 2026-12-04)
+
+*Draft prepared by the AI from the session; Fábio has not yet confirmed it.*
+
+**Human prompts:** quoted verbatim in Portuguese in the [session record](fabio-interactions/2026-12-04-claude-code-validation-session.md), for example “okay de resto em relacao ao codigo e provas para meter nos relatorios esta tudo ou metias mais alguma coisa” and “faz isso e depois os devidos testes e coloca tbm para os relatorios como prova”.
+
+**AI response — summary:** integrated Daniel's, Matilde's and Alessandra's branches; wrote live probes and tests for SR-05, SR-07, SR-10, SR-11, SR-15, SR-18 and SR-19, including fault injection that stops the demo KMS or object store during a deletion; recorded the results as Deliverable 4 evidence.
+
+**Where the AI was wrong:** it diagnosed the failing T11 cookie-replay check incorrectly twice before an invalid-cookie control proved the server correct and exposed the real cause (the browser profile held session cookies for two origins). It also committed one fix under a wrong commit message after a shell quoting error.
+
+**What testing found that review alone did not:** two real defects (an OIDC login failing with 503 when a display name was already taken, and an expired collective deletion request blocking the file indefinitely, contrary to DEC4), and a regression in Alessandra's merged branch that passed all 159 unit tests but broke the anonymous login in the browser.
+
+**Human decisions:** Fábio chose that the external checkpoint store be administered by Daniel rather than by a local substitute under Fábio's control, so that one administrator cannot rewrite both the log and its checkpoints. The SR-20 wording that the AI completed in Matilde's table awaits her confirmation.
+
 ## 5. Critical analysis of AI contribution
 
 **Later implementation record, 2026-11-27:** Fabio explicitly delegated the remaining backend implementation. Codex added OIDC, trusted key versions, encrypted persistence and file-service assembly; it also corrected defects exposed by negative tests and focused AI reviews. The [detailed prompt/response record](fabio-interactions/2026-11-27-backend-completion.md) and [validation](../../reviews/BACKEND-COMPLETION-VALIDATION-2026-11-27.md) distinguish real disposable PostgreSQL/image results from provider/service doubles. This contribution belongs to Fabio's declared AI usage; it must not be described as Matilde independently writing or reviewing the generated source. Human specialist review remains pending.
@@ -268,6 +282,10 @@ suggestions.*
 | Merge `.env.auth` into `.env` | Rejected | Kept separate so each process receives only the secrets it needs |
 | Let the metadata route skip reading the ciphertext | Daniel accepted with conditions on 2026-12-01. Alessandra's confirmation is pending. | Avoid full reads on metadata queries. Authorise both routes, validate every content release and report late faults at opening. |
 | Commit archived worktrees with the secret-scanning hook disabled | Blocked by the tool's safety check; redone with the hook enabled | Secret scanning must not be bypassed |
+| Root cause of the T11 replay failure: the browser sent its newer cookie (first diagnosis) | Rejected after a control test | An invalid cookie sent the same way returned 401, so the server was right; the real cause was cookies from two origins in one browser profile |
+| Delete the test account's shared files to free the upload quota | Rejected | The quota is a working control; fresh synthetic accounts were used instead of altering data behind the application |
+| Stand up a local Supabase as the external checkpoint store | Changed | A store administered by the same person as the log cannot show independent custody; Daniel administers the hosted store |
+| Treat a merged branch as safe because all 159 unit tests passed | Rejected | The live browser run showed the anonymous login broken; `main.js` was fixed and both login paths were re-run in the browser |
 
 **Architectural decision review — Benedita**
 
@@ -316,6 +334,12 @@ and are proposed as the main ones; the remaining dated records stay as supportin
 - **Fábio's Codex audit verifier and checkpoints.** The output adds a verifier and shares the writer's serialiser. The archived runs verify the local chain and detect changes to individual records. That agreement does not establish DEC-06 canonical interoperability, because the prototype hash omits the sequence prefix. Daniel accepted local detection of altered or missing intermediate events and the local signature check. He limited the conclusions to those observations. Complete DEC-06 conformance, external custody and ongoing freshness still require separate evidence. [Original session](fabio-interactions/2026-11-30-demo-ui-completion.md) · [Verifier run](../04-validation-plan/evidence/2026-12-01-complete-demo/86-live-audit-chain.txt).
 
 Daniel confirmed both decisions on 2026-12-01. Codex assisted the technical comparison and preparation of the written rationale. The [interaction record](2026-12-01-daniel-documentation-review.md) links the original outputs and supporting evidence. The confirmation records Daniel's choices after AI-assisted preparation.
+
+### 5.4 Synthesis
+
+*Draft for Fábio and Chloe to confirm or rewrite; it summarises the entries above and adds no new claim.*
+
+AI was most useful for structure and breadth: turning decisions into interfaces, generating negative-case tests and checking many failure paths quickly. Its typical errors were plausible but wrong conclusions (two incorrect root-cause diagnoses for T11, a module removed as "unused" although the assignment requires it), guarantees stated more strongly than the evidence (local checks presented as external custody) and drift from the assignment towards infrastructure work. In each recorded case the correction came from evidence or from a person with the relevant responsibility: a control test, a live browser run, `EXPLAIN` output, or the owner of the component. The fixed roles helped where they were exercised: reviewers who did not use AI for their own part caught issues the AI user did not, and decisions such as who administers the checkpoint store were taken by people, not by the tool. That benefit depends on every reviewer actually completing their entries in section 6; while rows remain pending, it is only partly demonstrated.
 
 ## 6. Human review register
 
