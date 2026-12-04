@@ -130,9 +130,14 @@ def code_block(language, body, stem, counter):
     if language == "mermaid":
         counter[0] += 1
         figure = FIGURES / f"{stem}-{counter[0]}.pdf"
+        caption = next((l.strip()[len("%% caption:"):].strip() for l in body
+                        if l.strip().startswith("%% caption:")), None)
         if figure.exists():
-            return [r"\begin{center}", r"\includegraphics[width=\linewidth,height=0.45\textheight,keepaspectratio]"
-                    r"{" + figure.relative_to(HERE).as_posix() + "}", r"\end{center}"]
+            out = [r"\begin{center}", r"\includegraphics[width=\linewidth,height=0.45\textheight,keepaspectratio]"
+                   r"{" + figure.relative_to(HERE).as_posix() + "}"]
+            if caption:
+                out.append(r"\captionof{figure}{" + escape_prose(caption) + "}")
+            return out + [r"\end{center}"]
         print(f"  note: {figure.name} missing; run with --diagrams to render it (source shown instead)")
     return [r"\begin{lstlisting}"] + body + [r"\end{lstlisting}"]
 
@@ -178,6 +183,12 @@ def convert(markdown, source, stem):
             i += 1
         elif m := re.match(r"^(#{2,4})\s+(.*)$", stripped):
             command = {2: "section", 3: "subsection", 4: "subsubsection"}[len(m.group(1))]
+            if command == "section" and (a := re.match(r"^Appendix\s+[A-Z]\.?\s+(.*)$", m.group(2))):
+                if r"\appendix" not in body:
+                    body.append(r"\appendix")
+                body.append(r"\section{" + inline(a.group(1), source) + "}")
+                i += 1
+                continue
             body.append("\\" + command + "{" + inline(NUMBERING.sub("", m.group(2)), source) + "}")
             i += 1
         elif m := AUTHORS.match(stripped):

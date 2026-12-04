@@ -89,6 +89,7 @@ The collective opening protocol is shown below for a 2-of-3 file.
 
 ```mermaid
 sequenceDiagram
+    %% caption: Collective opening protocol for a 2-of-3 file.
     participant R as Requester browser
     participant A as FastAPI
     participant P as Participant browser
@@ -117,6 +118,7 @@ The layers protecting one file key are shown below. The browser applies the inne
 
 ```mermaid
 flowchart TB
+    %% caption: Layers protecting one file key: inner RSA-OAEP per participant, outer per-file KE in OpenBao.
     DEK[File DEK, AES-256-GCM, browser only] --> R1[RSA-OAEP-3072 for participant 1]
     DEK --> R2[RSA-OAEP-3072 for participant 2]
     DEK -. threshold sharing .-> SH[Shamir shares, each RSA-wrapped per participant]
@@ -191,16 +193,25 @@ Identity is always derived from the validated session, never from a client-suppl
 ## 8. Audit integrity and independent verification
 <!-- author: Daniel (analysis), text written by Fábio with Codex; reviewer: pending -->
 
-**Local chain (FR-08, SR-10).** In the demo baseline, the event writer serialises appends in PostgreSQL and computes SHA-256 over the preceding 32-byte digest followed by the UTF-8 bytes of a deterministically serialised event, starting at an all-zero digest. Local consistency is checked using the same serialiser. **Implemented formula:** H_i = SHA-256(H_(i−1) || R_i), with H_0 = 32 zero bytes and R_i the event serialised as JSON with sorted keys. The order of events is bound by the chain itself. **Design formula (DEC-06):** H_i = SHA-256(i || H_(i−1) || R_i), with `i` an unsigned 64-bit big-endian sequence and R_i in RFC 8785 canonical form; this adds an explicit sequence number and portable canonicalisation and is the target for an independent verifier written in another language. Audit may store labels and IPs. The role-limited view drops raw IPs, actor IDs and event metadata, and hides email-shaped institutional usernames. Validate the wider event producers and retention before making an anonymity or minimisation claim. [Writer](../../../backend/app/auth/audit.py) · [Verifier](../../../backend/app/audit_verify.py)
+### 8.1 Hash chain (FR-08, SR-10)
 
-**Checkpoint and alternatives.** The CLI signs a commitment to chain ID, checkpoint sequence, last event ID/hash and count with ECDSA P-256/SHA-256. A recomputed chain can look internally valid after a local rewrite. Per-row hashes alone leave order and deletion unbound. A signed local-only checkpoint can disappear with the database, and sharing an HMAC signing secret with verifiers would let them issue commitments. The public verification key allows separate read-only verification, with independent custody of the private key and last observed state. A distributed consensus ledger would introduce operational and governance dependencies beyond this design's trust model. The observed local result is real and the external boundary remains a separate test. [Checkpoint verification guide](../../../backend/docs/AUDIT-VERIFY.md)
+The event writer serialises appends in PostgreSQL and computes SHA-256 over the preceding 32-byte digest followed by the UTF-8 bytes of a deterministically serialised event, starting at an all-zero digest. Local consistency is checked using the same serialiser. **Implemented formula:** H_i = SHA-256(H_(i−1) || R_i), with H_0 = 32 zero bytes and R_i the event serialised as JSON with sorted keys. The order of events is bound by the chain itself. **Design formula (DEC-06):** H_i = SHA-256(i || H_(i−1) || R_i), with `i` an unsigned 64-bit big-endian sequence and R_i in RFC 8785 canonical form; this adds an explicit sequence number and portable canonicalisation and is the target for an independent verifier written in another language. Audit may store labels and IPs. The role-limited view drops raw IPs, actor IDs and event metadata, and hides email-shaped institutional usernames. Validate the wider event producers and retention before making an anonymity or minimisation claim. [Writer](../../../backend/app/auth/audit.py) · [Verifier](../../../backend/app/audit_verify.py)
+
+### 8.2 Signed checkpoints and alternatives
+
+The CLI signs a commitment to chain ID, checkpoint sequence, last event ID/hash and count with ECDSA P-256/SHA-256. A recomputed chain can look internally valid after a local rewrite. Per-row hashes alone leave order and deletion unbound. A signed local-only checkpoint can disappear with the database, and sharing an HMAC signing secret with verifiers would let them issue commitments. The public verification key allows separate read-only verification, with independent custody of the private key and last observed state. A distributed consensus ledger would introduce operational and governance dependencies beyond this design's trust model. The observed local result is real and the external boundary remains a separate test. [Checkpoint verification guide](../../../backend/docs/AUDIT-VERIFY.md)
+
+### 8.3 External store (Supabase)
 
 The independently administered Free project ssi-audit has a private bucket. Its permission test demonstrated insert-only upload, separate read access and intact signed fixture bytes after denied mutation. Production scheduling and freshness remain integration work. [Hosted permission evidence](../04-validation-plan/evidence/2026-12-01-supabase-checkpoints.md). The first of 20 confirmed events or one minute triggers the proposed cadence. Volume-based checkpoints limit the number of unanchored events during bursts. The time bound limits the delay when events are sparse. Both bounds depend on successful external confirmation. Retention until assessment plus 30 days is a proposed operational baseline. Supabase Storage uses RLS to restrict insertion, updates and deletion. This does not confer native WORM retention and an external administrator can change the policies or remove the history. [Supabase Storage access control](https://supabase.com/docs/guides/storage/security/access-control)
 
-**Write-once adapter and retention demo (2026-11-29):** as an alternative or complement to Supabase, checkpoints can be written to a MinIO bucket with Object Lock in COMPLIANCE mode. The anchor writer can only put objects, named `chain/sequence-sha256.json`. In the demonstration, rewriting the checkpoint, deleting the locked version (also with the governance bypass) and shortening the retention were all refused, including for the MinIO administrator, and the original bytes stayed intact (evidence `demo-worm.txt`). This protects against the storage administrator, not against someone who controls the host disks. A later demo verifies separately generated signed checkpoints. The two records do not establish an integrated independently administered writer, cadence or full DEC6 recovery. [Retention evidence](../04-validation-plan/evidence/2026-12-01-complete-demo/85-kms-envelopes-worm.txt) · [Signature evidence](../04-validation-plan/evidence/2026-12-01-complete-demo/86-live-audit-chain.txt)
+### 8.4 Write-once bucket (MinIO Object Lock)
+
+As an alternative or complement to Supabase, checkpoints can be written to a MinIO bucket with Object Lock in COMPLIANCE mode. The anchor writer can only put objects, named `chain/sequence-sha256.json`. In the demonstration, rewriting the checkpoint, deleting the locked version (also with the governance bypass) and shortening the retention were all refused, including for the MinIO administrator, and the original bytes stayed intact (evidence `demo-worm.txt`). This protects against the storage administrator, not against someone who controls the host disks. A later demo verifies separately generated signed checkpoints. The two records do not establish an integrated independently administered writer, cadence or full DEC6 recovery. [Retention evidence](../04-validation-plan/evidence/2026-12-01-complete-demo/85-kms-envelopes-worm.txt) · [Signature evidence](../04-validation-plan/evidence/2026-12-01-complete-demo/86-live-audit-chain.txt)
 
 ```mermaid
 flowchart LR
+    %% caption: Audit checkpoints: signed commitments stored in a write-once bucket and in the external Supabase store.
     E[Audit events, SHA-256 chain] --> C[Signed checkpoint]
     C -->|put only, no overwrite| L[(Object Lock bucket, COMPLIANCE)]
     C -.->|insert only| SB[(Supabase)]
@@ -208,7 +219,11 @@ flowchart LR
     V[Independent verifier] -->|read and verify signature and chain| L
 ```
 
+### 8.5 Verification
+
 M-09's verifier checks the expected chain ID, event linkage and covered count, signature under a trusted key version, monotonic checkpoint sequence and the hash at a previously observed sequence. Missing, stale, unexpected-key or conflicting checkpoints are reported as such. Availability may still be lost under an external administrator. If the signer is compromised, an attacker can issue new authentic-looking statements. Separately retained pre-compromise observations remain useful detection references, subject to the verifier's key history and custody. Recovery requires key replacement and an explicit trusted continuity reference. This scheme is tamper-evident relative to observed state. In a fully rewritten but locally consistent log, the trust difference comes from the independently retained commitment. Events after that commitment and events never emitted may be impossible to reconstruct or detect.
+
+### 8.6 Behaviour when the audit service fails
 
 Audit availability is handled fail-closed:
 

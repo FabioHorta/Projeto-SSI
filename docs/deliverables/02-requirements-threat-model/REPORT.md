@@ -236,7 +236,7 @@ For these scenarios, protected assets include event evidence, the latest externa
 
 **AT-11 storage subcase.** A MinIO operator who can read persisted objects targets plaintext without going through the API. M-01 and M-03 make an S3 read of application objects insufficient to recover the file or plaintext DEK. Operation identifiers, object sizes and timing may remain visible. M-05 limits recovery after deletion only within the controlled-copy/KMS boundary. T01/T17 compare authorised browser recovery with inspection of synthetic object bytes and denied out-of-scope service reads. This differs from the external checkpoint administrator who can affect the availability of audit evidence.
 
-The [attack-to-control and test matrix](../04-validation-plan/REPORT.md#43-threat-to-control-and-negative-test-cross-reference) maps all AT identifiers to requirements, mechanisms and tests.
+The [attack-to-control and test matrix](../04-validation-plan/REPORT.md#42-threat-to-control-and-negative-test-cross-reference) maps all AT identifiers to requirements, mechanisms and tests.
 
 ## 6. Design constraints and unresolved items
 

@@ -40,6 +40,25 @@ Each of these needs maps to one assignment requirement: storing without exposure
 
 ![Fábio's view after login: his own encrypted file with the "Decrypt and download" and "Delete (crypto-shredding)" actions, and the forms for direct and collective (k-of-n) sharing. The status line confirms that signature, hashes and GCM tags were verified before release.](../04-validation-plan/evidence/2026-12-01-final-demo/04-owner-upload-download.png)
 
+### 1.3 Abbreviations
+
+| Term | Meaning |
+| --- | --- |
+| AAD | Additional authenticated data: context (file ID, revision, purpose) bound to a ciphertext without being encrypted |
+| AES-GCM | AES in Galois/Counter Mode: authenticated encryption giving confidentiality and integrity |
+| DEK | Data encryption key: random AES-256 key generated in the browser for one file |
+| KE | Per-file key-encryption key held in OpenBao; destroying it makes the file unrecoverable (crypto-shredding) |
+| KMS | Key-management service (OpenBao Transit in this project) |
+| RSA-OAEP | RSA encryption with optimal asymmetric padding, used to wrap a DEK or share for one user |
+| ECDSA | Elliptic-curve digital signature algorithm (P-256), used for manifests, approvals, challenges and checkpoints |
+| PBKDF2 | Password-based key derivation function protecting the browser key vault |
+| Shamir (k-of-n) | Secret sharing in which any `k` of `n` shares rebuild the DEK and fewer reveal nothing |
+| OIDC / PKCE | OpenID Connect login delegated to the identity provider / proof key that binds the login to the browser that started it |
+| CSRF | Cross-site request forgery: a foreign page making requests with the user's session |
+| JCS | JSON canonicalisation scheme (RFC 8785): identical bytes for signing in JavaScript and Python |
+| WORM / Object Lock | Write once, read many: storage that refuses changes or deletion during a retention period |
+| FR / SR / AT / T / M | Functional requirement, security requirement, attack scenario, test and mechanism identifiers used across Deliverables 2–4 |
+
 ## 2. Assignment requirements
 
 The five principal requirements in section 4 of the assignment are the starting point for the design. The team labels them R-A to R-E to preserve traceability across deliverables; these labels are not numbering supplied by the lecturer. Deliverable 2 provides the formal functional and security requirements under FR and SR identifiers.
@@ -170,6 +189,7 @@ The architecture has three main domains: the client, where content cryptography 
 
 ```mermaid
 flowchart LR
+    %% caption: Logical architecture: components, trust domains and protected channels.
     U[User browser: JavaScript and Web Crypto]
     P[Approved HTTPS entry / optional ngrok]
     A[FastAPI application]
@@ -279,6 +299,7 @@ If an institutional user has no registered keys yet, the backend creates only a 
 
 ```mermaid
 sequenceDiagram
+    %% caption: Owner-only encrypted upload: browser encryption, validation and activation only after storage, KMS and audit complete.
     participant B as Browser
     participant A as FastAPI
     participant D as PostgreSQL
@@ -329,6 +350,7 @@ Deletion is conditional: it cannot revoke previously copied plaintext, DEKs, unw
 
 ```mermaid
 stateDiagram-v2
+    %% caption: Deletion state machine implemented by the deletion worker.
     direction LR
     [*] --> KE_DESTRUCTION_PENDING: owner request or quorum reached
     KE_DESTRUCTION_PENDING --> CLEANUP_PENDING: KE destroyed and absence confirmed
@@ -350,16 +372,29 @@ The deletion workflow has explicit fail-safe states. If a collective quorum is n
 ### 7.7 Audit and checkpoints
 <!-- author: Daniel (analysis), text written by Fábio with Codex; reviewer: pending -->
 
-**Implemented flow.**
+#### Which operations are recorded
 
-1. Authentication and authorisation establish the actor and scope of the operation. Instrumented paths record institutional and pseudonymous login, key registration, upload reservation or completion, authorised metadata/content reads, direct and collective sharing activity, opening request creation, approval and bundle retrieval. Deletion records request, approval/intent and worker outcomes where instrumented. File-session gating records selected denials. The proposed coverage extends to all relevant denials and critical outcomes. The current source establishes coverage only for the instrumented paths.
-2. The event writer records UTC time, action, resource type/ID, outcome and internal actor/request IDs where available. File and account IDs are opaque references. The target log excludes original filename/MIME, file content, plaintext keys, credentials and bearer/session secrets. The current schema also permits actor labels, IP addresses and supplementary metadata. The scoped audit view filters fields, but a complete producer-by-producer check of stored values and retention remains part of T15/T17. A stable pseudonymous actor ID supports correlation across sessions while IP addresses, timing and participation can still link activity.
-3. PostgreSQL serialises writers with a transaction advisory lock, reads the previous hash and appends the new event. Ordered database row IDs support the prototype verifier. DEC-06 defines an explicit sequence for canonical hashing and binds checkpoint sequence separately from the event ID. Participating state transitions can flush audit alongside the state change in the same transaction. The database, KMS and object store have separate transaction boundaries, so an intent is evidence of a request and the corresponding outcome determines whether it completed.
-4. The demo audit view presents a paginated, reduced event projection to active ADMIN/AUDITOR accounts after re-reading the current role. This is an operational view. The verification CLI reads ordered rows and recomputes the chain. For a checkpoint, it signs the chain ID, checkpoint sequence, covered event count, final event ID and digest with ECDSA P-256. A verifier compares those fields with the covered log and an independently trusted public key. DEC-06 publishes a checkpoint after the first of 20 confirmed events or one minute. It retains signed commitments in a separately administered external store. Retaining the latest observed commitment outside the database allows the verifier to detect rollback or an absent reference. The archived runs show locally signed checkpoints and separate write-once storage tests.
+Authentication and authorisation establish the actor and scope of the operation. Instrumented paths record institutional and pseudonymous login, key registration, upload reservation or completion, authorised metadata/content reads, direct and collective sharing activity, opening request creation, approval and bundle retrieval. Deletion records request, approval/intent and worker outcomes where instrumented. File-session gating records selected denials. The proposed coverage extends to all relevant denials and critical outcomes. The current source establishes coverage only for the instrumented paths.
+
+#### What each event contains
+
+The event writer records UTC time, action, resource type/ID, outcome and internal actor/request IDs where available. File and account IDs are opaque references. The target log excludes original filename/MIME, file content, plaintext keys, credentials and bearer/session secrets. The current schema also permits actor labels, IP addresses and supplementary metadata. The scoped audit view filters fields, but a complete producer-by-producer check of stored values and retention remains part of T15/T17. A stable pseudonymous actor ID supports correlation across sessions while IP addresses, timing and participation can still link activity.
+
+#### How the chain is written
+
+PostgreSQL serialises writers with a transaction advisory lock, reads the previous hash and appends the new event. Ordered database row IDs support the prototype verifier. DEC-06 defines an explicit sequence for canonical hashing and binds checkpoint sequence separately from the event ID. Participating state transitions can flush audit alongside the state change in the same transaction. The database, KMS and object store have separate transaction boundaries, so an intent is evidence of a request and the corresponding outcome determines whether it completed.
+
+#### How the chain is verified
+
+The demo audit view presents a paginated, reduced event projection to active ADMIN/AUDITOR accounts after re-reading the current role. This is an operational view. The verification CLI reads ordered rows and recomputes the chain. For a checkpoint, it signs the chain ID, checkpoint sequence, covered event count, final event ID and digest with ECDSA P-256. A verifier compares those fields with the covered log and an independently trusted public key. DEC-06 publishes a checkpoint after the first of 20 confirmed events or one minute. It retains signed commitments in a separately administered external store. Retaining the latest observed commitment outside the database allows the verifier to detect rollback or an absent reference. The archived runs show locally signed checkpoints and separate write-once storage tests.
 
 Sources: [event writer](../../../backend/app/auth/audit.py), [audit view](../../../backend/app/audit_router.py), [verification guide](../../../backend/docs/AUDIT-VERIFY.md), [recorded verification](../04-validation-plan/evidence/2026-12-01-complete-demo/86-live-audit-chain.txt).
 
-**Target DEC6 flow.** The design uses canonical chained records, authenticated checkpoints and an independent verifier. Critical changes require durable audit and consistent activation; failure cannot generate a false success. The external checkpoint destination is **Supabase**, administered separately from the application, with insert-only access for the writer and independent read access for the verifier. The **MinIO Object Lock** bucket is a second, complementary control: it shows that a checkpoint, once written, cannot be changed or deleted even by the storage administrator, but because it runs on the same host it does not provide administrative independence. The selected cadence is 20 confirmed events or 1 minute. The unanchored tail and the ability of an administrator to suppress events remain limitations, not immutability guarantees.
+#### Target design (DEC-06)
+
+The design uses canonical chained records, authenticated checkpoints and an independent verifier. Critical changes require durable audit and consistent activation; failure cannot generate a false success. The external checkpoint destination is **Supabase**, administered separately from the application, with insert-only access for the writer and independent read access for the verifier. The **MinIO Object Lock** bucket is a second, complementary control: it shows that a checkpoint, once written, cannot be changed or deleted even by the storage administrator, but because it runs on the same host it does not provide administrative independence. The selected cadence is 20 confirmed events or 1 minute. The unanchored tail and the ability of an administrator to suppress events remain limitations, not immutability guarantees.
+
+#### Behaviour when the audit service fails
 
 Critical operations first record an `INTENT` event and then a linked `RESULT` event; non-critical changes record the state change and result in the same transaction. If the audit service is unavailable, the event is kept in a **durable contingency/outbox**, **new auditable operations are suspended**, and the contingency is recovered and validated before resuming. Re-submitting an existing event ID with identical content returns the original receipt; the same ID with different content is rejected and raised as an incident. Checkpoints are marked `PENDING` until externally confirmed and then `ANCHORED`; delays, divergence or an intent without a result raise an alert for reconciliation. The provisional writer and local verifier establish only part of this flow. The independent anchor, outage recovery and alerts are acceptance items in [Deliverable 3](../03-security-mechanisms/REPORT.md#8-audit-integrity-and-independent-verification) and [Deliverable 4](../04-validation-plan/REPORT.md#41-daniels-audit-validation).
 
@@ -406,6 +441,7 @@ The isolated file demonstration, used for the validation evidence, deploys the f
 
 ```mermaid
 flowchart LR
+    %% caption: Isolated demonstration deployment: only the ingress is reachable and each arrow uses a separate least-privilege identity.
     B[Browser] -->|HTTPS localhost:18443| N[Nginx ingress]
     N -->|exact identity paths| I[Authentik OIDC]
     N --> A[FastAPI backend]
