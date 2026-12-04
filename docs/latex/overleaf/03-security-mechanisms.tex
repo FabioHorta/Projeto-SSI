@@ -261,6 +261,9 @@ Authenticated TLS verifies intended names and trusted issuers for exposed/\allow
 Use parameterised SQL/\allowbreak{}ORM operations, strict request schemas, safe text rendering and an explicitly reviewed CSP. Do not execute user strings as code/\allowbreak{}commands. Receipt-time multipart limits, bounded retries and rate limiting reduce resource abuse. Secret scanning and CI lint/\allowbreak{}tests/\allowbreak{}dependency audits reduce accidental defects; none proves absence of XSS, injection or cryptographic flaws. See CI boundaries\footnote{Repository file: \texttt{security/\allowbreak{}CI.\allowbreak{}md}}.
 
 
+Alongside these general rules, several protections are handled directly by the user's web interface. On the browser side, encryption of files and their details (filename, file type) runs completely locally with the Web Crypto API before any data is sent over the network (for example, uploading a file to the server), so the server never sees anything in plaintext. In the same way, private keys stay saved encrypted in the browser (IndexedDB) and are only unlocked and accessible in memory while the user needs them. As soon as they log out or their session expires, the keys are cleared from memory so no one else using the same device can access them. To block XSS attacks (malicious code injection), the interface never uses innerHTML (which would run HTML code hidden inside a fake filename) and shows all outside text (filenames, pseudonyms, audit logs) only as plain text with textContent, while removing "/\allowbreak{}" and "\textbackslash{}" characters from downloaded filenames. Finally, every action that changes data sends the session-bound X-CSRF-Token header with same-origins cookies, to prove that the request really comes from the app's own page.
+
+
 \section{Course alignment and review}
 
 

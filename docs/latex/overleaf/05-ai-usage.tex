@@ -498,6 +498,20 @@ and are proposed as the main ones; the remaining dated records stay as supportin
 Daniel confirmed both decisions on 2026-12-01. Codex assisted the technical comparison and preparation of the written rationale. The interaction record\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}daniel-\allowbreak{}documentation-\allowbreak{}review.\allowbreak{}md}} links the original outputs and supporting evidence. The confirmation records Daniel's choices after AI-assisted preparation.
 
 
+\subsection{Chloe's review of frontend AI outputs}
+
+
+My first HTTP client (frontend/\allowbreak{}api/\allowbreak{}client.js, on the frontend branch) was written before the final server contract was fixed, which created several mismatches with what the backend actually expected. For example, my first code sent a Bearer token in the header instead of using only same-origin session cookies and the X-CSRF-Token header read from GET /\allowbreak{}auth/\allowbreak{}session (which is needed to prove that the action really comes from the user's page). In the same way, file uploads did not yet follow the multipart layout built by owner-flow.js, and error handling did not read the format returned by the server (\{ code, message, request\_id \}). During integration, the AI used by Fábio updated frontend/\allowbreak{}api/\allowbreak{}client.js to match this server contract, and I reviewed and accepted those changes so that the browser speaks the exact same language as the server.
+
+
+When my interface was merged into main, that same AI session also applied four fixes that I reviewed and accepted one by one because they solved real, concrete issues. First, it removed an undeclared variable that made the automatic ESLint check fail, and then it fixed a logic mistake where the threshold check compared the HTML \texttt{<input>} element directly instead of reading the value typed inside it (without which checking the minimum number of participants k could not work). It also removed a title shown twice on the page and added the missing link to the CSS stylesheet, without which none of the visual layout showed up.
+
+
+Finally, I reviewed and completed the browser part of section 9 in Deliverable 3 to make sure it accurately describes what the code actually does on the client side: local encryption with the Web Crypto API before any data goes out over the network, saving private keys only in encrypted form in IndexedDB (and clearing them from memory as soon as the user logs out or their session expires), showing outside text only with textContent rather than innerHTML to block XSS attacks, and always sending the X-CSRF-Token header on actions that change data. \\
+I, Chloe, confirmed these reviews on 2026-12-04.
+
+
+
 \subsection{Synthesis}
 
 
@@ -520,7 +534,7 @@ Architecture and assignment coverage & Benedita & Documented DEC-01–DEC-07, ob
 Infrastructure, KMS, backup and evidence boundaries & Fábio & To be recorded; authorising execution alone is not a review result & Pending \\
 Cryptography, representation and sharing/\allowbreak{}deletion & Alessandra & To be recorded with checked parameters/\allowbreak{}vectors & Pending \\
 Authentication, schemas, persistence and API & Matilde & To be recorded against actual branch/\allowbreak{}commit & Pending \\
-Browser UX, key handling and safe rendering & Chloe & To be recorded against actual caller flows & Pending \\
+Browser UX, key handling and safe rendering & Chloe & Reviewed and accepted the updates made by Fábio's AI session to align frontend/\allowbreak{}api/\allowbreak{}client.js with session cookies, X-CSRF-Token, and multipart uploads, as well as the 4 merge fixes (undeclared variable, \texttt{<input>} value check for threshold k, duplicate title, and missing CSS link). Checked and completed the browser safeguards in Deliverable 3 (see §5.4). & Confirmed by Chloe on 2026-12-04 \\
 Threats, audit, adversarial tests and residual risk & Daniel & Accepted metadata separation with mandatory content checks and late-fault reporting. Rejected definitive production-speed claims based on simulated services. Accepted the local audit findings and rejected treating them as proof of full DEC-06 conformance or independent anchoring. Two AI-assisted comparisons, with evidence\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}daniel-\allowbreak{}documentation-\allowbreak{}review.\allowbreak{}md}}. & Confirmed by Daniel on 2026-12-01 after AI-assisted preparation \\
 \tableend
 \end{longtable}}

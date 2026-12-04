@@ -425,6 +425,25 @@ Sources: event writer\footnote{Repository file: \texttt{backend/\allowbreak{}app
 Critical operations first record an \texttt{INTENCAO} (intent) event and then a linked \texttt{RESULTADO} (result) event; non-critical changes record the state change and result in the same transaction. If the audit service is unavailable, the event is kept in a \textbf{durable contingency/\allowbreak{}outbox}, \textbf{new auditable operations are suspended}, and the contingency is recovered and validated before resuming. Re-submitting an existing event ID with identical content returns the original receipt; the same ID with different content is rejected and raised as an incident. Checkpoints are marked \texttt{PENDENTE} until externally confirmed and then \texttt{ANCORADO} (anchored); delays, divergence or an intent without a result raise an alert for reconciliation. The provisional writer and local verifier establish only part of this flow. The independent anchor, outage recovery and alerts are acceptance items in Deliverable 3\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}03-\allowbreak{}security-\allowbreak{}mechanisms/\allowbreak{}REPORT.\allowbreak{}md}} and Deliverable 4\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}REPORT.\allowbreak{}md}}.
 
 
+
+\subsection{Client-side user experience and security error handling}
+
+
+From the user's point of view, all cryptographic operations run locally in the browser. The user interface plays an important role because all encryption happens in the browser before anything is sent over the network, even though the user sees none of it.
+
+
+When opening the app, the user can choose between two login modes: SSO (single sign-on with institutional login details) and a pseudonymous mode. In pseudonymous mode, either it is the user's first registration and they create their account with a one-time invitation code, or they are already registered and simply log in by proving they own their key with a signed challenge (ECDSA), without ever giving a name or an email. Once logged in, they must create or unlock their local key vault (kept encrypted in the browser) with a separate password of at least 12 characters: as long as this vault is locked, they cannot access any file.
+
+
+To upload a file, the user just picks it from their device. In the background, the browser creates a unique random key (DEK), encrypts the content, the filename, and the file type with AES-256-GCM, and signs everything. If the file is shared, this key is either encrypted individually for each direct recipient or split into several shares (Shamir's scheme with a minimum of \$k\$ participants). On screen, the user only sees a waiting message while the interface checks with the server that the safe upload is finished, before showing the file as ready. The plaintext file, its real name, and the private keys never leave the browser.
+
+
+When a file is shared collectively, the user who wants to open it sends a request: their browser creates a temporary key in memory to receive the approvals from the other members. Those members see the request on their screen and can approve it by re-encrypting their share with this temporary key, without ever showing the file key. Once the minimum number \$k\$ of participants is reached, the requester's browser rebuilds the key and decrypts the file. For a normal download, the browser first checks the signature and integrity hashes of the file before decrypting it and cleaning its name to avoid path issues. All text received from outside (filenames, pseudonyms, audit logs) is shown only as plain text (\texttt{textContent}) to block any code injection (XSS). Finally, deleting a file asks for user confirmation, and then sends a signed request to destroy the key on the server.
+
+
+If a security problem happens, the interface stops the action and shows a clear error message, without giving technical details about the server. For example, if the session expires, the key vault in memory is locked and the user goes back to the login screen. If a signature or an integrity hash is wrong during a download, decryption is stopped before the file is saved on the device. In the same way, the interface blocks opening a file until the local vault is unlocked or the minimum number of \$k\$ approvals is reached.
+
+
 \section{Data lifecycle and API boundary}
 
 
