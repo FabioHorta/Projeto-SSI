@@ -1,11 +1,47 @@
 \documentclass{ssi-report}
 \deliverable{2}{Functional and Security Requirements and Threat Model}
-\metaitem{Project}{Perdeu-se na Cloud}
-\metaitem{Coordinator}{Matilde; supporting reviewers: Alessandra and Daniel}
-\metaitem{Version}{2026-12-04.}
+\metaitem{Project}{Perdeu-se na Cloud — Secure Cloud File Storage with Advanced Sharing}
+\metaitem{Course}{Computer Systems Security, University of Beira Interior, 2026/\allowbreak{}27}
+\metaitem{Coordinator}{Matilde}
+\metaitem{Contributors}{Alessandra, Daniel}
+\metaitem{Version}{2026-12-04}
 \aideclaration{Fábio used Codex to organise existing requirements and attack analysis into this draft. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document. This includes the anonymity/\allowbreak{}traceability analysis that informs FR-02. The requirement IDs below are editorial identifiers for traceability, not additional team-approved functionality. See Deliverable 5. Fábio also used OpenAI Codex to write up Daniel's audit and validation analysis.}
 \begin{document}
 \makereporttitle
+
+\section*{List of Abbreviations}\addcontentsline{toc}{section}{List of Abbreviations}
+
+{\footnotesize
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.139\linewidth}>{\raggedright\arraybackslash}p{0.800\linewidth}}
+\tablestart
+\tableheader{Term} & \tableheader{Meaning} \\
+\tablemid
+\endhead
+AAD & Additional authenticated data: context (file ID, revision, purpose) bound to a ciphertext without being encrypted \\
+AES-GCM & AES in Galois/\allowbreak{}Counter Mode: authenticated encryption giving confidentiality and integrity \\
+CSRF & Cross-site request forgery: a foreign page making requests with the user's session \\
+DEK & Data encryption key: random AES-256 key generated in the browser for one file \\
+ECDSA & Elliptic-curve digital signature algorithm (P-256), used for manifests, approvals, challenges and checkpoints \\
+IDOR & Insecure direct object reference: accessing another user's resource by changing its identifier \\
+IdP & Identity provider (Authentik), which authenticates institutional users \\
+JCS & JSON canonicalisation scheme (RFC 8785): identical bytes for signing in JavaScript and Python \\
+KE & Per-file key-encryption key held in OpenBao; destroying it makes the file unrecoverable (crypto-shredding) \\
+KMS & Key-management service (OpenBao Transit in this project) \\
+MFA & Multi-factor authentication \\
+OIDC /\allowbreak{} PKCE & OpenID Connect login delegated to the identity provider /\allowbreak{} proof key that binds the login to the browser that started it \\
+PBKDF2 & Password-based key derivation function protecting the browser key vault \\
+RSA-OAEP & RSA encryption with optimal asymmetric padding, used to wrap a DEK or share for one user \\
+S3 /\allowbreak{} MinIO & Object-storage interface /\allowbreak{} the self-hosted S3-compatible server that holds the ciphertext \\
+SHA-256 & Cryptographic hash function used for integrity digests and the audit chain \\
+Shamir (k-of-n) & Secret sharing in which any \texttt{k} of \texttt{n} shares rebuild the DEK and fewer reveal nothing \\
+STRIDE & Threat categories: spoofing, tampering, repudiation, information disclosure, denial of service, elevation of privilege \\
+TLS & Transport Layer Security, the protocol behind HTTPS \\
+WORM /\allowbreak{} Object Lock & Write once, read many: storage that refuses changes or deletion during a retention period \\
+XSS & Cross-site scripting: injecting script into a page through untrusted text \\
+FR /\allowbreak{} SR /\allowbreak{} AT /\allowbreak{} T /\allowbreak{} M & Functional requirement, security requirement, attack scenario, test and mechanism identifiers used across Deliverables 2–4 \\
+\tableend
+\end{longtable}}
+
 
 \section{Scope, terminology and assumptions}
 
@@ -42,8 +78,8 @@ Threat assumptions:
 \section{Functional requirements}
 
 
-{\small
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.101\linewidth}>{\raggedright\arraybackslash}p{0.413\linewidth}>{\raggedright\arraybackslash}p{0.372\linewidth}}
+{\footnotesize
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.076\linewidth}>{\raggedright\arraybackslash}p{0.641\linewidth}>{\raggedright\arraybackslash}p{0.204\linewidth}}
 \tablestart
 \tableheader{ID} & \tableheader{Requirement and acceptance condition} & \tableheader{Implementation status} \\
 \tablemid
@@ -68,38 +104,134 @@ FR-10 & It is possible to re-create a specific local environment and to perform 
 Each security requirement states its origin (assignment requirement R-A to R-E, or the threat it was derived from), the property it protects and its priority. Deliverable 4 maps each one to tests.
 
 
-{\small
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.208\linewidth}>{\raggedright\arraybackslash}p{0.187\linewidth}>{\raggedright\arraybackslash}p{0.177\linewidth}>{\raggedright\arraybackslash}p{0.092\linewidth}>{\raggedright\arraybackslash}p{0.166\linewidth}}
+{\footnotesize
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.087\linewidth}>{\raggedright\arraybackslash}p{0.304\linewidth}>{\raggedright\arraybackslash}p{0.126\linewidth}>{\raggedright\arraybackslash}p{0.251\linewidth}>{\raggedright\arraybackslash}p{0.117\linewidth}}
 \tablestart
-\tableheader{ID and origin} & \tableheader{Requirement} & \tableheader{Property} & \tableheader{Priority} & \tableheader{Design control} \\
+\tableheader{ID} & \tableheader{Requirement} & \tableheader{Origin} & \tableheader{Property} & \tableheader{Priority} \\
 \tablemid
 \endhead
-SR-01 · R-A — “segurança por defeito; troca segura e armazenamento seguro na cloud” & The system shall prevent file content, original filename, MIME type and plaintext DEKs from being sent to or persisted by the API or storage. & Confidentiality & High & Client-side AES-GCM; protected key wrappers \\
-SR-02 · R-A /\allowbreak{} AT-04 & The system shall reject altered ciphertext, AAD or signed file context before presenting usable plaintext. & Integrity & High & GCM authentication, signed manifest and hashes \\
-SR-03 · R-A /\allowbreak{} AT-01 & The system shall check the authenticated identity, access policy and active state for every protected file operation. & Confidentiality & High & Fail-closed authorisation checks \\
-SR-04 · R-A, R-D /\allowbreak{} AT-04 & The system shall keep private keys encrypted in browser storage and register only authenticated public-key versions with the server. & Confidentiality & High & Local key vault and proof of possession \\
-SR-05 · R-C /\allowbreak{} AT-05 & The system shall reject expired or previously consumed collective approvals and prevent their replay. & Integrity & High & Context-bound approval, expiry and atomic single-use state \\
-SR-06 · R-A /\allowbreak{} AT-02 & The system shall reject state-changing requests without valid CSRF/\allowbreak{}Origin protections and render untrusted data as text. & Integrity & Medium & CSRF and Origin checks; safe DOM rendering \\
-SR-07 · AT-03 — derived from the injection threat & The system shall ensure that untrusted input cannot be interpreted as SQL, shell commands, source code or arbitrary storage paths. & Integrity & Medium & Bound queries, strict schemas and fixed command arguments \\
-SR-08 · R-A /\allowbreak{} AT-11 & Ordinary runtime credentials shall not permit modification of security-critical service configuration or unauthorised key administration. & Integrity & Medium & Separate service identities and explicit grants \\
-SR-09 · R-B — “ficheiros eliminados não podem ser recuperados, de forma criptográfica” /\allowbreak{} AT-07 & The system shall ensure that restoring database or object-store copies alone cannot restore access to a cryptographically deleted file. & Secure deletion & High & Per-file KE destruction and defined recovery boundary \\
-SR-10 · R-E — “todos os ficheiros e operações rastreáveis e auditáveis com imutabilidade, para ambos os modelos” /\allowbreak{} AT-08 & The system shall detect alteration, reordering or truncation of audit records through a trusted checkpoint. & Auditability & High & Hash chain, signatures and independently retained checkpoints \\
-SR-11 · AT-10 — derived from the resource-exhaustion threat & The system shall enforce request, part, count and schema limits while receiving uploads. & Availability & Medium & Streaming limits and bounded parsing \\
-SR-12 · AT-09 — derived from the retry and concurrency threat & The system shall not report successful file activation more than once for the same logical upload. & Integrity & Medium & Idempotency, persistent reservations and worker fencing \\
-SR-13 · R-A /\allowbreak{} AT-11 & The system shall authenticate peers on protected connections and prevent unintended public exposure of internal data services. & Confidentiality & Medium & TLS and network exposure policy \\
-SR-14 · R-D, R-E /\allowbreak{} AT-14 & The system shall prevent logs and error output from disclosing credentials, private keys or sensitive identity information. & Confidentiality & Medium & Redaction and safe error handling \\
-SR-15 · R-C /\allowbreak{} AT-06 & The system shall provide no owner-only or administrative application path that bypasses a collective sharing threshold. & Confidentiality & High & Share-only DEK representation and signed policy \\
-SR-17 · R-E /\allowbreak{} AT-15 & The system shall not complete an auditable operation without durable audit evidence; it shall suspend such operations if audit persistence is unavailable. & Auditability & High & Durable outbox and suspension gate \\
-SR-18 · R-B /\allowbreak{} AT-16 & The system shall keep deletion outcomes explicit: expired quorum does not delete, stale approvals are invalidated, and incomplete cleanup remains pending. & Secure deletion & High & Deletion state machine and reconciliation \\
-SR-19 · R-D /\allowbreak{} AT-01 & An institutional session without registered keys shall be limited to key registration and association, and shall not permit file operations. & Authenticity & Medium & Limited-session scope check \\
-SR-20 · R-C — “um número de utilizadores inferior ou igual a um valor previamente definido”, read as r ≥ k per the professor's clarification /\allowbreak{} AT-06 & The system shall open a collectively shared file only when at least \texttt{k} distinct authorised participants have provided valid contributions (r ≥ k): fewer than \texttt{k} shares shall not reconstruct the DEK, and duplicate, forged or mismatched shares shall be rejected. & Confidentiality & High & Shamir \texttt{k}-of-\texttt{n}, distinct-share validation and distribution binding \\
-SR-21 · R-D — “anonimato com rastreabilidade” /\allowbreak{} AT-14 & The system shall link each pseudonymous user's operations to one persistent pseudonymous credential without exposing civil identity in the application audit trail. & Traceability, anonymity & High & Persistent pseudonymous key and restricted identity data \\
-SR-22 · R-D — “autenticação unificada” /\allowbreak{} AT-05 & The system shall validate OIDC state, nonce, PKCE and token claims before issuing an institutional session. & Authenticity & High & OIDC callback validation \\
-SR-23 · R-E /\allowbreak{} AT-08, AT-15 & The system shall create an attributable audit record for every security-relevant operation by either identity model, identifying the actor by institutional identity or pseudonymous credential. & Auditability, traceability & High & Mandatory event creation and actor binding \\
-SR-24 · R-D, R-E /\allowbreak{} AT-14 & Audit records shall not contain original filenames or the civil identity of pseudonymous users. & Confidentiality, anonymity & Medium & Opaque file references and data minimisation \\
-SR-25 · R-D /\allowbreak{} AT-05, AT-10 & The system shall authenticate pseudonymous login using a single-use, short-lived challenge bound to the session, and shall limit failed attempts. & Authenticity & High & Session-bound challenge, expiry, atomic single-use consumption and attempt limit \\
+SR-01 & No plaintext reaches the server & R-A & Confidentiality & High \\
+SR-02 & Reject altered content or context & R-A, AT-04 & Integrity & High \\
+SR-03 & Authorisation on every file operation & R-A, AT-01 & Confidentiality & High \\
+SR-04 & Encrypted local private keys & R-A, R-D, AT-04 & Confidentiality & High \\
+SR-05 & Single-use collective approvals & R-C, AT-05 & Integrity & High \\
+SR-06 & CSRF/\allowbreak{}Origin checks and safe rendering & R-A, AT-02 & Integrity & Medium \\
+SR-07 & No injection & AT-03 & Integrity & Medium \\
+SR-08 & Separated service privileges & R-A, AT-11 & Integrity & Medium \\
+SR-09 & Deletion survives backups & R-B, AT-07 & Secure deletion & High \\
+SR-10 & Tamper-evident audit & R-E, AT-08 & Auditability & High \\
+SR-11 & Upload size limits & AT-10 & Availability & Medium \\
+SR-12 & One success per logical upload & AT-09 & Integrity & Medium \\
+SR-13 & Authenticated TLS, no exposed services & R-A, AT-11 & Confidentiality & Medium \\
+SR-14 & No secrets in logs or errors & R-D, R-E, AT-14 & Confidentiality & Medium \\
+SR-15 & No threshold bypass & R-C, AT-06 & Confidentiality & High \\
+SR-17 & No operation without audit evidence & R-E, AT-15 & Auditability & High \\
+SR-18 & Explicit deletion states & R-B, AT-16 & Secure deletion & High \\
+SR-19 & Limited session without keys & R-D, AT-01 & Authenticity & Medium \\
+SR-20 & At least k participants (r ≥ k) & R-C, AT-06 & Confidentiality & High \\
+SR-21 & Persistent pseudonym & R-D, AT-14 & Traceability, anonymity & High \\
+SR-22 & Validated OIDC login & R-D, AT-05 & Authenticity & High \\
+SR-23 & Attributable audit records & R-E, AT-08, AT-15 & Auditability, traceability & High \\
+SR-24 & No filenames or civil identity in audit & R-D, R-E, AT-14 & Confidentiality, anonymity & Medium \\
+SR-25 & Single-use pseudonymous challenge & R-D, AT-05, AT-10 & Authenticity & High \\
 \tableend
 \end{longtable}}
+\begin{ssicard}{SR-01}
+\cardfield{Statement}{The system shall prevent file content, original filename, MIME type and plaintext DEKs from being sent to or persisted by the API or storage.}
+\cardfield{Design control}{Client-side AES-GCM; protected key wrappers}
+\end{ssicard}
+\begin{ssicard}{SR-02}
+\cardfield{Statement}{The system shall reject altered ciphertext, AAD or signed file context before presenting usable plaintext.}
+\cardfield{Design control}{GCM authentication, signed manifest and hashes}
+\end{ssicard}
+\begin{ssicard}{SR-03}
+\cardfield{Statement}{The system shall check the authenticated identity, access policy and active state for every protected file operation.}
+\cardfield{Design control}{Fail-closed authorisation checks}
+\end{ssicard}
+\begin{ssicard}{SR-04}
+\cardfield{Statement}{The system shall keep private keys encrypted in browser storage and register only authenticated public-key versions with the server.}
+\cardfield{Design control}{Local key vault and proof of possession}
+\end{ssicard}
+\begin{ssicard}{SR-05}
+\cardfield{Statement}{The system shall reject expired or previously consumed collective approvals and prevent their replay.}
+\cardfield{Design control}{Context-bound approval, expiry and atomic single-use state}
+\end{ssicard}
+\begin{ssicard}{SR-06}
+\cardfield{Statement}{The system shall reject state-changing requests without valid CSRF/\allowbreak{}Origin protections and render untrusted data as text.}
+\cardfield{Design control}{CSRF and Origin checks; safe DOM rendering}
+\end{ssicard}
+\begin{ssicard}{SR-07}
+\cardfield{Statement}{The system shall ensure that untrusted input cannot be interpreted as SQL, shell commands, source code or arbitrary storage paths.}
+\cardfield{Design control}{Bound queries, strict schemas and fixed command arguments}
+\end{ssicard}
+\begin{ssicard}{SR-08}
+\cardfield{Statement}{Ordinary runtime credentials shall not permit modification of security-critical service configuration or unauthorised key administration.}
+\cardfield{Design control}{Separate service identities and explicit grants}
+\end{ssicard}
+\begin{ssicard}{SR-09}
+\cardfield{Statement}{The system shall ensure that restoring database or object-store copies alone cannot restore access to a cryptographically deleted file.}
+\cardfield{Design control}{Per-file KE destruction and defined recovery boundary}
+\end{ssicard}
+\begin{ssicard}{SR-10}
+\cardfield{Statement}{The system shall detect alteration, reordering or truncation of audit records through a trusted checkpoint.}
+\cardfield{Design control}{Hash chain, signatures and independently retained checkpoints}
+\end{ssicard}
+\begin{ssicard}{SR-11}
+\cardfield{Statement}{The system shall enforce request, part, count and schema limits while receiving uploads.}
+\cardfield{Design control}{Streaming limits and bounded parsing}
+\end{ssicard}
+\begin{ssicard}{SR-12}
+\cardfield{Statement}{The system shall not report successful file activation more than once for the same logical upload.}
+\cardfield{Design control}{Idempotency, persistent reservations and worker fencing}
+\end{ssicard}
+\begin{ssicard}{SR-13}
+\cardfield{Statement}{The system shall authenticate peers on protected connections and prevent unintended public exposure of internal data services.}
+\cardfield{Design control}{TLS and network exposure policy}
+\end{ssicard}
+\begin{ssicard}{SR-14}
+\cardfield{Statement}{The system shall prevent logs and error output from disclosing credentials, private keys or sensitive identity information.}
+\cardfield{Design control}{Redaction and safe error handling}
+\end{ssicard}
+\begin{ssicard}{SR-15}
+\cardfield{Statement}{The system shall provide no owner-only or administrative application path that bypasses a collective sharing threshold.}
+\cardfield{Design control}{Share-only DEK representation and signed policy}
+\end{ssicard}
+\begin{ssicard}{SR-17}
+\cardfield{Statement}{The system shall not complete an auditable operation without durable audit evidence; it shall suspend such operations if audit persistence is unavailable.}
+\cardfield{Design control}{Durable outbox and suspension gate}
+\end{ssicard}
+\begin{ssicard}{SR-18}
+\cardfield{Statement}{The system shall keep deletion outcomes explicit: expired quorum does not delete, stale approvals are invalidated, and incomplete cleanup remains pending.}
+\cardfield{Design control}{Deletion state machine and reconciliation}
+\end{ssicard}
+\begin{ssicard}{SR-19}
+\cardfield{Statement}{An institutional session without registered keys shall be limited to key registration and association, and shall not permit file operations.}
+\cardfield{Design control}{Limited-session scope check}
+\end{ssicard}
+\begin{ssicard}{SR-20}
+\cardfield{Statement}{The system shall open a collectively shared file only when at least \texttt{k} distinct authorised participants have provided valid contributions (r ≥ k): fewer than \texttt{k} shares shall not reconstruct the DEK, and duplicate, forged or mismatched shares shall be rejected.}
+\cardfield{Design control}{Shamir \texttt{k}-of-\texttt{n}, distinct-share validation and distribution binding}
+\end{ssicard}
+\begin{ssicard}{SR-21}
+\cardfield{Statement}{The system shall link each pseudonymous user's operations to one persistent pseudonymous credential without exposing civil identity in the application audit trail.}
+\cardfield{Design control}{Persistent pseudonymous key and restricted identity data}
+\end{ssicard}
+\begin{ssicard}{SR-22}
+\cardfield{Statement}{The system shall validate OIDC state, nonce, PKCE and token claims before issuing an institutional session.}
+\cardfield{Design control}{OIDC callback validation}
+\end{ssicard}
+\begin{ssicard}{SR-23}
+\cardfield{Statement}{The system shall create an attributable audit record for every security-relevant operation by either identity model, identifying the actor by institutional identity or pseudonymous credential.}
+\cardfield{Design control}{Mandatory event creation and actor binding}
+\end{ssicard}
+\begin{ssicard}{SR-24}
+\cardfield{Statement}{Audit records shall not contain original filenames or the civil identity of pseudonymous users.}
+\cardfield{Design control}{Opaque file references and data minimisation}
+\end{ssicard}
+\begin{ssicard}{SR-25}
+\cardfield{Statement}{The system shall authenticate pseudonymous login using a single-use, short-lived challenge bound to the session, and shall limit failed attempts.}
+\cardfield{Design control}{Session-bound challenge, expiry, atomic single-use consumption and attempt limit}
+\end{ssicard}
 
 
 Assignment origins (section 4, using the report guide's labels): \textbf{R-A}, security by default for file exchange and cloud storage; \textbf{R-B}, prevent recovery after cryptographically secure deletion; \textbf{R-C}, collective opening at the minimum threshold, as clarified in M04; \textbf{R-D}, unified or pseudonymous authentication with traceability; \textbf{R-E}, traceability and audit integrity for either identity model. R-E is addressed through detection against trusted checkpoints, with the limitations in AT-08.
@@ -111,8 +243,8 @@ For SR-07, SR-11 and SR-12, the origin is the threat indicated (AT-03, AT-10 and
 \subsection{Coverage}
 
 
-{\small
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.336\linewidth}>{\raggedright\arraybackslash}p{0.201\linewidth}>{\raggedright\arraybackslash}p{0.349\linewidth}}
+{\footnotesize
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.344\linewidth}>{\raggedright\arraybackslash}p{0.140\linewidth}>{\raggedright\arraybackslash}p{0.437\linewidth}}
 \tablestart
 \tableheader{Assignment requirement} & \tableheader{Covered by SRs} & \tableheader{Justification} \\
 \tablemid
@@ -132,8 +264,8 @@ The validation plan\footnote{Repository file: \texttt{docs/\allowbreak{}delivera
 \section{Assets, adversaries and boundaries}
 
 
-{\small
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.244\linewidth}>{\raggedright\arraybackslash}p{0.284\linewidth}>{\raggedright\arraybackslash}p{0.358\linewidth}}
+{\footnotesize
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.250\linewidth}>{\raggedright\arraybackslash}p{0.297\linewidth}>{\raggedright\arraybackslash}p{0.375\linewidth}}
 \tablestart
 \tableheader{Asset} & \tableheader{Security interest} & \tableheader{Main exposure} \\
 \tablemid
@@ -150,8 +282,8 @@ Link between pseudonymous credential and a person & Preserve credential continui
 \end{longtable}}
 
 
-{\small
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.213\linewidth}>{\raggedright\arraybackslash}p{0.247\linewidth}>{\raggedright\arraybackslash}p{0.193\linewidth}>{\raggedright\arraybackslash}p{0.206\linewidth}}
+{\footnotesize
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.217\linewidth}>{\raggedright\arraybackslash}p{0.287\linewidth}>{\raggedright\arraybackslash}p{0.213\linewidth}>{\raggedright\arraybackslash}p{0.186\linewidth}}
 \tablestart
 \tableheader{Adversary} & \tableheader{Capabilities} & \tableheader{Goal} & \tableheader{In scope?} \\
 \tablemid
@@ -180,8 +312,8 @@ Trust boundaries follow Deliverable 1\footnote{Repository file: \texttt{docs/\al
 Threats were identified with STRIDE applied to each trust boundary of Deliverable 1 §6, and then refined into concrete attack scenarios (AT-xx). The summary below shows which scenarios cover each STRIDE category.
 
 
-{\small
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.228\linewidth}>{\raggedright\arraybackslash}p{0.378\linewidth}>{\raggedright\arraybackslash}p{0.280\linewidth}}
+{\footnotesize
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.227\linewidth}>{\raggedright\arraybackslash}p{0.417\linewidth}>{\raggedright\arraybackslash}p{0.276\linewidth}}
 \tablestart
 \tableheader{STRIDE category} & \tableheader{Main boundary} & \tableheader{Scenarios} \\
 \tablemid
@@ -205,8 +337,8 @@ Priority combines likelihood and impact on a three-level scale. \textbf{High}: a
 Using the scenario of Deliverable 1 §1.2, the main threats are concrete people with concrete goals:
 
 
-{\small
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.215\linewidth}>{\raggedright\arraybackslash}p{0.327\linewidth}>{\raggedright\arraybackslash}p{0.192\linewidth}>{\raggedright\arraybackslash}p{0.125\linewidth}}
+{\footnotesize
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.226\linewidth}>{\raggedright\arraybackslash}p{0.325\linewidth}>{\raggedright\arraybackslash}p{0.247\linewidth}>{\raggedright\arraybackslash}p{0.105\linewidth}}
 \tablestart
 \tableheader{Who} & \tableheader{What they try with \texttt{classified-\allowbreak{}report.\allowbreak{}txt}} & \tableheader{What stops them} & \tableheader{Scenario} \\
 \tablemid
@@ -237,33 +369,128 @@ The two figures below show two of these attacks failing in the demonstration.
 \end{center}
 
 
-{\small
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.100\linewidth}>{\raggedright\arraybackslash}p{0.254\linewidth}>{\raggedright\arraybackslash}p{0.254\linewidth}>{\raggedright\arraybackslash}p{0.249\linewidth}}
+{\footnotesize
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.092\linewidth}>{\raggedright\arraybackslash}p{0.345\linewidth}>{\raggedright\arraybackslash}p{0.122\linewidth}>{\raggedright\arraybackslash}p{0.225\linewidth}>{\raggedright\arraybackslash}p{0.102\linewidth}}
 \tablestart
-\tableheader{ID /\allowbreak{} priority} & \tableheader{Attack and consequence} & \tableheader{Controls /\allowbreak{} validation} & \tableheader{Residual risk} \\
+\tableheader{ID} & \tableheader{Attack} & \tableheader{Priority} & \tableheader{Requirements} & \tableheader{Tests} \\
 \tablemid
 \endhead
-AT-01 /\allowbreak{} High & IDOR: user B substitutes user A's file/\allowbreak{}operation ID. & Scope lookups and key removal to authorised identity; T04. SR-03/\allowbreak{}SR-19. & A stolen authorised session still acts as that user. \\
-AT-02 /\allowbreak{} High & XSS through filenames, labels, errors or unsafe UI rendering steals browser plaintext or acts through the session. & Text-only rendering, no unsafe HTML interpolation, CSP/\allowbreak{}dependency review; T18. SR-06/\allowbreak{}SR-14. & HttpOnly cannot stop injected code from acting through a session or reading unlocked plaintext. \\
-AT-03 /\allowbreak{} High & SQL/\allowbreak{}shell injection in IDs, search fields, labels or diagnostic parameters. & Strict schemas, bound queries, fixed argument arrays and no dynamic evaluation; T18. SR-07. & Each real integration must be tested; framework choice is insufficient evidence. \\
-AT-04 /\allowbreak{} High & Ciphertext, manifest, key ID or recipient substitution. & Signed canonical context, trusted key versions, hashes, GCM and AAD; T01/\allowbreak{}T02/\allowbreak{}T21/\allowbreak{}T24. SR-02/\allowbreak{}SR-04. & Compromised registered private keys permit impersonation; public-key directory compromise remains serious. \\
-AT-05 /\allowbreak{} High & Forged/\allowbreak{}replayed OIDC callback, pseudonymous challenge or collective approval. & State/\allowbreak{}nonce/\allowbreak{}PKCE, token validation, purpose/\allowbreak{}expiry binding and atomic consumption; T07/\allowbreak{}T11/\allowbreak{}T12. SR-05/\allowbreak{}SR-06/\allowbreak{}SR-22/\allowbreak{}SR-25. & Identity-provider compromise and unresolved challenge-consumption design need explicit review. \\
-AT-06 /\allowbreak{} High & Fewer than k users collude or an owner uses an alternative full DEK wrapper. & Correct Shamir construction, distinct share validation and no threshold bypass; T06. SR-15/\allowbreak{}SR-20. & k colluding holders can reconstruct; copied secrets cannot be recalled. \\
-AT-07 /\allowbreak{} High & Restore KE snapshots after a claimed deletion. & Review KMS recovery/\allowbreak{}backups; destroy relevant per-file KE versions; T09/\allowbreak{}T10. SR-09. & Host or backup administrator may retain copies; deletion is conditional. \\
-AT-08 /\allowbreak{} High & Edit/\allowbreak{}truncate/\allowbreak{}rewrite an audit chain and its local signing material. & Restricted append, signed external checkpoints, independent trusted verifier state; T13/\allowbreak{}T15. SR-08/\allowbreak{}SR-10/\allowbreak{}SR-23. & Events never emitted and the unanchored tail may remain undetectable; external admin trust persists. \\
-AT-09 /\allowbreak{} High & Race retries/\allowbreak{}recovery/\allowbreak{}deletion to activate stale data or duplicate success. & Unique constraints, persistent reservations, worker fencing and tombstones; T14/\allowbreak{}T19. SR-12/\allowbreak{}SR-18. & Transactions do not span S3/\allowbreak{}KMS/\allowbreak{}database; reconciliation is essential. \\
-AT-10 /\allowbreak{} Medium & Oversized/\allowbreak{}chunked multipart or high-rate challenges exhaust memory/\allowbreak{}CPU. & Receipt-time and per-part limits, bounded work/\allowbreak{}rate limiting; T20/\allowbreak{}T12. SR-11/\allowbreak{}SR-25. & Deliberate denial of service and a single shared PC remain availability limits. \\
-AT-11 /\allowbreak{} High & Steal runtime secrets or exploit excess database/\allowbreak{}S3/\allowbreak{}KMS privilege. & Separate runtime/\allowbreak{}provisioning/\allowbreak{}deletion roles, no root fallback, protected files; T17. SR-08/\allowbreak{}SR-13/\allowbreak{}SR-14. & Host root can read local material; staging all recovery shares on one host is not independent custody. \\
-AT-12 /\allowbreak{} Medium & Replay an older valid file revision or public-key binding. & Versioned signed manifests and independently trusted latest commitments; T08/\allowbreak{}T15/\allowbreak{}T21. SR-02/\allowbreak{}SR-10. & Without fresh trusted state, valid historical ciphertext may be indistinguishable. \\
-AT-13 /\allowbreak{} High & Malicious web delivery replaces crypto JavaScript and exfiltrates keys. & Trusted hosting/\allowbreak{}update pipeline, restricted dependencies and review; T22 supports prevention. SR-01/\allowbreak{}SR-04/\allowbreak{}SR-06/\allowbreak{}SR-13. & Browser encryption alone cannot protect against a compromised application delivering malicious JavaScript. \\
-AT-14 /\allowbreak{} Medium & Link pseudonyms through IP addresses, timing, invitations or audit metadata. & Minimise collected fields and restrict audit access; T12/\allowbreak{}T15 review. SR-14/\allowbreak{}SR-21/\allowbreak{}SR-24. & The design offers credential pseudonymity, not traffic-analysis resistance. \\
-AT-15 /\allowbreak{} High & Make the audit service unavailable, or replay an event ID with altered content, to perform operations that are never recorded. & Durable contingency, suspension of auditable operations, event-ID conflict raised as incident (SR-17); T25. SR-10/\allowbreak{}SR-17/\allowbreak{}SR-23. & Events suppressed by an administrator controlling every copy remain undetectable before the next checkpoint. \\
-AT-16 /\allowbreak{} Medium & Stall or race a deletion (expired quorum, stale approvals, partial S3 cleanup) to leave data accessible while it is reported as deleted. & Deletion state machine with \texttt{CLEANUP\_\allowbreak{}PENDING} and reconciliation (SR-18); T26. SR-05/\allowbreak{}SR-09/\allowbreak{}SR-18. & Copies made before deletion are out of scope. \\
-AT-17 /\allowbreak{} High & Phish an institutional user's IdP credentials, or compromise the IdP account, to obtain an application session. & OIDC validation (SR-22); the session alone gives no plaintext because the vault password and private keys are separate (SR-04); T11. & MFA depends on the Authentik configuration; an attacker who also obtains the vault password acts as the user. \\
-AT-18 /\allowbreak{} Medium & Lose the private key (forgotten vault password, cleared browser storage, lost device), making the user's files permanently unreadable. & Encrypted vault with explicit warning; collective files remain recoverable by other participants; T03. SR-04. & No automatic key recovery exists by design; owner-only files of a user who loses the key are lost. \\
-AT-19 /\allowbreak{} Medium & An administrator or auditor uses legitimate audit access to correlate pseudonymous activity or read sensitive fields. & Role-restricted audit view with reduced fields; no filenames or civil identity stored (SR-14, SR-24); T15/\allowbreak{}T17. & Actor IDs, timing and resource IDs remain visible to the auditor by design. \\
+AT-01 & Access another user's file (IDOR) & High & SR-03, SR-19 & T04 \\
+AT-02 & Script injection in the UI (XSS) & High & SR-06, SR-14 & T18 \\
+AT-03 & SQL or command injection & High & SR-07 & T18 \\
+AT-04 & Substitute ciphertext, manifest or key & High & SR-02, SR-04 & T01, T02, T21, T24 \\
+AT-05 & Forge or replay a login or approval & High & SR-05, SR-06, SR-22, SR-25 & T07, T11, T12 \\
+AT-06 & Open a file below the threshold & High & SR-15, SR-20 & T06 \\
+AT-07 & Restore a destroyed KE from backup & High & SR-09 & T09, T10 \\
+AT-08 & Rewrite or truncate the audit log & High & SR-08, SR-10, SR-23 & T13, T15 \\
+AT-09 & Race retries to duplicate or revive data & High & SR-12, SR-18 & T14, T19 \\
+AT-10 & Exhaust resources with uploads or challenges & Medium & SR-11, SR-25 & T20, T12 \\
+AT-11 & Steal secrets or abuse service privileges & High & SR-08, SR-13, SR-14 & T17 \\
+AT-12 & Replay an older revision or key & Medium & SR-02, SR-10 & T08, T15, T21 \\
+AT-13 & Serve malicious JavaScript & High & SR-01, SR-04, SR-06, SR-13 & T22 \\
+AT-14 & Link a pseudonym to a person & Medium & SR-14, SR-21, SR-24 & T12, T15 \\
+AT-15 & Act while audit is unavailable & High & SR-17, SR-10, SR-23 & T25 \\
+AT-16 & Stall or race a deletion & Medium & SR-18, SR-05, SR-09 & T26 \\
+AT-17 & Phish institutional credentials & High & SR-22, SR-04 & T11 \\
+AT-18 & Lose the private key & Medium & SR-04 & T03 \\
+AT-19 & Abuse auditor access & Medium & SR-14, SR-24 & T15, T17 \\
 \tableend
 \end{longtable}}
+\begin{ssicard}{AT-01}
+\cardfield{Attack and consequence}{IDOR: user B substitutes user A's file/\allowbreak{}operation ID.}
+\cardfield{Controls}{Scope lookups and key removal to authorised identity; T04. SR-03/\allowbreak{}SR-19}
+\cardfield{Residual risk}{A stolen authorised session still acts as that user.}
+\end{ssicard}
+\begin{ssicard}{AT-02}
+\cardfield{Attack and consequence}{XSS through filenames, labels, errors or unsafe UI rendering steals browser plaintext or acts through the session.}
+\cardfield{Controls}{Text-only rendering, no unsafe HTML interpolation, CSP/\allowbreak{}dependency review; T18. SR-06/\allowbreak{}SR-14}
+\cardfield{Residual risk}{HttpOnly cannot stop injected code from acting through a session or reading unlocked plaintext.}
+\end{ssicard}
+\begin{ssicard}{AT-03}
+\cardfield{Attack and consequence}{SQL/\allowbreak{}shell injection in IDs, search fields, labels or diagnostic parameters.}
+\cardfield{Controls}{Strict schemas, bound queries, fixed argument arrays and no dynamic evaluation; T18. SR-07}
+\cardfield{Residual risk}{Each real integration must be tested; framework choice is insufficient evidence.}
+\end{ssicard}
+\begin{ssicard}{AT-04}
+\cardfield{Attack and consequence}{Ciphertext, manifest, key ID or recipient substitution.}
+\cardfield{Controls}{Signed canonical context, trusted key versions, hashes, GCM and AAD; T01/\allowbreak{}T02/\allowbreak{}T21/\allowbreak{}T24. SR-02/\allowbreak{}SR-04}
+\cardfield{Residual risk}{Compromised registered private keys permit impersonation; public-key directory compromise remains serious.}
+\end{ssicard}
+\begin{ssicard}{AT-05}
+\cardfield{Attack and consequence}{Forged/\allowbreak{}replayed OIDC callback, pseudonymous challenge or collective approval.}
+\cardfield{Controls}{State/\allowbreak{}nonce/\allowbreak{}PKCE, token validation, purpose/\allowbreak{}expiry binding and atomic consumption; T07/\allowbreak{}T11/\allowbreak{}T12. SR-05/\allowbreak{}SR-06/\allowbreak{}SR-22/\allowbreak{}SR-25}
+\cardfield{Residual risk}{Identity-provider compromise and unresolved challenge-consumption design need explicit review.}
+\end{ssicard}
+\begin{ssicard}{AT-06}
+\cardfield{Attack and consequence}{Fewer than k users collude or an owner uses an alternative full DEK wrapper.}
+\cardfield{Controls}{Correct Shamir construction, distinct share validation and no threshold bypass; T06. SR-15/\allowbreak{}SR-20}
+\cardfield{Residual risk}{k colluding holders can reconstruct; copied secrets cannot be recalled.}
+\end{ssicard}
+\begin{ssicard}{AT-07}
+\cardfield{Attack and consequence}{Restore KE snapshots after a claimed deletion.}
+\cardfield{Controls}{Review KMS recovery/\allowbreak{}backups; destroy relevant per-file KE versions; T09/\allowbreak{}T10. SR-09}
+\cardfield{Residual risk}{Host or backup administrator may retain copies; deletion is conditional.}
+\end{ssicard}
+\begin{ssicard}{AT-08}
+\cardfield{Attack and consequence}{Edit/\allowbreak{}truncate/\allowbreak{}rewrite an audit chain and its local signing material.}
+\cardfield{Controls}{Restricted append, signed external checkpoints, independent trusted verifier state; T13/\allowbreak{}T15. SR-08/\allowbreak{}SR-10/\allowbreak{}SR-23}
+\cardfield{Residual risk}{Events never emitted and the unanchored tail may remain undetectable; external admin trust persists.}
+\end{ssicard}
+\begin{ssicard}{AT-09}
+\cardfield{Attack and consequence}{Race retries/\allowbreak{}recovery/\allowbreak{}deletion to activate stale data or duplicate success.}
+\cardfield{Controls}{Unique constraints, persistent reservations, worker fencing and tombstones; T14/\allowbreak{}T19. SR-12/\allowbreak{}SR-18}
+\cardfield{Residual risk}{Transactions do not span S3/\allowbreak{}KMS/\allowbreak{}database; reconciliation is essential.}
+\end{ssicard}
+\begin{ssicard}{AT-10}
+\cardfield{Attack and consequence}{Oversized/\allowbreak{}chunked multipart or high-rate challenges exhaust memory/\allowbreak{}CPU.}
+\cardfield{Controls}{Receipt-time and per-part limits, bounded work/\allowbreak{}rate limiting; T20/\allowbreak{}T12. SR-11/\allowbreak{}SR-25}
+\cardfield{Residual risk}{Deliberate denial of service and a single shared PC remain availability limits.}
+\end{ssicard}
+\begin{ssicard}{AT-11}
+\cardfield{Attack and consequence}{Steal runtime secrets or exploit excess database/\allowbreak{}S3/\allowbreak{}KMS privilege.}
+\cardfield{Controls}{Separate runtime/\allowbreak{}provisioning/\allowbreak{}deletion roles, no root fallback, protected files; T17. SR-08/\allowbreak{}SR-13/\allowbreak{}SR-14}
+\cardfield{Residual risk}{Host root can read local material; staging all recovery shares on one host is not independent custody.}
+\end{ssicard}
+\begin{ssicard}{AT-12}
+\cardfield{Attack and consequence}{Replay an older valid file revision or public-key binding.}
+\cardfield{Controls}{Versioned signed manifests and independently trusted latest commitments; T08/\allowbreak{}T15/\allowbreak{}T21. SR-02/\allowbreak{}SR-10}
+\cardfield{Residual risk}{Without fresh trusted state, valid historical ciphertext may be indistinguishable.}
+\end{ssicard}
+\begin{ssicard}{AT-13}
+\cardfield{Attack and consequence}{Malicious web delivery replaces crypto JavaScript and exfiltrates keys.}
+\cardfield{Controls}{Trusted hosting/\allowbreak{}update pipeline, restricted dependencies and review; T22 supports prevention. SR-01/\allowbreak{}SR-04/\allowbreak{}SR-06/\allowbreak{}SR-13}
+\cardfield{Residual risk}{Browser encryption alone cannot protect against a compromised application delivering malicious JavaScript.}
+\end{ssicard}
+\begin{ssicard}{AT-14}
+\cardfield{Attack and consequence}{Link pseudonyms through IP addresses, timing, invitations or audit metadata.}
+\cardfield{Controls}{Minimise collected fields and restrict audit access; T12/\allowbreak{}T15 review. SR-14/\allowbreak{}SR-21/\allowbreak{}SR-24}
+\cardfield{Residual risk}{The design offers credential pseudonymity, not traffic-analysis resistance.}
+\end{ssicard}
+\begin{ssicard}{AT-15}
+\cardfield{Attack and consequence}{Make the audit service unavailable, or replay an event ID with altered content, to perform operations that are never recorded.}
+\cardfield{Controls}{Durable contingency, suspension of auditable operations, event-ID conflict raised as incident (SR-17); T25. SR-10/\allowbreak{}SR-17/\allowbreak{}SR-23}
+\cardfield{Residual risk}{Events suppressed by an administrator controlling every copy remain undetectable before the next checkpoint.}
+\end{ssicard}
+\begin{ssicard}{AT-16}
+\cardfield{Attack and consequence}{Stall or race a deletion (expired quorum, stale approvals, partial S3 cleanup) to leave data accessible while it is reported as deleted.}
+\cardfield{Controls}{Deletion state machine with \texttt{CLEANUP\_\allowbreak{}PENDING} and reconciliation (SR-18); T26. SR-05/\allowbreak{}SR-09/\allowbreak{}SR-18}
+\cardfield{Residual risk}{Copies made before deletion are out of scope.}
+\end{ssicard}
+\begin{ssicard}{AT-17}
+\cardfield{Attack and consequence}{Phish an institutional user's IdP credentials, or compromise the IdP account, to obtain an application session.}
+\cardfield{Controls}{OIDC validation (SR-22); the session alone gives no plaintext because the vault password and private keys are separate (SR-04); T11}
+\cardfield{Residual risk}{MFA depends on the Authentik configuration; an attacker who also obtains the vault password acts as the user.}
+\end{ssicard}
+\begin{ssicard}{AT-18}
+\cardfield{Attack and consequence}{Lose the private key (forgotten vault password, cleared browser storage, lost device), making the user's files permanently unreadable.}
+\cardfield{Controls}{Encrypted vault with explicit warning; collective files remain recoverable by other participants; T03. SR-04}
+\cardfield{Residual risk}{No automatic key recovery exists by design; owner-only files of a user who loses the key are lost.}
+\end{ssicard}
+\begin{ssicard}{AT-19}
+\cardfield{Attack and consequence}{An administrator or auditor uses legitimate audit access to correlate pseudonymous activity or read sensitive fields.}
+\cardfield{Controls}{Role-restricted audit view with reduced fields; no filenames or civil identity stored (SR-14, SR-24); T15/\allowbreak{}T17}
+\cardfield{Residual risk}{Actor IDs, timing and resource IDs remain visible to the auditor by design.}
+\end{ssicard}
 
 
 \subsection{Textual attack trees}
@@ -324,19 +551,31 @@ Branch 3 of the deletion tree is addressed by the fail-safe state machine: the f
 For these scenarios, protected assets include event evidence, the latest externally observed commitment, the signing key/\allowbreak{}key history, identity-to-public-key bindings, active session authority and the privacy of the relationship between activity and identity. The browser, issuer, application database, signer and external store are distinct trust boundaries. A normal user, a participant or operator with partial access, or a compromised application account can cross different subsets of these boundaries.
 
 
-{\small
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.162\linewidth}>{\raggedright\arraybackslash}p{0.188\linewidth}>{\raggedright\arraybackslash}p{0.283\linewidth}>{\raggedright\arraybackslash}p{0.226\linewidth}}
-\tablestart
-\tableheader{Scenario and objective} & \tableheader{Adversary, asset and attack path} & \tableheader{Protection and test} & \tableheader{Residual risk} \\
-\tablemid
-\endhead
-AT-08 — conceal a file read & An administrator with write access to the database wants to remove evidence of a download. The asset is the ordered log. A later inconsistent event, gap or reordering breaks the local chain. A complete replacement can be internally consistent. A truncated prefix can also verify locally. & SR-10/\allowbreak{}SR-23. M-08 checks ordered records and M-09 compares with the independently observed commitment. T15 separates a middle gap from a missing anchored tail, reordering and complete rewrite. & Evidence after the last trusted checkpoint and operations suppressed before emission can be lost. \\
-AT-08/\allowbreak{}AT-11 — discredit or remove checkpoints & The writer identity has scoped insert access. A privileged store administrator may remove or withhold the reference. A compromised signer can issue apparently valid conflicting commitments. The assets are the signed commitments, trusted public keys and verifier's prior observation. Conflicts can form a fork when verifiers are shown different histories. & SR-08/\allowbreak{}SR-10. M-07 separates privileges and M-09 checks writer bounds, independently retained latest checkpoints, sequence, missing or stale references, signature/\allowbreak{}key versions and conflicting commitments. T15/\allowbreak{}T17 cover expected behaviour for each role. & External administrators can impair availability. Verification with only a newly supplied key or history has weaker assurance. Loss of all known references or lack of observation exchange can leave forgery or equivocation undetected. \\
-AT-14 — associate a pseudonym with a person & An observer at the ingress or an insider correlates IP, timing, invitations and sharing activity with auxiliary information. Assets are the link to civil identity and the persistent credential used to attribute operations. & FR-02/\allowbreak{}SR-14/\allowbreak{}SR-21/\allowbreak{}SR-24. M-06 keeps the credential stable and M-07/\allowbreak{}M-11 restrict visibility and sensitive fields. T12/\allowbreak{}T15/\allowbreak{}T17 check legitimate continuity, access denial and metadata handling. & This is application-level pseudonymity. IP, timing, the sharing graph and external information can still reveal identity. \\
-AT-04/\allowbreak{}AT-16 — repudiate a deletion request or approval & A user disputes authorisation, or an operator claims an uncompleted request succeeded. The asset is the signed operation context tied to the active revision, policy and recorded outcome. & SR-02/\allowbreak{}SR-05/\allowbreak{}SR-09/\allowbreak{}SR-10/\allowbreak{}SR-18. M-02 binds signature and key version, M-05 checks deletion state, M-08/\allowbreak{}M-09 preserve observable audit context. T07/\allowbreak{}T09/\allowbreak{}T15/\allowbreak{}T26 correlate the signature, request ID, intent and actual outcome. The prototype retains shared deletion signatures with the request or approval and logs linked IDs. & A valid signature attributes an operation to a registered key. A stolen key or unlocked device can act for its holder, and a request record alone does not establish completed deletion. \\
-AT-05 — use stale session authority or induce an unauthorised action & A party with stolen session state, obsolete proof or a different web origin targets authenticated operations. The asset is the user's active authority. Replay and an unsolicited cross-origin mutation are separate failure paths. & SR-05/\allowbreak{}SR-06/\allowbreak{}SR-22/\allowbreak{}SR-25. M-06 combines Secure, HttpOnly and SameSite cookies, server-side invalidation, one-time proofs and CSRF/\allowbreak{}Origin verification. T07/\allowbreak{}T11/\allowbreak{}T12/\allowbreak{}T18 include expiry, logout and denied missing/\allowbreak{}incorrect context. & A valid stolen session can retain authority until invalidation. In-origin code can act through a session even when HttpOnly protects the cookie from direct script reads. \\
-\tableend
-\end{longtable}}
+\begin{ssicard}{AT-08 — conceal a file read}
+\cardfield{Adversary, asset and attack path}{An administrator with write access to the database wants to remove evidence of a download. The asset is the ordered log. A later inconsistent event, gap or reordering breaks the local chain. A complete replacement can be internally consistent. A truncated prefix can also verify locally.}
+\cardfield{Protection and test}{SR-10/\allowbreak{}SR-23. M-08 checks ordered records and M-09 compares with the independently observed commitment. T15 separates a middle gap from a missing anchored tail, reordering and complete rewrite.}
+\cardfield{Residual risk}{Evidence after the last trusted checkpoint and operations suppressed before emission can be lost.}
+\end{ssicard}
+\begin{ssicard}{AT-08/\allowbreak{}AT-11 — discredit or remove checkpoints}
+\cardfield{Adversary, asset and attack path}{The writer identity has scoped insert access. A privileged store administrator may remove or withhold the reference. A compromised signer can issue apparently valid conflicting commitments. The assets are the signed commitments, trusted public keys and verifier's prior observation. Conflicts can form a fork when verifiers are shown different histories.}
+\cardfield{Protection and test}{SR-08/\allowbreak{}SR-10. M-07 separates privileges and M-09 checks writer bounds, independently retained latest checkpoints, sequence, missing or stale references, signature/\allowbreak{}key versions and conflicting commitments. T15/\allowbreak{}T17 cover expected behaviour for each role.}
+\cardfield{Residual risk}{External administrators can impair availability. Verification with only a newly supplied key or history has weaker assurance. Loss of all known references or lack of observation exchange can leave forgery or equivocation undetected.}
+\end{ssicard}
+\begin{ssicard}{AT-14 — associate a pseudonym with a person}
+\cardfield{Adversary, asset and attack path}{An observer at the ingress or an insider correlates IP, timing, invitations and sharing activity with auxiliary information. Assets are the link to civil identity and the persistent credential used to attribute operations.}
+\cardfield{Protection and test}{FR-02/\allowbreak{}SR-14/\allowbreak{}SR-21/\allowbreak{}SR-24. M-06 keeps the credential stable and M-07/\allowbreak{}M-11 restrict visibility and sensitive fields. T12/\allowbreak{}T15/\allowbreak{}T17 check legitimate continuity, access denial and metadata handling.}
+\cardfield{Residual risk}{This is application-level pseudonymity. IP, timing, the sharing graph and external information can still reveal identity.}
+\end{ssicard}
+\begin{ssicard}{AT-04/\allowbreak{}AT-16 — repudiate a deletion request or approval}
+\cardfield{Adversary, asset and attack path}{A user disputes authorisation, or an operator claims an uncompleted request succeeded. The asset is the signed operation context tied to the active revision, policy and recorded outcome.}
+\cardfield{Protection and test}{SR-02/\allowbreak{}SR-05/\allowbreak{}SR-09/\allowbreak{}SR-10/\allowbreak{}SR-18. M-02 binds signature and key version, M-05 checks deletion state, M-08/\allowbreak{}M-09 preserve observable audit context. T07/\allowbreak{}T09/\allowbreak{}T15/\allowbreak{}T26 correlate the signature, request ID, intent and actual outcome. The prototype retains shared deletion signatures with the request or approval and logs linked IDs.}
+\cardfield{Residual risk}{A valid signature attributes an operation to a registered key. A stolen key or unlocked device can act for its holder, and a request record alone does not establish completed deletion.}
+\end{ssicard}
+\begin{ssicard}{AT-05 — use stale session authority or induce an unauthorised action}
+\cardfield{Adversary, asset and attack path}{A party with stolen session state, obsolete proof or a different web origin targets authenticated operations. The asset is the user's active authority. Replay and an unsolicited cross-origin mutation are separate failure paths.}
+\cardfield{Protection and test}{SR-05/\allowbreak{}SR-06/\allowbreak{}SR-22/\allowbreak{}SR-25. M-06 combines Secure, HttpOnly and SameSite cookies, server-side invalidation, one-time proofs and CSRF/\allowbreak{}Origin verification. T07/\allowbreak{}T11/\allowbreak{}T12/\allowbreak{}T18 include expiry, logout and denied missing/\allowbreak{}incorrect context.}
+\cardfield{Residual risk}{A valid stolen session can retain authority until invalidation. In-origin code can act through a session even when HttpOnly protects the cookie from direct script reads.}
+\end{ssicard}
 
 
 \textbf{AT-11 storage subcase.} A MinIO operator who can read persisted objects targets plaintext without going through the API. M-01 and M-03 make an S3 read of application objects insufficient to recover the file or plaintext DEK. Operation identifiers, object sizes and timing may remain visible. M-05 limits recovery after deletion only within the controlled-copy/\allowbreak{}KMS boundary. T01/\allowbreak{}T17 compare authorised browser recovery with inspection of synthetic object bytes and denied out-of-scope service reads. This differs from the external checkpoint administrator who can affect the availability of audit evidence.
@@ -381,8 +620,7 @@ The requirements translate the five assignment requirements into 10 functional a
 \textbf{Review.} Matilde validates requirement feasibility and authentication/\allowbreak{}API behaviour; Alessandra checks cryptographic and threshold assumptions; Daniel reviews adversarial cases and residual risks; Benedita checks coverage against the assignment; Fábio and Chloe verify infrastructure and browser boundaries.
 
 
-\section{References}
-
+\section*{References}\addcontentsline{toc}{section}{References}
 
 \begin{itemize}
 \item Assignment statement, sections 1.3 and 4, and the professor's clarification on the threshold condition (M04\footnote{Repository file: \texttt{docs/\allowbreak{}history/\allowbreak{}meetings/\allowbreak{}SPRINT-\allowbreak{}01-\allowbreak{}MEETING-\allowbreak{}NOTES.\allowbreak{}md}}).

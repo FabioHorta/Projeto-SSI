@@ -2,11 +2,46 @@
 \deliverable{1}{System Technical Description}
 \metaitem{Project}{Perdeu-se na Cloud — Secure Cloud File Storage with Advanced Sharing}
 \metaitem{Course}{Computer Systems Security, University of Beira Interior, 2026/\allowbreak{}27}
-\metaitem{Coordinator}{Benedita; contributors: Fábio and Chloe, with specialist input from the team}
-\metaitem{Version}{2026-12-04.}
+\metaitem{Coordinator}{Benedita}
+\metaitem{Contributors}{Fábio, Chloe}
+\metaitem{Version}{2026-12-04}
 \aideclaration{Benedita used ChatGPT and OpenAI Codex to develop and critically review the architectural decisions and to prepare, translate and consolidate this revision. Fábio used Codex to consolidate the earlier draft from the assignment, team decisions and repository documentation. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document. Fábio also used OpenAI Codex to write up Daniel's audit and validation analysis. This document is not evidence of independent human review. The interactions, limitations and remaining reviews are described in Deliverable 5.}
 \begin{document}
 \makereporttitle
+
+\section*{List of Abbreviations}\addcontentsline{toc}{section}{List of Abbreviations}
+
+{\footnotesize
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.139\linewidth}>{\raggedright\arraybackslash}p{0.800\linewidth}}
+\tablestart
+\tableheader{Term} & \tableheader{Meaning} \\
+\tablemid
+\endhead
+AAD & Additional authenticated data: context (file ID, revision, purpose) bound to a ciphertext without being encrypted \\
+AES-GCM & AES in Galois/\allowbreak{}Counter Mode: authenticated encryption giving confidentiality and integrity \\
+CSRF & Cross-site request forgery: a foreign page making requests with the user's session \\
+DEK & Data encryption key: random AES-256 key generated in the browser for one file \\
+ECDSA & Elliptic-curve digital signature algorithm (P-256), used for manifests, approvals, challenges and checkpoints \\
+IDOR & Insecure direct object reference: accessing another user's resource by changing its identifier \\
+IdP & Identity provider (Authentik), which authenticates institutional users \\
+JCS & JSON canonicalisation scheme (RFC 8785): identical bytes for signing in JavaScript and Python \\
+KE & Per-file key-encryption key held in OpenBao; destroying it makes the file unrecoverable (crypto-shredding) \\
+KMS & Key-management service (OpenBao Transit in this project) \\
+MFA & Multi-factor authentication \\
+OIDC /\allowbreak{} PKCE & OpenID Connect login delegated to the identity provider /\allowbreak{} proof key that binds the login to the browser that started it \\
+PBKDF2 & Password-based key derivation function protecting the browser key vault \\
+RSA-OAEP & RSA encryption with optimal asymmetric padding, used to wrap a DEK or share for one user \\
+S3 /\allowbreak{} MinIO & Object-storage interface /\allowbreak{} the self-hosted S3-compatible server that holds the ciphertext \\
+SHA-256 & Cryptographic hash function used for integrity digests and the audit chain \\
+Shamir (k-of-n) & Secret sharing in which any \texttt{k} of \texttt{n} shares rebuild the DEK and fewer reveal nothing \\
+STRIDE & Threat categories: spoofing, tampering, repudiation, information disclosure, denial of service, elevation of privilege \\
+TLS & Transport Layer Security, the protocol behind HTTPS \\
+WORM /\allowbreak{} Object Lock & Write once, read many: storage that refuses changes or deletion during a retention period \\
+XSS & Cross-site scripting: injecting script into a page through untrusted text \\
+FR /\allowbreak{} SR /\allowbreak{} AT /\allowbreak{} T /\allowbreak{} M & Functional requirement, security requirement, attack scenario, test and mechanism identifiers used across Deliverables 2–4 \\
+\tableend
+\end{longtable}}
+
 
 \section{Context, objectives and scope}
 
@@ -59,33 +94,6 @@ Each of these needs maps to one assignment requirement: storing without exposure
 \includegraphics[width=0.82\linewidth,height=0.36\textheight,keepaspectratio]{figures/shot-2026-12-01-final-demo-04-owner-upload-download.png}
 \captionof{figure}{Fábio's view after login: his own encrypted file with the "Decrypt and download" and "Delete (crypto-shredding)" actions, and the forms for direct and collective (k-of-n) sharing. The status line confirms that signature, hashes and GCM tags were verified before release.}
 \end{center}
-
-
-\subsection{Abbreviations}
-
-
-{\small
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.254\linewidth}>{\raggedright\arraybackslash}p{0.660\linewidth}}
-\tablestart
-\tableheader{Term} & \tableheader{Meaning} \\
-\tablemid
-\endhead
-AAD & Additional authenticated data: context (file ID, revision, purpose) bound to a ciphertext without being encrypted \\
-AES-GCM & AES in Galois/\allowbreak{}Counter Mode: authenticated encryption giving confidentiality and integrity \\
-DEK & Data encryption key: random AES-256 key generated in the browser for one file \\
-KE & Per-file key-encryption key held in OpenBao; destroying it makes the file unrecoverable (crypto-shredding) \\
-KMS & Key-management service (OpenBao Transit in this project) \\
-RSA-OAEP & RSA encryption with optimal asymmetric padding, used to wrap a DEK or share for one user \\
-ECDSA & Elliptic-curve digital signature algorithm (P-256), used for manifests, approvals, challenges and checkpoints \\
-PBKDF2 & Password-based key derivation function protecting the browser key vault \\
-Shamir (k-of-n) & Secret sharing in which any \texttt{k} of \texttt{n} shares rebuild the DEK and fewer reveal nothing \\
-OIDC /\allowbreak{} PKCE & OpenID Connect login delegated to the identity provider /\allowbreak{} proof key that binds the login to the browser that started it \\
-CSRF & Cross-site request forgery: a foreign page making requests with the user's session \\
-JCS & JSON canonicalisation scheme (RFC 8785): identical bytes for signing in JavaScript and Python \\
-WORM /\allowbreak{} Object Lock & Write once, read many: storage that refuses changes or deletion during a retention period \\
-FR /\allowbreak{} SR /\allowbreak{} AT /\allowbreak{} T /\allowbreak{} M & Functional requirement, security requirement, attack scenario, test and mechanism identifiers used across Deliverables 2–4 \\
-\tableend
-\end{longtable}}
 
 
 \section{Assignment requirements}
@@ -250,8 +258,8 @@ The decisions are complementary rather than interchangeable. DEC-01 protects con
 Identity is distinct from functional role. An institutional or pseudonymous user may act as owner, direct recipient or collective participant according to each file's policy. The auditor role does not grant document-decryption capability.
 
 
-{\small
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.343\linewidth}>{\raggedright\arraybackslash}p{0.571\linewidth}}
+{\footnotesize
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.216\linewidth}>{\raggedright\arraybackslash}p{0.723\linewidth}}
 \tablestart
 \tableheader{Actor} & \tableheader{Responsibilities and limits} \\
 \tablemid
@@ -301,8 +309,8 @@ Authentik is the selected institutional identity provider. The application uses 
 Application audit records form a verifiable cryptographic chain. The intended external checkpoint destination is Supabase using restricted insert credentials and independent administration. The repository also contains an S3/\allowbreak{}MinIO Object Lock adapter with COMPLIANCE-retention evidence. These are distinct controls: retention evidence in the demonstration does not itself establish administrative independence for the intended external destination.
 
 
-{\small
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.282\linewidth}>{\raggedright\arraybackslash}p{0.332\linewidth}>{\raggedright\arraybackslash}p{0.272\linewidth}}
+{\footnotesize
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.230\linewidth}>{\raggedright\arraybackslash}p{0.341\linewidth}>{\raggedright\arraybackslash}p{0.350\linewidth}}
 \tablestart
 \tableheader{Component} & \tableheader{Function} & \tableheader{Information handled} \\
 \tablemid
@@ -333,8 +341,8 @@ A monolithic system retaining keys, plaintext and records in one administrative 
 A trust boundary is a transition between entities or domains with different permissions, control levels or security assumptions. Making these boundaries explicit identifies which assets each adversary can reach and establishes the basis for Deliverable 2 scenarios.
 
 
-{\small
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.407\linewidth}>{\raggedright\arraybackslash}p{0.507\linewidth}}
+{\footnotesize
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.273\linewidth}>{\raggedright\arraybackslash}p{0.666\linewidth}}
 \tablestart
 \tableheader{Boundary} & \tableheader{Trust, controls and residual exposure} \\
 \tablemid
@@ -359,8 +367,8 @@ TLS does not replace content encryption. TLS is channel-specific and ends at its
 \subsection{Data classification and location}
 
 
-{\small
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.352\linewidth}>{\raggedright\arraybackslash}p{0.562\linewidth}}
+{\footnotesize
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.216\linewidth}>{\raggedright\arraybackslash}p{0.723\linewidth}}
 \tablestart
 \tableheader{Data} & \tableheader{Location, protection and residual exposure} \\
 \tablemid
@@ -387,25 +395,80 @@ Audit events and checkpoints & Retained in the database and anchor store. Minimi
 This table states what the system is required to do, independently of how it is built. Each row is the reference for the workflows below, the requirements in Deliverable 2 and the tests in Deliverable 4. The last column points to the demonstration run that shows the behaviour; the application is evidence for the design, not its definition.
 
 
-{\small
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.140\linewidth}>{\raggedright\arraybackslash}p{0.181\linewidth}>{\raggedright\arraybackslash}p{0.140\linewidth}>{\raggedright\arraybackslash}p{0.140\linewidth}>{\raggedright\arraybackslash}p{0.227\linewidth}}
+{\footnotesize
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.228\linewidth}>{\raggedright\arraybackslash}p{0.711\linewidth}}
 \tablestart
-\tableheader{Use case} & \tableheader{The system must} & \tableheader{It must never} & \tableheader{If something fails} & \tableheader{Requirements · proof} \\
+\tableheader{Use case} & \tableheader{Requirements · proof} \\
 \tablemid
 \endhead
-UC-01 Institutional login & Authenticate the user at the institutional identity provider and create a session only after the response is validated. & Create a session from an invalid, reused or forged callback. & No session is created; a generic error is shown and the attempt is audited. & FR-01, SR-22 · browser run\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}final-\allowbreak{}demo/\allowbreak{}results.\allowbreak{}json}} \\
-UC-02 First use without keys & Let an institutional user without keys only generate keys and sign their association. & Allow any file operation before the keys are associated. & File routes answer 403 and the denial is audited. & SR-19 · probes\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}89-\allowbreak{}security-\allowbreak{}probes.\allowbreak{}txt}} \\
-UC-03 Pseudonymous enrolment & Create a pseudonymous account from a one-time invitation, with keys generated in the browser. & Accept a used or expired invitation, or store the private keys unencrypted. & No account is created and the invitation stays unused. & FR-02, SR-04, SR-21 · browser run\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}final-\allowbreak{}demo/\allowbreak{}results.\allowbreak{}json}} \\
-UC-04 Pseudonymous login & Log the user in by signing a fresh, single-use challenge with their key. & Accept a replayed challenge or reveal the user's civil identity. & The challenge is consumed after five wrong proofs; the user tries again with a new one. & SR-21, SR-25 · browser run\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}final-\allowbreak{}demo/\allowbreak{}results.\allowbreak{}json}} \\
-UC-05 Upload & Encrypt the file and its name in the browser and keep it as active only after storage, keys and audit are complete. & Send the content, filename or file key in clear, or report success for an incomplete upload. & The upload stays pending or fails visibly and can be retried without creating duplicates. & FR-03, FR-09, SR-01, SR-11, SR-12 · browser run\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}final-\allowbreak{}demo/\allowbreak{}results.\allowbreak{}json}} \\
-UC-06 Download & Return the encrypted file only to an authorised user; the browser checks integrity and decrypts. & Release usable content after the ciphertext or its context was altered. & The download is refused and nothing is saved. & FR-04, SR-02, SR-03 · tampering rejected\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}final-\allowbreak{}demo/\allowbreak{}results.\allowbreak{}json}} \\
-UC-07 Direct sharing & Give each chosen recipient their own protected copy of the file key. & Let a non-recipient or a substituted key open the file. & The request is denied with the same answer as for a missing file. & FR-05, SR-03 · browser run\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}final-\allowbreak{}demo/\allowbreak{}results.\allowbreak{}json}} \\
-UC-08 Collective opening & Open a k-of-n file only when at least \texttt{k} distinct participants approve a fresh request. & Open with fewer than \texttt{k} shares, duplicated shares or an owner-only shortcut. & The request expires without access; approvals cannot be reused. & FR-06, SR-05, SR-15, SR-20 · 3-of-5\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}90-\allowbreak{}shamir-\allowbreak{}3of5-\allowbreak{}exhaustive.\allowbreak{}txt}} \\
-UC-09 Deletion & Destroy the file's deletion key (owner alone, or owner plus \texttt{k−1} approvals for a collective file) and then the stored object. & Report a file as deleted while it can still be recovered, or let an expired request block the file. & The file stays blocked in an explicit pending state and the deletion resumes when the service returns. & FR-07, SR-09, SR-18 · controls and fault injection\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}final-\allowbreak{}demo/\allowbreak{}controls-\allowbreak{}results.\allowbreak{}json}} \\
-UC-10 Audit & Record every security-relevant operation with its actor and make tampering detectable against signed external checkpoints. & Record file content, filenames, keys or the civil identity of pseudonymous users. & Missing or altered history is reported as failed verification, never as valid. & FR-08, SR-10, SR-23, SR-24 · reorder/\allowbreak{}fork\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}91-\allowbreak{}audit-\allowbreak{}reorder-\allowbreak{}fork.\allowbreak{}txt}} \\
-UC-11 Logout & End the session on the server and on the browser. & Accept the old session cookie afterwards. & The old cookie receives 401. & SR-22 · browser run\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}final-\allowbreak{}demo/\allowbreak{}results.\allowbreak{}json}} \\
+UC-01 Institutional login & FR-01, SR-22 · browser run\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}final-\allowbreak{}demo/\allowbreak{}results.\allowbreak{}json}} \\
+UC-02 First use without keys & SR-19 · probes\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}89-\allowbreak{}security-\allowbreak{}probes.\allowbreak{}txt}} \\
+UC-03 Pseudonymous enrolment & FR-02, SR-04, SR-21 · browser run\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}final-\allowbreak{}demo/\allowbreak{}results.\allowbreak{}json}} \\
+UC-04 Pseudonymous login & SR-21, SR-25 · browser run\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}final-\allowbreak{}demo/\allowbreak{}results.\allowbreak{}json}} \\
+UC-05 Upload & FR-03, FR-09, SR-01, SR-11, SR-12 · browser run\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}final-\allowbreak{}demo/\allowbreak{}results.\allowbreak{}json}} \\
+UC-06 Download & FR-04, SR-02, SR-03 · tampering rejected\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}final-\allowbreak{}demo/\allowbreak{}results.\allowbreak{}json}} \\
+UC-07 Direct sharing & FR-05, SR-03 · browser run\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}final-\allowbreak{}demo/\allowbreak{}results.\allowbreak{}json}} \\
+UC-08 Collective opening & FR-06, SR-05, SR-15, SR-20 · 3-of-5\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}90-\allowbreak{}shamir-\allowbreak{}3of5-\allowbreak{}exhaustive.\allowbreak{}txt}} \\
+UC-09 Deletion & FR-07, SR-09, SR-18 · controls and fault injection\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}final-\allowbreak{}demo/\allowbreak{}controls-\allowbreak{}results.\allowbreak{}json}} \\
+UC-10 Audit & FR-08, SR-10, SR-23, SR-24 · reorder/\allowbreak{}fork\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}91-\allowbreak{}audit-\allowbreak{}reorder-\allowbreak{}fork.\allowbreak{}txt}} \\
+UC-11 Logout & SR-22 · browser run\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}final-\allowbreak{}demo/\allowbreak{}results.\allowbreak{}json}} \\
 \tableend
 \end{longtable}}
+\begin{ssicard}{UC-01 Institutional login}
+\cardfield{The system must}{Authenticate the user at the institutional identity provider and create a session only after the response is validated.}
+\cardfield{It must never}{Create a session from an invalid, reused or forged callback.}
+\cardfield{If something fails}{No session is created; a generic error is shown and the attempt is audited.}
+\end{ssicard}
+\begin{ssicard}{UC-02 First use without keys}
+\cardfield{The system must}{Let an institutional user without keys only generate keys and sign their association.}
+\cardfield{It must never}{Allow any file operation before the keys are associated.}
+\cardfield{If something fails}{File routes answer 403 and the denial is audited.}
+\end{ssicard}
+\begin{ssicard}{UC-03 Pseudonymous enrolment}
+\cardfield{The system must}{Create a pseudonymous account from a one-time invitation, with keys generated in the browser.}
+\cardfield{It must never}{Accept a used or expired invitation, or store the private keys unencrypted.}
+\cardfield{If something fails}{No account is created and the invitation stays unused.}
+\end{ssicard}
+\begin{ssicard}{UC-04 Pseudonymous login}
+\cardfield{The system must}{Log the user in by signing a fresh, single-use challenge with their key.}
+\cardfield{It must never}{Accept a replayed challenge or reveal the user's civil identity.}
+\cardfield{If something fails}{The challenge is consumed after five wrong proofs; the user tries again with a new one.}
+\end{ssicard}
+\begin{ssicard}{UC-05 Upload}
+\cardfield{The system must}{Encrypt the file and its name in the browser and keep it as active only after storage, keys and audit are complete.}
+\cardfield{It must never}{Send the content, filename or file key in clear, or report success for an incomplete upload.}
+\cardfield{If something fails}{The upload stays pending or fails visibly and can be retried without creating duplicates.}
+\end{ssicard}
+\begin{ssicard}{UC-06 Download}
+\cardfield{The system must}{Return the encrypted file only to an authorised user; the browser checks integrity and decrypts.}
+\cardfield{It must never}{Release usable content after the ciphertext or its context was altered.}
+\cardfield{If something fails}{The download is refused and nothing is saved.}
+\end{ssicard}
+\begin{ssicard}{UC-07 Direct sharing}
+\cardfield{The system must}{Give each chosen recipient their own protected copy of the file key.}
+\cardfield{It must never}{Let a non-recipient or a substituted key open the file.}
+\cardfield{If something fails}{The request is denied with the same answer as for a missing file.}
+\end{ssicard}
+\begin{ssicard}{UC-08 Collective opening}
+\cardfield{The system must}{Open a k-of-n file only when at least \texttt{k} distinct participants approve a fresh request.}
+\cardfield{It must never}{Open with fewer than \texttt{k} shares, duplicated shares or an owner-only shortcut.}
+\cardfield{If something fails}{The request expires without access; approvals cannot be reused.}
+\end{ssicard}
+\begin{ssicard}{UC-09 Deletion}
+\cardfield{The system must}{Destroy the file's deletion key (owner alone, or owner plus \texttt{k−1} approvals for a collective file) and then the stored object.}
+\cardfield{It must never}{Report a file as deleted while it can still be recovered, or let an expired request block the file.}
+\cardfield{If something fails}{The file stays blocked in an explicit pending state and the deletion resumes when the service returns.}
+\end{ssicard}
+\begin{ssicard}{UC-10 Audit}
+\cardfield{The system must}{Record every security-relevant operation with its actor and make tampering detectable against signed external checkpoints.}
+\cardfield{It must never}{Record file content, filenames, keys or the civil identity of pseudonymous users.}
+\cardfield{If something fails}{Missing or altered history is reported as failed verification, never as valid.}
+\end{ssicard}
+\begin{ssicard}{UC-11 Logout}
+\cardfield{The system must}{End the session on the server and on the browser.}
+\cardfield{It must never}{Accept the old session cookie afterwards.}
+\cardfield{If something fails}{The old cookie receives 401.}
+\end{ssicard}
 
 
 \subsection{Institutional authentication}
@@ -558,8 +621,8 @@ All cryptographic operations run in the browser; the user does not see them, but
 \section{Data lifecycle and API boundary}
 
 
-{\small
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.334\linewidth}>{\raggedright\arraybackslash}p{0.580\linewidth}}
+{\footnotesize
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.254\linewidth}>{\raggedright\arraybackslash}p{0.685\linewidth}}
 \tablestart
 \tableheader{Entity} & \tableheader{Required semantics} \\
 \tablemid
@@ -577,8 +640,8 @@ Audit/\allowbreak{}checkpoint & Event/\allowbreak{}chain IDs, sequence, commitme
 The API is grouped as follows. Errors have a stable code, a safe English message and a request ID; listings are paginated (\texttt{limit} 1–100, opaque \texttt{cursor}, \texttt{next\_\allowbreak{}cursor}).
 
 
-{\small
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.258\linewidth}>{\raggedright\arraybackslash}p{0.656\linewidth}}
+{\footnotesize
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.186\linewidth}>{\raggedright\arraybackslash}p{0.753\linewidth}}
 \tablestart
 \tableheader{Group} & \tableheader{Routes} \\
 \tablemid
@@ -615,8 +678,8 @@ Runtime database/\allowbreak{}storage/\allowbreak{}KMS identities have no infras
 The application is a proof of concept. The table separates what is implemented and exercised from what remains design only; Deliverable 4 gives the evidence for each row.
 
 
-{\small
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.497\linewidth}>{\raggedright\arraybackslash}p{0.416\linewidth}}
+{\footnotesize
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.519\linewidth}>{\raggedright\arraybackslash}p{0.420\linewidth}}
 \tablestart
 \tableheader{Area} & \tableheader{Status} \\
 \tablemid
@@ -642,8 +705,7 @@ Revocation with re-encryption of future revisions & Partially tested offline \\
 The architecture answers the five assignment requirements with separate mechanisms: browser-side authenticated encryption for R-A, per-file KE destruction for R-B, Shamir threshold sharing for R-C, OIDC and pseudonymous proof of possession for R-D, and a signed hash chain with external checkpoints for R-E. Its main trust assumption is an intact browser and an honest delivery of the JavaScript client; its main residual risks are a malicious server altering that client, KMS backups that could restore a destroyed KE, and the unanchored tail of the audit log. Deliverable 2 analyses these threats, Deliverable 3 specifies the mechanisms and Deliverable 4 reports the tests.
 
 
-\section{References}
-
+\section*{References}\addcontentsline{toc}{section}{References}
 
 \begin{itemize}
 \item Assignment statement, Computer Systems Security 2026/\allowbreak{}27, UBI, sections 1.3 and 4, and the professor's clarification on the threshold condition.

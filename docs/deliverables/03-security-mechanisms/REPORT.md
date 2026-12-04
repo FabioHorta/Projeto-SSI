@@ -1,10 +1,39 @@
 # Deliverable 3 — Security Technologies, Mechanisms and Protocols
 
-**Project:** Perdeu-se na Cloud  
-**Coordinator:** Alessandra; contributors: Fábio, Matilde and Daniel  
-**Version:** 2026-12-04.
+**Project:** Perdeu-se na Cloud — Secure Cloud File Storage with Advanced Sharing  
+**Course:** Computer Systems Security, University of Beira Interior, 2026/27  
+**Coordinator:** Alessandra  
+**Contributors:** Fábio, Matilde, Daniel  
+**Version:** 2026-12-04
 
 **AI usage declaration:** Fábio used Codex to consolidate this mechanism analysis from team decisions and technical documentation. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document ([record](../05-ai-usage/fabio-interactions/2026-11-27-claude-code-session.md)). It does not establish that the described controls are all implemented or independently reviewed. See [Deliverable 5](../05-ai-usage/REPORT.md). Fábio also used OpenAI Codex to write up Daniel's audit and validation analysis ([record](../05-ai-usage/2026-12-01-daniel-documentation-review.md)).
+
+## List of Abbreviations
+
+| Term | Meaning |
+| --- | --- |
+| AAD | Additional authenticated data: context (file ID, revision, purpose) bound to a ciphertext without being encrypted |
+| AES-GCM | AES in Galois/Counter Mode: authenticated encryption giving confidentiality and integrity |
+| CSRF | Cross-site request forgery: a foreign page making requests with the user's session |
+| DEK | Data encryption key: random AES-256 key generated in the browser for one file |
+| ECDSA | Elliptic-curve digital signature algorithm (P-256), used for manifests, approvals, challenges and checkpoints |
+| IDOR | Insecure direct object reference: accessing another user's resource by changing its identifier |
+| IdP | Identity provider (Authentik), which authenticates institutional users |
+| JCS | JSON canonicalisation scheme (RFC 8785): identical bytes for signing in JavaScript and Python |
+| KE | Per-file key-encryption key held in OpenBao; destroying it makes the file unrecoverable (crypto-shredding) |
+| KMS | Key-management service (OpenBao Transit in this project) |
+| MFA | Multi-factor authentication |
+| OIDC / PKCE | OpenID Connect login delegated to the identity provider / proof key that binds the login to the browser that started it |
+| PBKDF2 | Password-based key derivation function protecting the browser key vault |
+| RSA-OAEP | RSA encryption with optimal asymmetric padding, used to wrap a DEK or share for one user |
+| S3 / MinIO | Object-storage interface / the self-hosted S3-compatible server that holds the ciphertext |
+| SHA-256 | Cryptographic hash function used for integrity digests and the audit chain |
+| Shamir (k-of-n) | Secret sharing in which any `k` of `n` shares rebuild the DEK and fewer reveal nothing |
+| STRIDE | Threat categories: spoofing, tampering, repudiation, information disclosure, denial of service, elevation of privilege |
+| TLS | Transport Layer Security, the protocol behind HTTPS |
+| WORM / Object Lock | Write once, read many: storage that refuses changes or deletion during a retention period |
+| XSS | Cross-site scripting: injecting script into a page through untrusted text |
+| FR / SR / AT / T / M | Functional requirement, security requirement, attack scenario, test and mechanism identifiers used across Deliverables 2–4 |
 
 ## 1. Mechanism selection and traceability
 
@@ -265,3 +294,13 @@ These course files remain in the user-supplied materials; they are not redistrib
 ## 11. Conclusion
 
 Every security requirement of Deliverable 2 is covered by at least one mechanism (M-01 to M-11). Confidentiality rests on browser-side AES-256-GCM with RSA-OAEP key wrapping; the threshold rests on Shamir shares that are never combined on the server; deletion rests on destroying the per-file KE in OpenBao; identity rests on OIDC with PKCE and on ECDSA proof of possession; auditability rests on a SHA-256 chain with signed checkpoints stored outside the application. All primitives come from the Web Crypto API, maintained Python libraries or a reviewed Shamir library; the team wrote no cryptographic primitive for the production path. The weakest points are PBKDF2 against offline guessing of weak vault passwords, trust in the delivered JavaScript, and custody of KMS backups.
+
+## References
+
+- P. R. M. Inácio, Computer Systems Security lecture notes, Lectures 2, 4, 5 and 9, UBI, 2026/27.
+- W3C, *Web Cryptography API*, https://www.w3.org/TR/webcrypto/
+- A. Rundgren, B. Jordan, S. Erdtman, *JSON Canonicalization Scheme (JCS)*, RFC 8785, https://www.rfc-editor.org/rfc/rfc8785.html
+- OpenID Foundation, *OpenID Connect Core 1.0*, https://openid.net/specs/openid-connect-core-1_0.html
+- A. Shamir, "How to share a secret", *Communications of the ACM*, 22(11), 1979.
+- OpenBao, *Transit secrets engine*, https://openbao.org/docs/secrets/transit/
+- Supabase, *Storage access control*, https://supabase.com/docs/guides/storage/security/access-control

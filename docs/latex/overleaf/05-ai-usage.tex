@@ -1,11 +1,46 @@
 \documentclass{ssi-report}
 \deliverable{5}{AI Usage Documentation and Critical Analysis}
-\metaitem{Project}{Perdeu-se na Cloud}
-\metaitem{AI quality leads}{Benedita and Fábio}
-\metaitem{Critical-review roles}{Matilde, Chloe, Alessandra and Daniel}
-\metaitem{Version}{2026-12-04.}
+\metaitem{Project}{Perdeu-se na Cloud — Secure Cloud File Storage with Advanced Sharing}
+\metaitem{Course}{Computer Systems Security, University of Beira Interior, 2026/\allowbreak{}27}
+\metaitem{Coordinator}{Benedita and Fábio}
+\metaitem{Contributors}{Matilde, Chloe, Alessandra, Daniel (critical review)}
+\metaitem{Version}{2026-12-04}
 \begin{document}
 \makereporttitle
+
+\section*{List of Abbreviations}\addcontentsline{toc}{section}{List of Abbreviations}
+
+{\footnotesize
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.139\linewidth}>{\raggedright\arraybackslash}p{0.800\linewidth}}
+\tablestart
+\tableheader{Term} & \tableheader{Meaning} \\
+\tablemid
+\endhead
+AAD & Additional authenticated data: context (file ID, revision, purpose) bound to a ciphertext without being encrypted \\
+AES-GCM & AES in Galois/\allowbreak{}Counter Mode: authenticated encryption giving confidentiality and integrity \\
+CSRF & Cross-site request forgery: a foreign page making requests with the user's session \\
+DEK & Data encryption key: random AES-256 key generated in the browser for one file \\
+ECDSA & Elliptic-curve digital signature algorithm (P-256), used for manifests, approvals, challenges and checkpoints \\
+IDOR & Insecure direct object reference: accessing another user's resource by changing its identifier \\
+IdP & Identity provider (Authentik), which authenticates institutional users \\
+JCS & JSON canonicalisation scheme (RFC 8785): identical bytes for signing in JavaScript and Python \\
+KE & Per-file key-encryption key held in OpenBao; destroying it makes the file unrecoverable (crypto-shredding) \\
+KMS & Key-management service (OpenBao Transit in this project) \\
+MFA & Multi-factor authentication \\
+OIDC /\allowbreak{} PKCE & OpenID Connect login delegated to the identity provider /\allowbreak{} proof key that binds the login to the browser that started it \\
+PBKDF2 & Password-based key derivation function protecting the browser key vault \\
+RSA-OAEP & RSA encryption with optimal asymmetric padding, used to wrap a DEK or share for one user \\
+S3 /\allowbreak{} MinIO & Object-storage interface /\allowbreak{} the self-hosted S3-compatible server that holds the ciphertext \\
+SHA-256 & Cryptographic hash function used for integrity digests and the audit chain \\
+Shamir (k-of-n) & Secret sharing in which any \texttt{k} of \texttt{n} shares rebuild the DEK and fewer reveal nothing \\
+STRIDE & Threat categories: spoofing, tampering, repudiation, information disclosure, denial of service, elevation of privilege \\
+TLS & Transport Layer Security, the protocol behind HTTPS \\
+WORM /\allowbreak{} Object Lock & Write once, read many: storage that refuses changes or deletion during a retention period \\
+XSS & Cross-site scripting: injecting script into a page through untrusted text \\
+FR /\allowbreak{} SR /\allowbreak{} AT /\allowbreak{} T /\allowbreak{} M & Functional requirement, security requirement, attack scenario, test and mechanism identifiers used across Deliverables 2–4 \\
+\tableend
+\end{longtable}}
+
 
 \section{Purpose and reporting method}
 
@@ -34,20 +69,30 @@ After generation, specialist owners must verify consistency with the assignment,
 \section{Tools and areas of contribution}
 
 
-{\small
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.198\linewidth}>{\raggedright\arraybackslash}p{0.344\linewidth}>{\raggedright\arraybackslash}p{0.344\linewidth}}
-\tablestart
-\tableheader{Tool /\allowbreak{} actor} & \tableheader{Contribution} & \tableheader{Reporting boundary} \\
-\tablemid
-\endhead
-Codex used by Fábio & Infrastructure/\allowbreak{}adapters/\allowbreak{}operator tools, integration contracts, tests, diagnostics, CI, documentation and this consolidation & Model/\allowbreak{}version is not consistently recorded in the original per-session artifacts; do not infer a historical exact model from the current session. \\
-Claude Code (Anthropic, Claude Opus 5.5) used by Fábio & Anonymity/\allowbreak{}traceability analysis, scoped secret-scanning exception, project and assignment gap analysis, read-path performance changes with benchmark, refactor inventory (not applied), removal and later restoration of the Shamir module (the removal was an AI recommendation, reversed because threshold sharing is required), and this declaration correction & Session record\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}fabio-\allowbreak{}interactions/\allowbreak{}2026-\allowbreak{}11-\allowbreak{}27-\allowbreak{}claude-\allowbreak{}code-\allowbreak{}session.\allowbreak{}md}}. Prompts verbatim, responses summarised. Not disclosed in earlier drafts; corrected 2026-11-27. \\
-ChatGPT (OpenAI) used by Benedita & Architectural design and justification of DEC-01 to DEC-07; comparison of security mechanisms and technological alternatives; identification of ambiguities and residual risks; critical review and consolidation of architectural decisions; assistance with technical documentation and critical analysis & Based on the supplied conversation archive and selected interactions in §4.8. Prompts are professionally reformulated and responses summarised. The exact historical model version is not confirmed. AI suggestions are not evidence of implementation or independent human approval. \\
-OpenAI Codex used by Benedita & Implementation of owner-only closed schemas and fail-closed permissions; positive and negative tests; preparation, translation and consolidation of her selected architecture interactions; critical review of the architectural decisions; and editing and reorganisation of her contribution to Deliverable 5 & The implementation scope and test evidence come from the dated Contract-branch record. The documentation work is recorded in the current revision of this report. Generated tests and written analysis do not, by themselves, prove complete integration, experimental validation or independent human approval. \\
-OpenAI Codex used by Fábio for Daniel's sections & Writing up Daniel's audit and validation analysis, evidence comparison and preparation of his §6 entry from his decisions & 2026-12-01 contribution record\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}daniel-\allowbreak{}documentation-\allowbreak{}review.\allowbreak{}md}}. Decisions confirmed by Daniel on 2026-12-01. \\
-Additional AI review & Focused source reviews of selected changes and reasoning about edge cases & Supplements tests; cannot be described as a human reviewer or a complete security audit. \\
-\tableend
-\end{longtable}}
+\begin{ssicard}{Codex used by Fábio}
+\cardfield{Contribution}{Infrastructure/\allowbreak{}adapters/\allowbreak{}operator tools, integration contracts, tests, diagnostics, CI, documentation and this consolidation}
+\cardfield{Reporting boundary}{Model/\allowbreak{}version is not consistently recorded in the original per-session artifacts; do not infer a historical exact model from the current session.}
+\end{ssicard}
+\begin{ssicard}{Claude Code (Anthropic, Claude Opus 5.5) used by Fábio}
+\cardfield{Contribution}{Anonymity/\allowbreak{}traceability analysis, scoped secret-scanning exception, project and assignment gap analysis, read-path performance changes with benchmark, refactor inventory (not applied), removal and later restoration of the Shamir module (the removal was an AI recommendation, reversed because threshold sharing is required), and this declaration correction}
+\cardfield{Reporting boundary}{Session record\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}fabio-\allowbreak{}interactions/\allowbreak{}2026-\allowbreak{}11-\allowbreak{}27-\allowbreak{}claude-\allowbreak{}code-\allowbreak{}session.\allowbreak{}md}}. Prompts verbatim, responses summarised. Not disclosed in earlier drafts; corrected 2026-11-27.}
+\end{ssicard}
+\begin{ssicard}{ChatGPT (OpenAI) used by Benedita}
+\cardfield{Contribution}{Architectural design and justification of DEC-01 to DEC-07; comparison of security mechanisms and technological alternatives; identification of ambiguities and residual risks; critical review and consolidation of architectural decisions; assistance with technical documentation and critical analysis}
+\cardfield{Reporting boundary}{Based on the supplied conversation archive and selected interactions in §4.8. Prompts are professionally reformulated and responses summarised. The exact historical model version is not confirmed. AI suggestions are not evidence of implementation or independent human approval.}
+\end{ssicard}
+\begin{ssicard}{OpenAI Codex used by Benedita}
+\cardfield{Contribution}{Implementation of owner-only closed schemas and fail-closed permissions; positive and negative tests; preparation, translation and consolidation of her selected architecture interactions; critical review of the architectural decisions; and editing and reorganisation of her contribution to Deliverable 5}
+\cardfield{Reporting boundary}{The implementation scope and test evidence come from the dated Contract-branch record. The documentation work is recorded in the current revision of this report. Generated tests and written analysis do not, by themselves, prove complete integration, experimental validation or independent human approval.}
+\end{ssicard}
+\begin{ssicard}{OpenAI Codex used by Fábio for Daniel's sections}
+\cardfield{Contribution}{Writing up Daniel's audit and validation analysis, evidence comparison and preparation of his §6 entry from his decisions}
+\cardfield{Reporting boundary}{2026-12-01 contribution record\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}daniel-\allowbreak{}documentation-\allowbreak{}review.\allowbreak{}md}}. Decisions confirmed by Daniel on 2026-12-01.}
+\end{ssicard}
+\begin{ssicard}{Additional AI review}
+\cardfield{Contribution}{Focused source reviews of selected changes and reasoning about edge cases}
+\cardfield{Reporting boundary}{Supplements tests; cannot be described as a human reviewer or a complete security audit.}
+\end{ssicard}
 
 
 AI also helped structure sprint responsibilities and technical choices. The report should disclose this proportionately even though detailed archived records focus on implementation after the agreed reset.
@@ -408,8 +453,8 @@ The professor's clarification of the reversed threshold condition is an example 
 The table records the AI suggestions that Fábio rejected or changed during implementation and validation. Benedita's architectural dispositions follow it. The table also supplies the presentation slide on changes to chatbot suggestions.
 
 
-{\small
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.309\linewidth}>{\raggedright\arraybackslash}p{0.268\linewidth}>{\raggedright\arraybackslash}p{0.309\linewidth}}
+{\footnotesize
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.314\linewidth}>{\raggedright\arraybackslash}p{0.192\linewidth}>{\raggedright\arraybackslash}p{0.415\linewidth}}
 \tablestart
 \tableheader{AI suggestion} & \tableheader{Human decision} & \tableheader{Reason} \\
 \tablemid
@@ -547,20 +592,38 @@ AI was most useful for structure and breadth: turning decisions into interfaces,
 \section{Human review register}
 
 
-{\small
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.230\linewidth}>{\raggedright\arraybackslash}p{0.146\linewidth}>{\raggedright\arraybackslash}p{0.305\linewidth}>{\raggedright\arraybackslash}p{0.177\linewidth}}
+{\footnotesize
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.437\linewidth}>{\raggedright\arraybackslash}p{0.152\linewidth}>{\raggedright\arraybackslash}p{0.331\linewidth}}
 \tablestart
-\tableheader{Review area} & \tableheader{Human owner(s)} & \tableheader{Decision, corrections and rationale} & \tableheader{Status} \\
+\tableheader{Review area} & \tableheader{Human owner(s)} & \tableheader{Status} \\
 \tablemid
 \endhead
-Architecture and assignment coverage & Benedita & Documented DEC-01–DEC-07, obtained the threshold clarification from the lecturer, recorded selected ChatGPT interactions and contributed the critical architectural review in §5.1. Accepted R01, R03 and R05; accepted and incorporated design changes or evidence conditions for R02 and R04; and accepted and applied the R06 editorial corrections. This confirms her architectural dispositions but does not claim an independent specialist review of every part of reports 2–5. & Confirmed by Benedita on 2026-12-03 \\
-Infrastructure, KMS, backup and evidence boundaries & Fábio & Accepted infrastructure, KMS and deletion code only after runs against real disposable services and fault injection; rejected handling the real unseal shares, changing the shared IdP configuration, removing the Shamir module and a self-administered checkpoint store (§5.1, §5.5). Backup/\allowbreak{}restore of crypto-shredding (T10) and independent custody of unseal shares remain unverified. & Draft written with AI assistance; awaiting Fábio's confirmation \\
-Cryptography, representation and sharing/\allowbreak{}deletion & Alessandra & To be recorded with checked parameters/\allowbreak{}vectors & Pending \\
-Authentication, schemas, persistence and API & Matilde & To be recorded against actual branch/\allowbreak{}commit & Pending \\
-Browser UX, key handling and safe rendering & Chloe & Reviewed and accepted the updates made by Fábio's AI session to align frontend/\allowbreak{}api/\allowbreak{}client.js with session cookies, X-CSRF-Token, and multipart uploads, as well as the 4 merge fixes (undeclared variable, \texttt{<input>} value check for threshold k, duplicate title, and missing CSS link). Checked and completed the browser safeguards in Deliverable 3 (see §5.4). & Confirmed by Chloe on 2026-12-04 \\
-Threats, audit, adversarial tests and residual risk & Daniel & Accepted metadata separation with mandatory content checks and late-fault reporting. Rejected definitive production-speed claims based on simulated services. Accepted the local audit findings and rejected treating them as proof of full DEC-06 conformance or independent anchoring. Two AI-assisted comparisons, with evidence\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}daniel-\allowbreak{}documentation-\allowbreak{}review.\allowbreak{}md}}. & Confirmed by Daniel on 2026-12-01 after AI-assisted preparation \\
+Architecture and assignment coverage & Benedita & Confirmed by Benedita on 2026-12-03 \\
+Infrastructure, KMS, backup and evidence boundaries & Fábio & Draft written with AI assistance; awaiting Fábio's confirmation \\
+Cryptography, representation and sharing/\allowbreak{}deletion & Alessandra & Pending \\
+Authentication, schemas, persistence and API & Matilde & Pending \\
+Browser UX, key handling and safe rendering & Chloe & Confirmed by Chloe on 2026-12-04 \\
+Threats, audit, adversarial tests and residual risk & Daniel & Confirmed by Daniel on 2026-12-01 after AI-assisted preparation \\
 \tableend
 \end{longtable}}
+\begin{ssicard}{Architecture and assignment coverage}
+\cardfield{Decision, corrections and rationale}{Documented DEC-01–DEC-07, obtained the threshold clarification from the lecturer, recorded selected ChatGPT interactions and contributed the critical architectural review in §5.1. Accepted R01, R03 and R05; accepted and incorporated design changes or evidence conditions for R02 and R04; and accepted and applied the R06 editorial corrections. This confirms her architectural dispositions but does not claim an independent specialist review of every part of reports 2–5.}
+\end{ssicard}
+\begin{ssicard}{Infrastructure, KMS, backup and evidence boundaries}
+\cardfield{Decision, corrections and rationale}{Accepted infrastructure, KMS and deletion code only after runs against real disposable services and fault injection; rejected handling the real unseal shares, changing the shared IdP configuration, removing the Shamir module and a self-administered checkpoint store (§5.1, §5.5). Backup/\allowbreak{}restore of crypto-shredding (T10) and independent custody of unseal shares remain unverified.}
+\end{ssicard}
+\begin{ssicard}{Cryptography, representation and sharing/\allowbreak{}deletion}
+\cardfield{Decision, corrections and rationale}{To be recorded with checked parameters/\allowbreak{}vectors}
+\end{ssicard}
+\begin{ssicard}{Authentication, schemas, persistence and API}
+\cardfield{Decision, corrections and rationale}{To be recorded against actual branch/\allowbreak{}commit}
+\end{ssicard}
+\begin{ssicard}{Browser UX, key handling and safe rendering}
+\cardfield{Decision, corrections and rationale}{Reviewed and accepted the updates made by Fábio's AI session to align frontend/\allowbreak{}api/\allowbreak{}client.js with session cookies, X-CSRF-Token, and multipart uploads, as well as the 4 merge fixes (undeclared variable, \texttt{<input>} value check for threshold k, duplicate title, and missing CSS link). Checked and completed the browser safeguards in Deliverable 3 (see §5.4).}
+\end{ssicard}
+\begin{ssicard}{Threats, audit, adversarial tests and residual risk}
+\cardfield{Decision, corrections and rationale}{Accepted metadata separation with mandatory content checks and late-fault reporting. Rejected definitive production-speed claims based on simulated services. Accepted the local audit findings and rejected treating them as proof of full DEC-06 conformance or independent anchoring. Two AI-assisted comparisons, with evidence\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}daniel-\allowbreak{}documentation-\allowbreak{}review.\allowbreak{}md}}.}
+\end{ssicard}
 
 
 Use explicit \textbf{accepted /\allowbreak{} corrected /\allowbreak{} rejected}, reasons, reviewer and date. Preserve the original suggestion or a faithful summary alongside the correction. Do not fill this table with generated endorsements.
@@ -569,15 +632,11 @@ Use explicit \textbf{accepted /\allowbreak{} corrected /\allowbreak{} rejected},
 \subsection{Commits received and changed}
 
 
-{\small
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.111\linewidth}>{\raggedright\arraybackslash}p{0.235\linewidth}>{\raggedright\arraybackslash}p{0.249\linewidth}>{\raggedright\arraybackslash}p{0.262\linewidth}}
-\tablestart
-\tableheader{Commit} & \tableheader{What it received} & \tableheader{What changed} & \tableheader{Why} \\
-\tablemid
-\endhead
-\texttt{fcebedc} & The OIDC Authorization Code flow with PKCE, including validation of \texttt{state}, \texttt{nonce} and the received tokens. & Added authentication through the identity provider and creation of a local session associated with a pseudonymous internal identifier. & To delegate authentication, reduce credential exposure in the application and associate actions with an internal identity without using the external identity directly. \\
-\tableend
-\end{longtable}}
+\begin{ssicard}{\texttt{fcebedc}}
+\cardfield{What it received}{The OIDC Authorization Code flow with PKCE, including validation of \texttt{state}, \texttt{nonce} and the received tokens.}
+\cardfield{What changed}{Added authentication through the identity provider and creation of a local session associated with a pseudonymous internal identifier.}
+\cardfield{Why}{To delegate authentication, reduce credential exposure in the application and associate actions with an internal identity without using the external identity directly.}
+\end{ssicard}
 
 
 \section{Artifact inventory and remaining submission work}
@@ -587,5 +646,19 @@ The Fábio interaction index\footnote{Repository file: \texttt{docs/\allowbreak{
 
 
 Before submission: compare quotations and summaries with the original conversations; add representative exact response excerpts where useful without dumping unrelated conversation; complete human critical reviews; redact sensitive output; check all links and final PDF readability; and ensure the AI declarations in Deliverables 1–4 and the presentation accurately describe the actual assistance. Exact historical model versions, reviewer names/\allowbreak{}dates and unrecorded results must remain unknown until supplied.
+
+
+\section{Conclusion}
+
+
+AI was used by two members, Benedita (ChatGPT and Codex, for architecture) and Fábio (Codex and Claude Code, for infrastructure, integration, tests and documentation, including the write-up of Daniel's analysis). It was most useful for breadth: turning decisions into interfaces, writing negative tests and checking many failure paths. Its recurring weaknesses were plausible but wrong explanations, claims stronger than the evidence and drift away from the assignment. In every recorded case the correction came from a test, from reading the code or from the team member responsible for that part, and the main design decisions — the minimum-\texttt{k} threshold, the external audit store administered by Daniel, the isolation of the real KMS shares — were taken by people. The human review register (section 6) is the evidence for that claim and must be completed by every member before submission.
+
+
+\section*{References}\addcontentsline{toc}{section}{References}
+
+\begin{itemize}
+\item Assignment statement, Computer Systems Security 2026/\allowbreak{}27, UBI, deliverable (v) on the use of generative AI.
+\item Interaction records: Fábio\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}fabio-\allowbreak{}interactions/\allowbreak{}README.\allowbreak{}md}}, Benedita\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}benedita-\allowbreak{}interactions/\allowbreak{}README.\allowbreak{}md}}, Daniel's analysis\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}daniel-\allowbreak{}documentation-\allowbreak{}review.\allowbreak{}md}}.
+\end{itemize}
 
 \end{document}

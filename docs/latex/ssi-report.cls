@@ -12,7 +12,7 @@
 \RequirePackage{tgpagella}
 \RequirePackage{mathpazo}
 \RequirePackage[english]{babel}
-\RequirePackage[a4paper,top=2.8cm,bottom=3cm,left=3cm,right=3cm,headheight=14pt]{geometry}
+\RequirePackage[a4paper,top=2.8cm,bottom=3cm,left=2.2cm,right=2.2cm,headheight=14pt]{geometry}
 \RequirePackage[protrusion=true,expansion=true]{microtype}
 \RequirePackage{amssymb}
 \RequirePackage{graphicx}
@@ -49,7 +49,8 @@
 \linespread{1.06}
 \setlist{itemsep=0.15em,topsep=0.4em,leftmargin=1.6em}
 \setlist[itemize]{label=\textendash}
-\renewcommand{\arraystretch}{1.25}
+\renewcommand{\arraystretch}{1.12}
+\setlength{\tabcolsep}{4pt}
 \setlength{\LTpre}{1em}
 \setlength{\LTpost}{1em}
 \setlength{\heavyrulewidth}{0.8pt}
@@ -57,6 +58,14 @@
 \lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,columns=fullflexible,frame=lines,
         framerule=0.4pt,keepspaces=true,aboveskip=1em,belowskip=1em,xleftmargin=1em,xrightmargin=1em}
 \newcommand{\tableheader}[1]{\textbf{#1}}
+% Prose-heavy tables are rendered as "cards": one block per row, a bold title (first column)
+% and the other columns as labelled fields using almost the full text width.
+\newenvironment{ssicard}[1]{\par\addvspace{0.7em}\noindent{\color{ssilink}\rule{\linewidth}{0.5pt}}\par
+  \nopagebreak\vspace{0.15em}\noindent{\small\bfseries\color{ssilink}#1}\par\nopagebreak\footnotesize
+  \begin{description}[style=nextline,leftmargin=8.5em,labelwidth=8em,itemsep=0.12em,topsep=0.25em,
+                      font=\normalfont\scshape\color{ssigrey}]}%
+  {\end{description}\normalsize\par}
+\newcommand{\cardfield}[2]{\item[#1] #2}
 \newcommand{\tablestart}{\toprule\rowcolor{ssihead}}
 \newcommand{\tablemid}{\midrule}
 \newcommand{\tableend}{\bottomrule}

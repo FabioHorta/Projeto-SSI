@@ -1,10 +1,37 @@
 # Deliverable 5 — AI Usage Documentation and Critical Analysis
 
-**Project:** Perdeu-se na Cloud  
-**AI quality leads:** Benedita and Fábio
+**Project:** Perdeu-se na Cloud — Secure Cloud File Storage with Advanced Sharing  
+**Course:** Computer Systems Security, University of Beira Interior, 2026/27  
+**Coordinator:** Benedita and Fábio  
+**Contributors:** Matilde, Chloe, Alessandra, Daniel (critical review)  
+**Version:** 2026-12-04
 
-**Critical-review roles:** Matilde, Chloe, Alessandra and Daniel
-**Version:** 2026-12-04.
+## List of Abbreviations
+
+| Term | Meaning |
+| --- | --- |
+| AAD | Additional authenticated data: context (file ID, revision, purpose) bound to a ciphertext without being encrypted |
+| AES-GCM | AES in Galois/Counter Mode: authenticated encryption giving confidentiality and integrity |
+| CSRF | Cross-site request forgery: a foreign page making requests with the user's session |
+| DEK | Data encryption key: random AES-256 key generated in the browser for one file |
+| ECDSA | Elliptic-curve digital signature algorithm (P-256), used for manifests, approvals, challenges and checkpoints |
+| IDOR | Insecure direct object reference: accessing another user's resource by changing its identifier |
+| IdP | Identity provider (Authentik), which authenticates institutional users |
+| JCS | JSON canonicalisation scheme (RFC 8785): identical bytes for signing in JavaScript and Python |
+| KE | Per-file key-encryption key held in OpenBao; destroying it makes the file unrecoverable (crypto-shredding) |
+| KMS | Key-management service (OpenBao Transit in this project) |
+| MFA | Multi-factor authentication |
+| OIDC / PKCE | OpenID Connect login delegated to the identity provider / proof key that binds the login to the browser that started it |
+| PBKDF2 | Password-based key derivation function protecting the browser key vault |
+| RSA-OAEP | RSA encryption with optimal asymmetric padding, used to wrap a DEK or share for one user |
+| S3 / MinIO | Object-storage interface / the self-hosted S3-compatible server that holds the ciphertext |
+| SHA-256 | Cryptographic hash function used for integrity digests and the audit chain |
+| Shamir (k-of-n) | Secret sharing in which any `k` of `n` shares rebuild the DEK and fewer reveal nothing |
+| STRIDE | Threat categories: spoofing, tampering, repudiation, information disclosure, denial of service, elevation of privilege |
+| TLS | Transport Layer Security, the protocol behind HTTPS |
+| WORM / Object Lock | Write once, read many: storage that refuses changes or deletion during a retention period |
+| XSS | Cross-site scripting: injecting script into a page through untrusted text |
+| FR / SR / AT / T / M | Functional requirement, security requirement, attack scenario, test and mechanism identifiers used across Deliverables 2–4 |
 
 ## 1. Purpose and reporting method
 
@@ -389,3 +416,12 @@ Use explicit **accepted / corrected / rejected**, reasons, reviewer and date. Pr
 The [Fábio interaction index](fabio-interactions/README.md) links the available implementation records. The [Benedita record](benedita-interactions/2026-11-25-owner-only-schemas-permissions.md) was preserved from the available Contract reference; it is not a merge of her branch or proof that all her AI work is documented. Benedita supplied the retrospective selection of architecture interactions included in §4.8 and confirmed her six architectural dispositions in §5.1 on 2026-12-03. This confirmation does not establish that every historical interaction was selected or that every specialist area in reports 2–5 was independently reviewed.
 
 Before submission: compare quotations and summaries with the original conversations; add representative exact response excerpts where useful without dumping unrelated conversation; complete human critical reviews; redact sensitive output; check all links and final PDF readability; and ensure the AI declarations in Deliverables 1–4 and the presentation accurately describe the actual assistance. Exact historical model versions, reviewer names/dates and unrecorded results must remain unknown until supplied.
+
+## 8. Conclusion
+
+AI was used by two members, Benedita (ChatGPT and Codex, for architecture) and Fábio (Codex and Claude Code, for infrastructure, integration, tests and documentation, including the write-up of Daniel's analysis). It was most useful for breadth: turning decisions into interfaces, writing negative tests and checking many failure paths. Its recurring weaknesses were plausible but wrong explanations, claims stronger than the evidence and drift away from the assignment. In every recorded case the correction came from a test, from reading the code or from the team member responsible for that part, and the main design decisions — the minimum-`k` threshold, the external audit store administered by Daniel, the isolation of the real KMS shares — were taken by people. The human review register (section 6) is the evidence for that claim and must be completed by every member before submission.
+
+## References
+
+- Assignment statement, Computer Systems Security 2026/27, UBI, deliverable (v) on the use of generative AI.
+- Interaction records: [Fábio](fabio-interactions/README.md), [Benedita](benedita-interactions/README.md), [Daniel's analysis](2026-12-01-daniel-documentation-review.md).

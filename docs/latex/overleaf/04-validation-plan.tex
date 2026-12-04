@@ -1,11 +1,47 @@
 \documentclass{ssi-report}
 \deliverable{4}{Security Testing and Validation Plan}
-\metaitem{Project}{Perdeu-se na Cloud}
-\metaitem{Coordinator}{Daniel; supporting owners: Alessandra and Matilde; infrastructure evidence: Fábio}
-\metaitem{Version}{2026-12-04.}
+\metaitem{Project}{Perdeu-se na Cloud — Secure Cloud File Storage with Advanced Sharing}
+\metaitem{Course}{Computer Systems Security, University of Beira Interior, 2026/\allowbreak{}27}
+\metaitem{Coordinator}{Daniel}
+\metaitem{Contributors}{Alessandra, Matilde, Fábio}
+\metaitem{Version}{2026-12-04}
 \aideclaration{Fábio used Codex to consolidate planned validation and recorded test evidence. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document. Procedures and expectations are plans; observations have a separate evidence reference. Fábio also used OpenAI Codex to write up Daniel's audit and validation analysis. See Deliverable 5.}
 \begin{document}
 \makereporttitle
+
+\section*{List of Abbreviations}\addcontentsline{toc}{section}{List of Abbreviations}
+
+{\footnotesize
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.139\linewidth}>{\raggedright\arraybackslash}p{0.800\linewidth}}
+\tablestart
+\tableheader{Term} & \tableheader{Meaning} \\
+\tablemid
+\endhead
+AAD & Additional authenticated data: context (file ID, revision, purpose) bound to a ciphertext without being encrypted \\
+AES-GCM & AES in Galois/\allowbreak{}Counter Mode: authenticated encryption giving confidentiality and integrity \\
+CSRF & Cross-site request forgery: a foreign page making requests with the user's session \\
+DEK & Data encryption key: random AES-256 key generated in the browser for one file \\
+ECDSA & Elliptic-curve digital signature algorithm (P-256), used for manifests, approvals, challenges and checkpoints \\
+IDOR & Insecure direct object reference: accessing another user's resource by changing its identifier \\
+IdP & Identity provider (Authentik), which authenticates institutional users \\
+JCS & JSON canonicalisation scheme (RFC 8785): identical bytes for signing in JavaScript and Python \\
+KE & Per-file key-encryption key held in OpenBao; destroying it makes the file unrecoverable (crypto-shredding) \\
+KMS & Key-management service (OpenBao Transit in this project) \\
+MFA & Multi-factor authentication \\
+OIDC /\allowbreak{} PKCE & OpenID Connect login delegated to the identity provider /\allowbreak{} proof key that binds the login to the browser that started it \\
+PBKDF2 & Password-based key derivation function protecting the browser key vault \\
+RSA-OAEP & RSA encryption with optimal asymmetric padding, used to wrap a DEK or share for one user \\
+S3 /\allowbreak{} MinIO & Object-storage interface /\allowbreak{} the self-hosted S3-compatible server that holds the ciphertext \\
+SHA-256 & Cryptographic hash function used for integrity digests and the audit chain \\
+Shamir (k-of-n) & Secret sharing in which any \texttt{k} of \texttt{n} shares rebuild the DEK and fewer reveal nothing \\
+STRIDE & Threat categories: spoofing, tampering, repudiation, information disclosure, denial of service, elevation of privilege \\
+TLS & Transport Layer Security, the protocol behind HTTPS \\
+WORM /\allowbreak{} Object Lock & Write once, read many: storage that refuses changes or deletion during a retention period \\
+XSS & Cross-site scripting: injecting script into a page through untrusted text \\
+FR /\allowbreak{} SR /\allowbreak{} AT /\allowbreak{} T /\allowbreak{} M & Functional requirement, security requirement, attack scenario, test and mechanism identifiers used across Deliverables 2–4 \\
+\tableend
+\end{longtable}}
+
 
 \section{Objective and interpretation of results}
 
@@ -34,48 +70,156 @@ Before testing, confirm endpoint origins and registered callbacks, accounts A/\a
 The T01–T18 identifiers follow the consolidated decisions. T19–T24 cover recovery, parser, key registration, CI and transport. T25–T27 cover DEC6 audit availability, DEC4 deletion and DEC5 limited institutional sessions.
 
 
-{\small
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.151\linewidth}>{\raggedright\arraybackslash}p{0.285\linewidth}>{\raggedright\arraybackslash}p{0.285\linewidth}>{\raggedright\arraybackslash}p{0.138\linewidth}}
+{\footnotesize
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.501\linewidth}>{\raggedright\arraybackslash}p{0.438\linewidth}}
 \tablestart
-\tableheader{Test /\allowbreak{} requirement} & \tableheader{Preconditions and procedure} & \tableheader{Expected outcome /\allowbreak{} evidence} & \tableheader{Owners} \\
+\tableheader{Test /\allowbreak{} requirement} & \tableheader{Owners} \\
 \tablemid
 \endhead
-T01 — FR-03/\allowbreak{}04, SR-01/\allowbreak{}02 & A has registered keys and a valid session. Encrypt synthetic bytes and metadata in the browser, upload and download; compare separate inconsistent ciphertext, nonce, tag and AAD fixtures. Inspect API, DB and storage fixtures, including direct read with the approved disposable MinIO role. & Original bytes round-trip exactly; invalid authentication fails before usable download; original filename/\allowbreak{}MIME/\allowbreak{}DEK are absent from server payloads. Save hashes, sanitised capture and failure outputs. & Alessandra + Chloe \\
-T02 — SR-02 & Generate independent encryptions; check distinct content/\allowbreak{}metadata nonces under one DEK. Substitute file ID, purpose/\allowbreak{}revision and an old valid revision. & Context mismatch fails; no nonce reuse in tested operations. Old valid data is rejected only when a trusted latest reference exists; document that dependency. & Alessandra + Daniel \\
-T03 — SR-04 & Create a key vault with synthetic keys; restart browser; unlock with correct/\allowbreak{}incorrect password; inspect IndexedDB; alter salt/\allowbreak{}parameters/\allowbreak{}ciphertext. & Correct recovery, wrong-password/\allowbreak{}tamper failure, no persisted plaintext private keys. Measure initial PBKDF2 cost on stated devices; do not claim secure memory wiping. & Alessandra + Chloe \\
-T04 — FR-04/\allowbreak{}09, SR-03 & A uploads; B and unauthenticated clients try A's list/\allowbreak{}metadata/\allowbreak{}content/\allowbreak{}status IDs. Repeat for pending, failed and deleted states. & Denied without revealing protected objects/\allowbreak{}wrappers; only A can inspect A's upload status; normal file routes expose only active authorised data. & Matilde + Daniel \\
-T05 — FR-05, SR-03/\allowbreak{}04 & Direct-sharing implementation and trusted A/\allowbreak{}B/\allowbreak{}C keys available. A shares with B; C tries access; swap recipient key/\allowbreak{}wrapper/\allowbreak{}policy. & B recovers exact bytes; C and substituted key/\allowbreak{}policy fail. Record API and client verification evidence. & Alessandra + Matilde \\
-T06 — FR-06, SR-15/\allowbreak{}20 & A reviewed synthetic 3-of-5 distribution exists. Compare two shares, two distinct three-share groups, all five, duplicates and mixed distributions. Inspect for an alternative full DEK wrapper. & Three reconstruct; two/\allowbreak{}duplicate/\allowbreak{}mixed cases fail or are rejected before use. No owner-only bypass. Share authentication is tested separately from polynomial reconstruction. & Alessandra + Daniel \\
-T07 — FR-06, SR-05/\allowbreak{}15/\allowbreak{}20 & Collective request protocol available. Replay approval, alter destination/\allowbreak{}file/\allowbreak{}revision/\allowbreak{}purpose, expire request, race duplicate contributions. & Only fresh correctly bound distinct approvals count; one intended effect; rejection is audited. No unapproved destination obtains reusable shares. & Matilde + Daniel \\
-T08 — FR-05/\allowbreak{}06 (revocation limit, Deliverable 2 section 6) & Shared file has two revisions. Revoke B, rotate/\allowbreak{}distribute new keys and publish new authenticated revision; B retains old data. & B cannot obtain new protected revision through the system; old copied plaintext/\allowbreak{}keys remain recoverable and are explicitly outside revocation claims. & Alessandra + Daniel \\
-T09 — FR-07, SR-09/\allowbreak{}15 & Isolated disposable KMS/\allowbreak{}files only. Try owner-only and collective deletion with insufficient, sufficient, expired and replayed approvals; race a stale upload worker. & No unauthorised KE destruction; collective owner+k−1 is enforced; approved deletion destroys relevant KE, retains tombstone and prevents stale reactivation. & Alessandra + Daniel + Fábio \\
-T10 — FR-07/\allowbreak{}10, SR-09 & Approved isolated backup/\allowbreak{}restore exercise. Retain only ciphertext/\allowbreak{}database backup, destroy test KE, restore data; separately demonstrate the effect of a recoverable KE snapshot. & Application backup alone cannot recover deleted access. A recoverable KE snapshot demonstrates the guarantee's limit rather than being reported as a deletion pass. & Fábio + Alessandra \\
-T11 — FR-01, SR-06/\allowbreak{}22 & Reachable approved Authentik origin and exact \texttt{/\allowbreak{}auth/\allowbreak{}callback} URI. Exercise correct flow; wrong state/\allowbreak{}nonce/\allowbreak{}issuer/\allowbreak{}audience/\allowbreak{}expiry, reused code, wrong redirect and missing PKCE verifier; logout/\allowbreak{}replay. & Only valid flow issues a fresh session; invalid callback/\allowbreak{}replay rejected; logout invalidates server state. Prototype auth does not bypass final policy. & Matilde + Daniel \\
-T12 — FR-02, SR-04/\allowbreak{}21/\allowbreak{}25 & Reviewed invitation/\allowbreak{}challenge state machine and pseudonymous credential. Test expired/\allowbreak{}used invitation, incorrect signature, expired/\allowbreak{}replayed challenge and concurrent valid responses. & Public-key binding is authenticated; at most one successful session per challenge; invalid attempts follow one documented consumption/\allowbreak{}rate-limit policy; audit identifies credential, not an invented civil identity. & Matilde + Daniel \\
-T13 — FR-08, SR-10/\allowbreak{}12 & Durable audit interface integrated. Fail audit before a critical action and at upload activation; restart between intent/\allowbreak{}result. & No prohibited action or active success without required durable evidence; incomplete intent/\allowbreak{}result is recoverable and truthfully reported. & Daniel + Matilde \\
-T14 — FR-09, SR-12 & Persistent operation repository and real transaction constraints. Send identical retries concurrently, changed data under same key and separate owners using the same operation UUID. & One owner-scoped logical operation and success event; changed data yields 409; scopes do not collide; terminal outcomes remain stable. & Fábio + Matilde + Daniel \\
-T15 — FR-08, SR-10 & Independent verifier and trusted checkpoint key/\allowbreak{}state. Edit, reorder, fork and truncate events/\allowbreak{}checkpoints; replace keys and replay older references. & Invalid history/\allowbreak{}signature/\allowbreak{}sequence detected relative to trusted anchor; unanchored tail and missing freshness reported, not certified immutable. Test denied uploader update/\allowbreak{}delete/\allowbreak{}upsert. & Daniel \\
-T16 — FR-08, SR-10/\allowbreak{}12 & Test monitoring clock and event/\allowbreak{}checkpoint queues. Delay a pending intent, external upload and monitor heartbeat. & Exercise baseline alerts: orphan intent after 5 min, pending anchoring stale beyond 3 min, and absent monitor; record configured thresholds and outage limitations. & Daniel + Fábio \\
-T17 — FR-10, SR-08/\allowbreak{}14 & Disposable deployment with runtime/\allowbreak{}admin separation. Exercise allowed DB/\allowbreak{}S3/\allowbreak{}KMS operations and forbidden audit edits, schema/\allowbreak{}IAM/\allowbreak{}cross-bucket access and KMS key export/\allowbreak{}deletion; inspect exposure from another client. & Required scoped operations work, including approved synthetic S3 cleanup; administration and unauthorised deletion are denied; no root fallback or secret leakage. Distinguish current capabilities from privileges inferred from policy text. & Fábio + Matilde \\
-T18 — SR-06/\allowbreak{}07 & Actual UI and persistence paths available. Use script/\allowbreak{}HTML-like filenames/\allowbreak{}labels/\allowbreak{}errors, SQL metacharacters and command-like fields; try missing/\allowbreak{}wrong CSRF/\allowbreak{}Origin. & Inputs remain data; no script/\allowbreak{}SQL/\allowbreak{}command execution, unintended query or unauthorised mutation. Record expected safe rejection versus literal rendering. & Daniel + Chloe + Matilde \\
-T19 — FR-09, SR-11/\allowbreak{}12 & Real reservation/\allowbreak{}lease/\allowbreak{}fence/\allowbreak{}tombstone repository. Inject loss after reservation, KE wrapping, object write, audit and commit; restart/\allowbreak{}resume using original encrypted bytes. & No false 201, duplicate activation, overwrite or key resurrection; known incomplete outcomes stay pending, initial unknown reservation returns safe unavailability; stale workers cannot commit. & Fábio + Matilde \\
-T20 — FR-03, SR-11 & Real bounded parser. Test exact and over-limit bodies/\allowbreak{}parts, chunked transfer without Content-Length, duplicate/\allowbreak{}missing/\allowbreak{}unknown parts, excessive framing and invalid encodings. & Enforced 12 MiB total, contract part bounds and safe 413/\allowbreak{}422; bounded resources; no partial accessible file. Report observed memory/\allowbreak{}concurrency behavior. & Matilde + Fábio + Daniel \\
-T21 — FR-01/\allowbreak{}02, SR-02/\allowbreak{}04 & Trusted key-registration/\allowbreak{}version store. Submit attacker's key with victim ID, mismatch RSA/\allowbreak{}ECDSA association, revoked/\allowbreak{}unknown versions and unauthorised key replacement. & Ownership/\allowbreak{}proof/\allowbreak{}version checks fail closed; no uploaded key is accepted as an identity proof. Historical verification follows documented key history. & Matilde + Alessandra \\
-T22 — SR-07/\allowbreak{}14 & CI committed to a test branch; controlled invalid syntax, unused/\allowbreak{}undefined names, synthetic scanner traps and dependency/\allowbreak{}advisory checks. Verify main rules separately. & Relevant job fails; logs redact findings; proposed code has no application secrets. Required checks block merge only after ruleset enforcement is verified. & Fábio + reviewers \\
-T23 — FR-10, SR-13 & Disposable reachable TLS services and trusted CA material. Test valid chain/\allowbreak{}name, wrong CA/\allowbreak{}name, expired candidate and exposed listeners; untrusted forwarding headers. & Intended peer accepted, invalid peers rejected, restricted ports remain unavailable, proxy-derived identity/\allowbreak{}rate-limit data cannot be forged by arbitrary clients. & Fábio + Matilde \\
-T24 — FR-03/\allowbreak{}04, SR-02/\allowbreak{}11 & Shared synthetic vector and actual browser/\allowbreak{}Python crypto implementations. Test canonical bytes, raw/\allowbreak{}DER signature conversion, digests, padding, duplicate JSON fields, invalid Unicode/\allowbreak{}sparse arrays and OAEP parameters. & Implementations agree on exact bytes and reject negative cases; do not infer full JCS conformance from ASCII examples or gate fixtures. & Alessandra + Benedita + Chloe \\
-T25 — FR-08, SR-17 & Durable audit interface and contingency store in an isolated DEC6 fixture. Make the audit service unavailable before and during a critical operation; resubmit an existing event ID with identical and with altered content; restore the service. & Events persist in the contingency, new auditable operations are suspended, recovery validates the contingency before resuming; identical replay returns the original receipt; altered replay is rejected and raised as an incident. & Daniel + Matilde \\
-T26 — FR-07, SR-18 & DEC4 deletion state machine on isolated disposable KMS/\allowbreak{}storage with owner-only and collective fixtures. Let a collective quorum expire; change the revision after approvals; simulate unconfirmed KE destruction; fail S3 cleanup mid-way. & Expired quorum closes without destroying or blocking; stale approvals are invalidated; unconfirmed destruction keeps the file blocked; partial cleanup is \texttt{CLEANUP\_\allowbreak{}PENDING} and \texttt{DELETED} appears only after completion. & Fábio + Daniel \\
-T27 — FR-01, SR-19 & Institutional OIDC session for a user without registered keys (DEC5). Attempt list/\allowbreak{}upload/\allowbreak{}download before registering keys, then register and retry. & File operations are denied while the session is limited; after audited key association they are allowed. & Matilde + Chloe \\
+T01 — FR-03/\allowbreak{}04, SR-01/\allowbreak{}02 & Alessandra + Chloe \\
+T02 — SR-02 & Alessandra + Daniel \\
+T03 — SR-04 & Alessandra + Chloe \\
+T04 — FR-04/\allowbreak{}09, SR-03 & Matilde + Daniel \\
+T05 — FR-05, SR-03/\allowbreak{}04 & Alessandra + Matilde \\
+T06 — FR-06, SR-15/\allowbreak{}20 & Alessandra + Daniel \\
+T07 — FR-06, SR-05/\allowbreak{}15/\allowbreak{}20 & Matilde + Daniel \\
+T08 — FR-05/\allowbreak{}06 (revocation limit, Deliverable 2 section 6) & Alessandra + Daniel \\
+T09 — FR-07, SR-09/\allowbreak{}15 & Alessandra + Daniel + Fábio \\
+T10 — FR-07/\allowbreak{}10, SR-09 & Fábio + Alessandra \\
+T11 — FR-01, SR-06/\allowbreak{}22 & Matilde + Daniel \\
+T12 — FR-02, SR-04/\allowbreak{}21/\allowbreak{}25 & Matilde + Daniel \\
+T13 — FR-08, SR-10/\allowbreak{}12 & Daniel + Matilde \\
+T14 — FR-09, SR-12 & Fábio + Matilde + Daniel \\
+T15 — FR-08, SR-10 & Daniel \\
+T16 — FR-08, SR-10/\allowbreak{}12 & Daniel + Fábio \\
+T17 — FR-10, SR-08/\allowbreak{}14 & Fábio + Matilde \\
+T18 — SR-06/\allowbreak{}07 & Daniel + Chloe + Matilde \\
+T19 — FR-09, SR-11/\allowbreak{}12 & Fábio + Matilde \\
+T20 — FR-03, SR-11 & Matilde + Fábio + Daniel \\
+T21 — FR-01/\allowbreak{}02, SR-02/\allowbreak{}04 & Matilde + Alessandra \\
+T22 — SR-07/\allowbreak{}14 & Fábio + reviewers \\
+T23 — FR-10, SR-13 & Fábio + Matilde \\
+T24 — FR-03/\allowbreak{}04, SR-02/\allowbreak{}11 & Alessandra + Benedita + Chloe \\
+T25 — FR-08, SR-17 & Daniel + Matilde \\
+T26 — FR-07, SR-18 & Fábio + Daniel \\
+T27 — FR-01, SR-19 & Matilde + Chloe \\
 \tableend
 \end{longtable}}
+\begin{ssicard}{T01 — FR-03/\allowbreak{}04, SR-01/\allowbreak{}02}
+\cardfield{Preconditions and procedure}{A has registered keys and a valid session. Encrypt synthetic bytes and metadata in the browser, upload and download; compare separate inconsistent ciphertext, nonce, tag and AAD fixtures. Inspect API, DB and storage fixtures, including direct read with the approved disposable MinIO role.}
+\cardfield{Expected outcome /\allowbreak{} evidence}{Original bytes round-trip exactly; invalid authentication fails before usable download; original filename/\allowbreak{}MIME/\allowbreak{}DEK are absent from server payloads. Save hashes, sanitised capture and failure outputs.}
+\end{ssicard}
+\begin{ssicard}{T02 — SR-02}
+\cardfield{Preconditions and procedure}{Generate independent encryptions; check distinct content/\allowbreak{}metadata nonces under one DEK. Substitute file ID, purpose/\allowbreak{}revision and an old valid revision.}
+\cardfield{Expected outcome /\allowbreak{} evidence}{Context mismatch fails; no nonce reuse in tested operations. Old valid data is rejected only when a trusted latest reference exists; document that dependency.}
+\end{ssicard}
+\begin{ssicard}{T03 — SR-04}
+\cardfield{Preconditions and procedure}{Create a key vault with synthetic keys; restart browser; unlock with correct/\allowbreak{}incorrect password; inspect IndexedDB; alter salt/\allowbreak{}parameters/\allowbreak{}ciphertext.}
+\cardfield{Expected outcome /\allowbreak{} evidence}{Correct recovery, wrong-password/\allowbreak{}tamper failure, no persisted plaintext private keys. Measure initial PBKDF2 cost on stated devices; do not claim secure memory wiping.}
+\end{ssicard}
+\begin{ssicard}{T04 — FR-04/\allowbreak{}09, SR-03}
+\cardfield{Preconditions and procedure}{A uploads; B and unauthenticated clients try A's list/\allowbreak{}metadata/\allowbreak{}content/\allowbreak{}status IDs. Repeat for pending, failed and deleted states.}
+\cardfield{Expected outcome /\allowbreak{} evidence}{Denied without revealing protected objects/\allowbreak{}wrappers; only A can inspect A's upload status; normal file routes expose only active authorised data.}
+\end{ssicard}
+\begin{ssicard}{T05 — FR-05, SR-03/\allowbreak{}04}
+\cardfield{Preconditions and procedure}{Direct-sharing implementation and trusted A/\allowbreak{}B/\allowbreak{}C keys available. A shares with B; C tries access; swap recipient key/\allowbreak{}wrapper/\allowbreak{}policy.}
+\cardfield{Expected outcome /\allowbreak{} evidence}{B recovers exact bytes; C and substituted key/\allowbreak{}policy fail. Record API and client verification evidence.}
+\end{ssicard}
+\begin{ssicard}{T06 — FR-06, SR-15/\allowbreak{}20}
+\cardfield{Preconditions and procedure}{A reviewed synthetic 3-of-5 distribution exists. Compare two shares, two distinct three-share groups, all five, duplicates and mixed distributions. Inspect for an alternative full DEK wrapper.}
+\cardfield{Expected outcome /\allowbreak{} evidence}{Three reconstruct; two/\allowbreak{}duplicate/\allowbreak{}mixed cases fail or are rejected before use. No owner-only bypass. Share authentication is tested separately from polynomial reconstruction.}
+\end{ssicard}
+\begin{ssicard}{T07 — FR-06, SR-05/\allowbreak{}15/\allowbreak{}20}
+\cardfield{Preconditions and procedure}{Collective request protocol available. Replay approval, alter destination/\allowbreak{}file/\allowbreak{}revision/\allowbreak{}purpose, expire request, race duplicate contributions.}
+\cardfield{Expected outcome /\allowbreak{} evidence}{Only fresh correctly bound distinct approvals count; one intended effect; rejection is audited. No unapproved destination obtains reusable shares.}
+\end{ssicard}
+\begin{ssicard}{T08 — FR-05/\allowbreak{}06 (revocation limit, Deliverable 2 section 6)}
+\cardfield{Preconditions and procedure}{Shared file has two revisions. Revoke B, rotate/\allowbreak{}distribute new keys and publish new authenticated revision; B retains old data.}
+\cardfield{Expected outcome /\allowbreak{} evidence}{B cannot obtain new protected revision through the system; old copied plaintext/\allowbreak{}keys remain recoverable and are explicitly outside revocation claims.}
+\end{ssicard}
+\begin{ssicard}{T09 — FR-07, SR-09/\allowbreak{}15}
+\cardfield{Preconditions and procedure}{Isolated disposable KMS/\allowbreak{}files only. Try owner-only and collective deletion with insufficient, sufficient, expired and replayed approvals; race a stale upload worker.}
+\cardfield{Expected outcome /\allowbreak{} evidence}{No unauthorised KE destruction; collective owner+k−1 is enforced; approved deletion destroys relevant KE, retains tombstone and prevents stale reactivation.}
+\end{ssicard}
+\begin{ssicard}{T10 — FR-07/\allowbreak{}10, SR-09}
+\cardfield{Preconditions and procedure}{Approved isolated backup/\allowbreak{}restore exercise. Retain only ciphertext/\allowbreak{}database backup, destroy test KE, restore data; separately demonstrate the effect of a recoverable KE snapshot.}
+\cardfield{Expected outcome /\allowbreak{} evidence}{Application backup alone cannot recover deleted access. A recoverable KE snapshot demonstrates the guarantee's limit rather than being reported as a deletion pass.}
+\end{ssicard}
+\begin{ssicard}{T11 — FR-01, SR-06/\allowbreak{}22}
+\cardfield{Preconditions and procedure}{Reachable approved Authentik origin and exact \texttt{/\allowbreak{}auth/\allowbreak{}callback} URI. Exercise correct flow; wrong state/\allowbreak{}nonce/\allowbreak{}issuer/\allowbreak{}audience/\allowbreak{}expiry, reused code, wrong redirect and missing PKCE verifier; logout/\allowbreak{}replay.}
+\cardfield{Expected outcome /\allowbreak{} evidence}{Only valid flow issues a fresh session; invalid callback/\allowbreak{}replay rejected; logout invalidates server state. Prototype auth does not bypass final policy.}
+\end{ssicard}
+\begin{ssicard}{T12 — FR-02, SR-04/\allowbreak{}21/\allowbreak{}25}
+\cardfield{Preconditions and procedure}{Reviewed invitation/\allowbreak{}challenge state machine and pseudonymous credential. Test expired/\allowbreak{}used invitation, incorrect signature, expired/\allowbreak{}replayed challenge and concurrent valid responses.}
+\cardfield{Expected outcome /\allowbreak{} evidence}{Public-key binding is authenticated; at most one successful session per challenge; invalid attempts follow one documented consumption/\allowbreak{}rate-limit policy; audit identifies credential, not an invented civil identity.}
+\end{ssicard}
+\begin{ssicard}{T13 — FR-08, SR-10/\allowbreak{}12}
+\cardfield{Preconditions and procedure}{Durable audit interface integrated. Fail audit before a critical action and at upload activation; restart between intent/\allowbreak{}result.}
+\cardfield{Expected outcome /\allowbreak{} evidence}{No prohibited action or active success without required durable evidence; incomplete intent/\allowbreak{}result is recoverable and truthfully reported.}
+\end{ssicard}
+\begin{ssicard}{T14 — FR-09, SR-12}
+\cardfield{Preconditions and procedure}{Persistent operation repository and real transaction constraints. Send identical retries concurrently, changed data under same key and separate owners using the same operation UUID.}
+\cardfield{Expected outcome /\allowbreak{} evidence}{One owner-scoped logical operation and success event; changed data yields 409; scopes do not collide; terminal outcomes remain stable.}
+\end{ssicard}
+\begin{ssicard}{T15 — FR-08, SR-10}
+\cardfield{Preconditions and procedure}{Independent verifier and trusted checkpoint key/\allowbreak{}state. Edit, reorder, fork and truncate events/\allowbreak{}checkpoints; replace keys and replay older references.}
+\cardfield{Expected outcome /\allowbreak{} evidence}{Invalid history/\allowbreak{}signature/\allowbreak{}sequence detected relative to trusted anchor; unanchored tail and missing freshness reported, not certified immutable. Test denied uploader update/\allowbreak{}delete/\allowbreak{}upsert.}
+\end{ssicard}
+\begin{ssicard}{T16 — FR-08, SR-10/\allowbreak{}12}
+\cardfield{Preconditions and procedure}{Test monitoring clock and event/\allowbreak{}checkpoint queues. Delay a pending intent, external upload and monitor heartbeat.}
+\cardfield{Expected outcome /\allowbreak{} evidence}{Exercise baseline alerts: orphan intent after 5 min, pending anchoring stale beyond 3 min, and absent monitor; record configured thresholds and outage limitations.}
+\end{ssicard}
+\begin{ssicard}{T17 — FR-10, SR-08/\allowbreak{}14}
+\cardfield{Preconditions and procedure}{Disposable deployment with runtime/\allowbreak{}admin separation. Exercise allowed DB/\allowbreak{}S3/\allowbreak{}KMS operations and forbidden audit edits, schema/\allowbreak{}IAM/\allowbreak{}cross-bucket access and KMS key export/\allowbreak{}deletion; inspect exposure from another client.}
+\cardfield{Expected outcome /\allowbreak{} evidence}{Required scoped operations work, including approved synthetic S3 cleanup; administration and unauthorised deletion are denied; no root fallback or secret leakage. Distinguish current capabilities from privileges inferred from policy text.}
+\end{ssicard}
+\begin{ssicard}{T18 — SR-06/\allowbreak{}07}
+\cardfield{Preconditions and procedure}{Actual UI and persistence paths available. Use script/\allowbreak{}HTML-like filenames/\allowbreak{}labels/\allowbreak{}errors, SQL metacharacters and command-like fields; try missing/\allowbreak{}wrong CSRF/\allowbreak{}Origin.}
+\cardfield{Expected outcome /\allowbreak{} evidence}{Inputs remain data; no script/\allowbreak{}SQL/\allowbreak{}command execution, unintended query or unauthorised mutation. Record expected safe rejection versus literal rendering.}
+\end{ssicard}
+\begin{ssicard}{T19 — FR-09, SR-11/\allowbreak{}12}
+\cardfield{Preconditions and procedure}{Real reservation/\allowbreak{}lease/\allowbreak{}fence/\allowbreak{}tombstone repository. Inject loss after reservation, KE wrapping, object write, audit and commit; restart/\allowbreak{}resume using original encrypted bytes.}
+\cardfield{Expected outcome /\allowbreak{} evidence}{No false 201, duplicate activation, overwrite or key resurrection; known incomplete outcomes stay pending, initial unknown reservation returns safe unavailability; stale workers cannot commit.}
+\end{ssicard}
+\begin{ssicard}{T20 — FR-03, SR-11}
+\cardfield{Preconditions and procedure}{Real bounded parser. Test exact and over-limit bodies/\allowbreak{}parts, chunked transfer without Content-Length, duplicate/\allowbreak{}missing/\allowbreak{}unknown parts, excessive framing and invalid encodings.}
+\cardfield{Expected outcome /\allowbreak{} evidence}{Enforced 12 MiB total, contract part bounds and safe 413/\allowbreak{}422; bounded resources; no partial accessible file. Report observed memory/\allowbreak{}concurrency behavior.}
+\end{ssicard}
+\begin{ssicard}{T21 — FR-01/\allowbreak{}02, SR-02/\allowbreak{}04}
+\cardfield{Preconditions and procedure}{Trusted key-registration/\allowbreak{}version store. Submit attacker's key with victim ID, mismatch RSA/\allowbreak{}ECDSA association, revoked/\allowbreak{}unknown versions and unauthorised key replacement.}
+\cardfield{Expected outcome /\allowbreak{} evidence}{Ownership/\allowbreak{}proof/\allowbreak{}version checks fail closed; no uploaded key is accepted as an identity proof. Historical verification follows documented key history.}
+\end{ssicard}
+\begin{ssicard}{T22 — SR-07/\allowbreak{}14}
+\cardfield{Preconditions and procedure}{CI committed to a test branch; controlled invalid syntax, unused/\allowbreak{}undefined names, synthetic scanner traps and dependency/\allowbreak{}advisory checks. Verify main rules separately.}
+\cardfield{Expected outcome /\allowbreak{} evidence}{Relevant job fails; logs redact findings; proposed code has no application secrets. Required checks block merge only after ruleset enforcement is verified.}
+\end{ssicard}
+\begin{ssicard}{T23 — FR-10, SR-13}
+\cardfield{Preconditions and procedure}{Disposable reachable TLS services and trusted CA material. Test valid chain/\allowbreak{}name, wrong CA/\allowbreak{}name, expired candidate and exposed listeners; untrusted forwarding headers.}
+\cardfield{Expected outcome /\allowbreak{} evidence}{Intended peer accepted, invalid peers rejected, restricted ports remain unavailable, proxy-derived identity/\allowbreak{}rate-limit data cannot be forged by arbitrary clients.}
+\end{ssicard}
+\begin{ssicard}{T24 — FR-03/\allowbreak{}04, SR-02/\allowbreak{}11}
+\cardfield{Preconditions and procedure}{Shared synthetic vector and actual browser/\allowbreak{}Python crypto implementations. Test canonical bytes, raw/\allowbreak{}DER signature conversion, digests, padding, duplicate JSON fields, invalid Unicode/\allowbreak{}sparse arrays and OAEP parameters.}
+\cardfield{Expected outcome /\allowbreak{} evidence}{Implementations agree on exact bytes and reject negative cases; do not infer full JCS conformance from ASCII examples or gate fixtures.}
+\end{ssicard}
+\begin{ssicard}{T25 — FR-08, SR-17}
+\cardfield{Preconditions and procedure}{Durable audit interface and contingency store in an isolated DEC6 fixture. Make the audit service unavailable before and during a critical operation; resubmit an existing event ID with identical and with altered content; restore the service.}
+\cardfield{Expected outcome /\allowbreak{} evidence}{Events persist in the contingency, new auditable operations are suspended, recovery validates the contingency before resuming; identical replay returns the original receipt; altered replay is rejected and raised as an incident.}
+\end{ssicard}
+\begin{ssicard}{T26 — FR-07, SR-18}
+\cardfield{Preconditions and procedure}{DEC4 deletion state machine on isolated disposable KMS/\allowbreak{}storage with owner-only and collective fixtures. Let a collective quorum expire; change the revision after approvals; simulate unconfirmed KE destruction; fail S3 cleanup mid-way.}
+\cardfield{Expected outcome /\allowbreak{} evidence}{Expired quorum closes without destroying or blocking; stale approvals are invalidated; unconfirmed destruction keeps the file blocked; partial cleanup is \texttt{CLEANUP\_\allowbreak{}PENDING} and \texttt{DELETED} appears only after completion.}
+\end{ssicard}
+\begin{ssicard}{T27 — FR-01, SR-19}
+\cardfield{Preconditions and procedure}{Institutional OIDC session for a user without registered keys (DEC5). Attempt list/\allowbreak{}upload/\allowbreak{}download before registering keys, then register and retry.}
+\cardfield{Expected outcome /\allowbreak{} evidence}{File operations are denied while the session is limited; after audited key association they are allowed.}
+\end{ssicard}
 
 
 \textbf{Execution status per test.} The status uses the definitions of section 1; the evidence is given per requirement in section 4.0 and Appendix A.
 
 
-{\small
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.299\linewidth}>{\raggedright\arraybackslash}p{0.615\linewidth}}
+{\footnotesize
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.239\linewidth}>{\raggedright\arraybackslash}p{0.700\linewidth}}
 \tablestart
 \tableheader{Status} & \tableheader{Tests} \\
 \tablemid
@@ -93,18 +237,22 @@ NOT EXECUTED — 3 & T10 (backup/\allowbreak{}restore after deletion), T16 (moni
 These procedures refine T04, T05, T11, T18 and T27 for SR-03, SR-06, SR-19 and SR-22. They are plans; observed results are recorded per requirement in the validation records by security requirement. Each case uses synthetic accounts (A authorised, B authenticated without permission, K keyless institutional) and a disposable deployment. Expiry cases use a controllable clock or test double, not real waiting time.
 
 
-{\small
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.240\linewidth}>{\raggedright\arraybackslash}p{0.323\linewidth}>{\raggedright\arraybackslash}p{0.323\linewidth}}
-\tablestart
-\tableheader{Test} & \tableheader{Procedure} & \tableheader{Expected outcome /\allowbreak{} evidence} \\
-\tablemid
-\endhead
-T11-a OIDC and PKCE validation & Complete the valid flow as control. Then repeat with an invalid authorisation code, a reused code, wrong \texttt{state}, wrong \texttt{nonce}, an expired ID token, an invalid signature, an unexpected issuer, an unexpected audience, and a missing or wrong PKCE verifier. & The control creates a session. Every negative case is rejected, no session cookie is issued and no valid server-side session exists. Errors are generic and contain no codes or tokens. The failure is audited. Save sanitised responses and the session-store state. \\
-T11-b Session lifecycle & Compare the session identifier before and after login and after key association. Expire a session by 15-minute inactivity and by the 8-hour absolute limit. Expire pre-authentication state after 5 minutes. Log out, then replay the old cookie. & The identifier changes at login and at privilege change. Expired and logged-out sessions return 401 and the server-side record is gone. The old pre-authentication identifier is never promoted to a session. \\
-T11-c Cookies and CSRF & Inspect \texttt{Set-\allowbreak{}Cookie} for \texttt{Secure}, \texttt{HttpOnly} and \texttt{SameSite}. Send state-changing requests with a valid CSRF token and Origin, with a missing token, with an invalid token and with a foreign Origin. Check that read requests change no state. & Attributes are present. Only the valid request succeeds. The others return 403 with no state change and the session remains healthy. \\
-T04/\allowbreak{}T05/\allowbreak{}T27-a Access-control matrix & For every protected operation (list, metadata, content, status, share, delete, key registration), call the API directly as unauthenticated, B, K and A. Substitute file, operation and recipient IDs belonging to A. Repeat for pending, failed and deleted states. & Unauthenticated gets 401. B and K are denied (K only key setup is allowed) and receive the same generic response for missing and inaccessible resources. Only A reaches A's resources. No data or wrapper is exposed and every denial is audited with opaque IDs. \\
-\tableend
-\end{longtable}}
+\begin{ssicard}{T11-a OIDC and PKCE validation}
+\cardfield{Procedure}{Complete the valid flow as control. Then repeat with an invalid authorisation code, a reused code, wrong \texttt{state}, wrong \texttt{nonce}, an expired ID token, an invalid signature, an unexpected issuer, an unexpected audience, and a missing or wrong PKCE verifier.}
+\cardfield{Expected outcome /\allowbreak{} evidence}{The control creates a session. Every negative case is rejected, no session cookie is issued and no valid server-side session exists. Errors are generic and contain no codes or tokens. The failure is audited. Save sanitised responses and the session-store state.}
+\end{ssicard}
+\begin{ssicard}{T11-b Session lifecycle}
+\cardfield{Procedure}{Compare the session identifier before and after login and after key association. Expire a session by 15-minute inactivity and by the 8-hour absolute limit. Expire pre-authentication state after 5 minutes. Log out, then replay the old cookie.}
+\cardfield{Expected outcome /\allowbreak{} evidence}{The identifier changes at login and at privilege change. Expired and logged-out sessions return 401 and the server-side record is gone. The old pre-authentication identifier is never promoted to a session.}
+\end{ssicard}
+\begin{ssicard}{T11-c Cookies and CSRF}
+\cardfield{Procedure}{Inspect \texttt{Set-\allowbreak{}Cookie} for \texttt{Secure}, \texttt{HttpOnly} and \texttt{SameSite}. Send state-changing requests with a valid CSRF token and Origin, with a missing token, with an invalid token and with a foreign Origin. Check that read requests change no state.}
+\cardfield{Expected outcome /\allowbreak{} evidence}{Attributes are present. Only the valid request succeeds. The others return 403 with no state change and the session remains healthy.}
+\end{ssicard}
+\begin{ssicard}{T04/\allowbreak{}T05/\allowbreak{}T27-a Access-control matrix}
+\cardfield{Procedure}{For every protected operation (list, metadata, content, status, share, delete, key registration), call the API directly as unauthenticated, B, K and A. Substitute file, operation and recipient IDs belonging to A. Repeat for pending, failed and deleted states.}
+\cardfield{Expected outcome /\allowbreak{} evidence}{Unauthenticated gets 401. B and K are denied (K only key setup is allowed) and receive the same generic response for missing and inaccessible resources. Only A reaches A's resources. No data or wrapper is exposed and every denial is audited with opaque IDs.}
+\end{ssicard}
 
 
 \subsection{Client-side browser checks}
@@ -123,8 +271,8 @@ The browser checks below complete scenarios T01, T03, and T18 to make sure the b
 \section{Requirements-to-tests coverage}
 
 
-{\small
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.395\linewidth}>{\raggedright\arraybackslash}p{0.519\linewidth}}
+{\footnotesize
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.327\linewidth}>{\raggedright\arraybackslash}p{0.612\linewidth}}
 \tablestart
 \tableheader{Requirement} & \tableheader{Planned scenarios} \\
 \tablemid
@@ -152,8 +300,8 @@ Each security requirement is summarised in section 4.0 and detailed in Appendix 
 Every security requirement of Deliverable 2 has at least one test. Of the 24 security requirements, \textbf{8 are PASS} for their executed cases, \textbf{15 are PARTIAL} and \textbf{1 (SR-17) is NOT EXECUTED}. \textbf{PASS} means the executed cases met their criteria; it does not extend to cases listed as open in section 4.2. The demonstration application is used only as evidence for these design requirements.
 
 
-{\small
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.283\linewidth}>{\raggedright\arraybackslash}p{0.211\linewidth}>{\raggedright\arraybackslash}p{0.392\linewidth}}
+{\footnotesize
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.248\linewidth}>{\raggedright\arraybackslash}p{0.157\linewidth}>{\raggedright\arraybackslash}p{0.516\linewidth}}
 \tablestart
 \tableheader{SR} & \tableheader{Status} & \tableheader{Main evidence} \\
 \tablemid
@@ -216,21 +364,34 @@ SR-25 Pseudonymous challenge & PASS (executed cases) & Final collection\footnote
 Use isolated fixtures throughout. The verifier's signer key and last accepted external commitment must be provisioned from a different trust boundary from the system under test.
 
 
-{\small
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.302\linewidth}>{\raggedright\arraybackslash}p{0.282\linewidth}>{\raggedright\arraybackslash}p{0.302\linewidth}}
-\tablestart
-\tableheader{Procedure and scope} & \tableheader{Pass and fail criteria} & \tableheader{Evidence} \\
-\tablemid
-\endhead
-T15 /\allowbreak{} SR-10 /\allowbreak{} AT-08 — verify a known good chain, then compare fixtures with an inconsistent record, a missing middle event and reordered events. & Pass if the valid chain verifies and the invalid copies identify the failing row or link. Fail if an invalid copy verifies. & Modified record, middle gap and reordered records executed on the disposable database. All were detected. Reorder/\allowbreak{}fork run\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}91-\allowbreak{}audit-\allowbreak{}reorder-\allowbreak{}fork.\allowbreak{}txt}} · Disposable audit check\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}84-\allowbreak{}audit-\allowbreak{}tamper-\allowbreak{}disposable.\allowbreak{}txt}}. \\
-T15 /\allowbreak{} SR-10 /\allowbreak{} AT-08, AT-12 — retain checkpoint N in independent test custody, verify a valid extension, then compare fixtures with a truncated anchored tail, absent checkpoint, full rewrite, equal-sequence fork and stale reference. & Pass if the extension verifies, covered inconsistencies show failure, and stale/\allowbreak{}missing evidence or unanchored tail is reported as such. Fail if a rollback or divergent anchored history is accepted as current. & Local signature/\allowbreak{}chain observed. Source tests specify truncated and rewritten fixtures. Complete external case unexecuted. Verification\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}86-\allowbreak{}live-\allowbreak{}audit-\allowbreak{}chain.\allowbreak{}txt}}. \\
-T15/\allowbreak{}T17 /\allowbreak{} SR-08, SR-10 /\allowbreak{} AT-08, AT-11 — use isolated writer, verifier and storage/\allowbreak{}admin fixtures. Verify scoped insertion, duplicate/\allowbreak{}upsert/\allowbreak{}delete denial and availability to the independent reader. Repeat with a missing reference and a conflicting reference from the administrative test fixture. & Pass if a legitimately signed commitment is independently visible and the uploader cannot update/\allowbreak{}delete/\allowbreak{}upsert it. Fail if the writer replaces/\allowbreak{}removes it or a conflicting observation is reported as current. & WORM retention demonstrated in MinIO. Hosted Supabase fixture tested with insert-only writer and independent reader. Bytes and signature preserved. External freshness and administrator-conflict cases remain open. Supabase permissions\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}supabase-\allowbreak{}checkpoints.\allowbreak{}md}}. E4 WORM\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}85-\allowbreak{}kms-\allowbreak{}envelopes-\allowbreak{}worm.\allowbreak{}txt}}. \\
-T15 /\allowbreak{} SR-10 /\allowbreak{} AT-08, AT-11 — verify a correctly signed synthetic checkpoint, then compare an invalid signature, an unexpected key, a same-sequence conflict and a test key-rotation/\allowbreak{}custody loss fixture against the external prior observation. & Pass if the trusted signature verifies, unknown/\allowbreak{}invalid signatures fail, and conflicting or unavailable prior state is identified. Fail if prior anchored state is silently replaced or an unverifiable run reports success. & The local positive is recorded and source tests specify a forged signature. Independent continuity and key-compromise fixtures remain unexecuted. \\
-T12/\allowbreak{}T15 /\allowbreak{} FR-02, SR-10, SR-14 /\allowbreak{} AT-14 — use the same synthetic pseudonymous credential in two fresh sessions, record allowed activities, compare the ledger's actor ID and scoped view, and use an unauthorised viewer as a negative control. & Pass if activities bind consistently to the credential, with no protected identity/\allowbreak{}content leak or unauthorised view. Fail on identity drift, disclosure or excess access. & Re-login continuity and audit-role controls recorded. Complete auditing/\allowbreak{}minimisation across all operations unverified. Browser\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}results.\allowbreak{}json}} · Controls\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}controls-\allowbreak{}results.\allowbreak{}json}}. \\
-T13/\allowbreak{}T25 /\allowbreak{} SR-12, SR-17 /\allowbreak{} AT-15 — use controlled audit availability fixtures before and after a critical intent. Record operation state, durable contingency, resumption and matching/\allowbreak{}conflicting event-ID receipts. & Pass if no success is unaudited, the contingency survives restart and is validated before resumption, and conflicting IDs produce an incident. Fail on loss, silent conflict or premature success. & Transactional tests support a subset. Complete E2E case unexecuted. \\
-T16 /\allowbreak{} SR-10, SR-12 /\allowbreak{} AT-08, AT-15 — control verifier clock, phase completion, checkpoint visibility and monitor heartbeat. & Pass if the visible health state changes and alerts identify the stale checkpoint, unmatched intent and missing monitor within configured intervals. Fail if silence is reported as healthy. & Complete timed acceptance case unexecuted. \\
-\tableend
-\end{longtable}}
+\begin{ssicard}{T15 /\allowbreak{} SR-10 /\allowbreak{} AT-08 — verify a known good chain, then compare fixtures with an inconsistent record, a missing middle event and reordered events.}
+\cardfield{Pass and fail criteria}{Pass if the valid chain verifies and the invalid copies identify the failing row or link. Fail if an invalid copy verifies.}
+\cardfield{Evidence}{Modified record, middle gap and reordered records executed on the disposable database. All were detected. Reorder/\allowbreak{}fork run\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}91-\allowbreak{}audit-\allowbreak{}reorder-\allowbreak{}fork.\allowbreak{}txt}} · Disposable audit check\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}84-\allowbreak{}audit-\allowbreak{}tamper-\allowbreak{}disposable.\allowbreak{}txt}}.}
+\end{ssicard}
+\begin{ssicard}{T15 /\allowbreak{} SR-10 /\allowbreak{} AT-08, AT-12 — retain checkpoint N in independent test custody, verify a valid extension, then compare fixtures with a truncated anchored tail, absent checkpoint, full rewrite, equal-sequence fork and stale reference.}
+\cardfield{Pass and fail criteria}{Pass if the extension verifies, covered inconsistencies show failure, and stale/\allowbreak{}missing evidence or unanchored tail is reported as such. Fail if a rollback or divergent anchored history is accepted as current.}
+\cardfield{Evidence}{Local signature/\allowbreak{}chain observed. Source tests specify truncated and rewritten fixtures. Complete external case unexecuted. Verification\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}86-\allowbreak{}live-\allowbreak{}audit-\allowbreak{}chain.\allowbreak{}txt}}.}
+\end{ssicard}
+\begin{ssicard}{T15/\allowbreak{}T17 /\allowbreak{} SR-08, SR-10 /\allowbreak{} AT-08, AT-11 — use isolated writer, verifier and storage/\allowbreak{}admin fixtures. Verify scoped insertion, duplicate/\allowbreak{}upsert/\allowbreak{}delete denial and availability to the independent reader. Repeat with a missing reference and a conflicting reference from the administrative test fixture.}
+\cardfield{Pass and fail criteria}{Pass if a legitimately signed commitment is independently visible and the uploader cannot update/\allowbreak{}delete/\allowbreak{}upsert it. Fail if the writer replaces/\allowbreak{}removes it or a conflicting observation is reported as current.}
+\cardfield{Evidence}{WORM retention demonstrated in MinIO. Hosted Supabase fixture tested with insert-only writer and independent reader. Bytes and signature preserved. External freshness and administrator-conflict cases remain open. Supabase permissions\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}supabase-\allowbreak{}checkpoints.\allowbreak{}md}}. E4 WORM\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}85-\allowbreak{}kms-\allowbreak{}envelopes-\allowbreak{}worm.\allowbreak{}txt}}.}
+\end{ssicard}
+\begin{ssicard}{T15 /\allowbreak{} SR-10 /\allowbreak{} AT-08, AT-11 — verify a correctly signed synthetic checkpoint, then compare an invalid signature, an unexpected key, a same-sequence conflict and a test key-rotation/\allowbreak{}custody loss fixture against the external prior observation.}
+\cardfield{Pass and fail criteria}{Pass if the trusted signature verifies, unknown/\allowbreak{}invalid signatures fail, and conflicting or unavailable prior state is identified. Fail if prior anchored state is silently replaced or an unverifiable run reports success.}
+\cardfield{Evidence}{The local positive is recorded and source tests specify a forged signature. Independent continuity and key-compromise fixtures remain unexecuted.}
+\end{ssicard}
+\begin{ssicard}{T12/\allowbreak{}T15 /\allowbreak{} FR-02, SR-10, SR-14 /\allowbreak{} AT-14 — use the same synthetic pseudonymous credential in two fresh sessions, record allowed activities, compare the ledger's actor ID and scoped view, and use an unauthorised viewer as a negative control.}
+\cardfield{Pass and fail criteria}{Pass if activities bind consistently to the credential, with no protected identity/\allowbreak{}content leak or unauthorised view. Fail on identity drift, disclosure or excess access.}
+\cardfield{Evidence}{Re-login continuity and audit-role controls recorded. Complete auditing/\allowbreak{}minimisation across all operations unverified. Browser\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}results.\allowbreak{}json}} · Controls\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}controls-\allowbreak{}results.\allowbreak{}json}}.}
+\end{ssicard}
+\begin{ssicard}{T13/\allowbreak{}T25 /\allowbreak{} SR-12, SR-17 /\allowbreak{} AT-15 — use controlled audit availability fixtures before and after a critical intent. Record operation state, durable contingency, resumption and matching/\allowbreak{}conflicting event-ID receipts.}
+\cardfield{Pass and fail criteria}{Pass if no success is unaudited, the contingency survives restart and is validated before resumption, and conflicting IDs produce an incident. Fail on loss, silent conflict or premature success.}
+\cardfield{Evidence}{Transactional tests support a subset. Complete E2E case unexecuted.}
+\end{ssicard}
+\begin{ssicard}{T16 /\allowbreak{} SR-10, SR-12 /\allowbreak{} AT-08, AT-15 — control verifier clock, phase completion, checkpoint visibility and monitor heartbeat.}
+\cardfield{Pass and fail criteria}{Pass if the visible health state changes and alerts identify the stale checkpoint, unmatched intent and missing monitor within configured intervals. Fail if silence is reported as healthy.}
+\cardfield{Evidence}{Complete timed acceptance case unexecuted.}
+\end{ssicard}
 
 
 Evidence review\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}EVIDENCE-\allowbreak{}REVIEW.\allowbreak{}md}} · Threat scenarios\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}02-\allowbreak{}requirements-\allowbreak{}threat-\allowbreak{}model/\allowbreak{}REPORT.\allowbreak{}md}}
@@ -242,8 +403,8 @@ Evidence review\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables
 For assumptions, objectives and residual risks, see Deliverable 2 section 5. For the mechanism names and rationale, see Deliverable 3 sections 1 and 8.
 
 
-{\small
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.086\linewidth}>{\raggedright\arraybackslash}p{0.283\linewidth}>{\raggedright\arraybackslash}p{0.251\linewidth}>{\raggedright\arraybackslash}p{0.238\linewidth}}
+{\footnotesize
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.079\linewidth}>{\raggedright\arraybackslash}p{0.273\linewidth}>{\raggedright\arraybackslash}p{0.249\linewidth}>{\raggedright\arraybackslash}p{0.302\linewidth}}
 \tablestart
 \tableheader{Threat} & \tableheader{Requirements} & \tableheader{Mechanisms and tests} & \tableheader{Negative assertion} \\
 \tablemid
@@ -285,7 +446,7 @@ The final evidence is listed below; Appendix B keeps the earlier collections for
 \end{itemize}
 
 
-\section{Conclusion and remaining work}
+\section{Conclusion}
 
 
 The plan defines 27 test scenarios that cover every functional requirement, every security requirement and every attack scenario of Deliverable 2. The executed tests show that the main guarantees hold in the demonstration environment: content and filenames reach the server only encrypted; tampered content is rejected before decryption; a collective file opens with \texttt{k} distinct approvals and never with fewer; deletion destroys the per-file KE and stays blocked rather than reporting false success when OpenBao or MinIO fail; logins reject replayed callbacks and challenges; and the audit verifier detects modified, missing, reordered and forked history.
@@ -304,6 +465,17 @@ The remaining work, in order of priority:
 
 
 Daniel's audit procedures and the remaining handoff are recorded in the handoff\footnote{Repository file: \texttt{docs/\allowbreak{}sprints/\allowbreak{}DANIEL-\allowbreak{}HANDOFF.\allowbreak{}md}}.
+
+
+\section*{References}\addcontentsline{toc}{section}{References}
+
+\begin{itemize}
+\item P. R. M. Inácio, Computer Systems Security, Lecture 9 (requirements, attacker modelling and validation), UBI, 2026/\allowbreak{}27.
+\item Deliverable 2 of this project: functional and security requirements (FR, SR) and attack scenarios (AT).
+\item Deliverable 3 of this project: security mechanisms (M-01 to M-11).
+\item OWASP Foundation, \emph{Web Security Testing Guide}, version 4.2, https:/\allowbreak{}/\allowbreak{}owasp.org/\allowbreak{}www-project-web-security-testing-guide/\allowbreak{}
+\item Evidence index of the final collection: evidence/\allowbreak{}2026-12-03/\allowbreak{}INDEX.md\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}03/\allowbreak{}INDEX.\allowbreak{}md}}
+\end{itemize}
 
 
 \appendix
@@ -684,27 +856,58 @@ The 2026-11-30 evidence collection\footnote{Repository file: \texttt{docs/\allow
 The evidence review\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}EVIDENCE-\allowbreak{}REVIEW.\allowbreak{}md}} explains how the December runs supersede these. Earlier attempts that contained a failure (for example the first logout replay check, later traced to the test harness) are kept but do not count as evidence for the final flow.
 
 
-{\small
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.295\linewidth}>{\raggedright\arraybackslash}p{0.295\linewidth}>{\raggedright\arraybackslash}p{0.295\linewidth}}
-\tablestart
-\tableheader{Evidence /\allowbreak{} recorded scope} & \tableheader{Recorded result} & \tableheader{What it does not establish} \\
-\tablemid
-\endhead
-Crypto integration, 2026-11-27\footnote{Repository file: \texttt{docs/\allowbreak{}reviews/\allowbreak{}CRYPTO-\allowbreak{}INTEGRATION-\allowbreak{}2026-\allowbreak{}11-\allowbreak{}27.\allowbreak{}md}} & 36 frontend Node tests, seven pre-fix failures reproduced, then actual JS upload output accepted by Python schemas/\allowbreak{}JCS/\allowbreak{}hash/\allowbreak{}signature verification; 291 offline backend tests and 24 subtests passed. & Real browser/\allowbreak{}API orchestration, complete sharing/\allowbreak{}deletion, audited production Shamir or independently accepted password/\allowbreak{}KDF parameters. PostgreSQL modules were not rerun for this frontend-only source increment. \\
-Lifecycle workers and read path, 2026-11-27 (\texttt{backend/\allowbreak{}tests/\allowbreak{}test\_\allowbreak{}file\_\allowbreak{}lifecycle\_\allowbreak{}workers.\allowbreak{}py}, \texttt{test\_\allowbreak{}owner\_\allowbreak{}file\_\allowbreak{}service.\allowbreak{}py}, \texttt{test\_\allowbreak{}kms\_\allowbreak{}workloads.\allowbreak{}py}, \texttt{test\_\allowbreak{}audit\_\allowbreak{}checkpoints.\allowbreak{}py}) & 382 backend tests and 25 subtests passed with disposable PostgreSQL 17; Alembic upgrade/\allowbreak{}downgrade/\allowbreak{}upgrade passed. Covers provisioner scope and retry spacing, full owner-only deletion with audit order, unconfirmed KE destruction and cleanup, stale leases, wrong owner, audit failure, tampered stored artifacts and paginated listing. & Real KMS/\allowbreak{}storage (doubles used), collective deletion, the signed deletion request/\allowbreak{}route, T25 or T27. \\
-Real-service E2E, 2026-11-27 (\texttt{infra/\allowbreak{}e2e-\allowbreak{}owner-\allowbreak{}flow.\allowbreak{}py}) & 21/\allowbreak{}21 checks against real disposable PostgreSQL, MinIO (TLS) and OpenBao (TLS) with the real migrations, restricted grants and workload policies: partial T01 (API-level), T04 (cross-user), T06/\allowbreak{}T11-adjacent CSRF denial, T09/\allowbreak{}T26 owner-only deletion, T17 (web role cannot advance deletion). Found and fixed a privilege bug. & Browser crypto, OIDC login, tampering through the UI, restore/\allowbreak{}backup (T10), collective sharing/\allowbreak{}deletion. \\
-Isolated file deployment, 2026-11-27 (infra/\allowbreak{}FILE-DEMO.md\footnote{Repository file: \texttt{infra/\allowbreak{}FILE-\allowbreak{}DEMO.\allowbreak{}md}}) & Through the HTTPS ingress: upload 202 → provisioner → 201, byte-identical download, test files not served; deletion requested by the web role completed to \texttt{DELETED} by the deleter container. & Same browser/\allowbreak{}OIDC limits; a single-share demo OpenBao is not the project custody model. \\
-Live file deployment scenarios, 2026-11-29 (\texttt{infra/\allowbreak{}file-\allowbreak{}demo.\allowbreak{}py scenario envelopes} /\allowbreak{} \texttt{worm}) & \textbf{Envelopes:} three participants' RSA-encrypted shares Transit-protected under one file KE. Each unwraps only its own; one envelope presented as another participant's is refused by OpenBao; after the deleter destroys the KE, 3/\allowbreak{}3 envelopes are unreadable. \textbf{WORM anchor:} a signed-checkpoint placeholder is written once; rewriting is refused. The MinIO administrator's delete, governance-bypass delete and retention shortening are all refused ("Object is WORM protected"); the original bytes are intact. Backend suite: 404 passed, including the deletion provisioning-grace and KE re-confirmation tests. & That run did not cover real sharing routes/\allowbreak{}quorum or signed checkpoint verification. Later scoped evidence appears above. \\
-Backend completion, 2026-11-27\footnote{Repository file: \texttt{docs/\allowbreak{}reviews/\allowbreak{}BACKEND-\allowbreak{}COMPLETION-\allowbreak{}VALIDATION-\allowbreak{}2026-\allowbreak{}11-\allowbreak{}27.\allowbreak{}md}} & 355 backend tests and 24 subtests passed with disposable PostgreSQL, including auth/\allowbreak{}session tests, concurrency, atomic audit rollback and actual secure-table grants; fresh Alembic upgrade and Linux image build passed. & Live Authentik/\allowbreak{}browser flow, real MinIO/\allowbreak{}OpenBao orchestration, provisioner handoff, sharing/\allowbreak{}deletion or independent human acceptance. \\
-Storage adapter record, 2026-11-25\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}fabio-\allowbreak{}interactions/\allowbreak{}2026-\allowbreak{}11-\allowbreak{}25-\allowbreak{}storage-\allowbreak{}adapter.\allowbreak{}md}} & 14 isolated tests; recorded real restricted MinIO synthetic put/\allowbreak{}get/\allowbreak{}duplicate/\allowbreak{}delete checks. & Browser encryption, user auth, persistent upload orchestration or full T01. \\
-Benedita's Contract branch record, 2026-11-25 & 21 schema/\allowbreak{}owner-policy tests recorded at Contract 67562b6; modules are also in main's later test aggregate. & Signature verification, streaming parser, OIDC, ORM or complete T04/\allowbreak{}T20. \\
-Upload recovery record, 2026-11-26\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}fabio-\allowbreak{}interactions/\allowbreak{}2026-\allowbreak{}11-\allowbreak{}26-\allowbreak{}upload-\allowbreak{}recovery.\allowbreak{}md}} & 23 coordinator recovery cases with simulated interfaces, within the historical 97-test aggregate. & Real database locking/\allowbreak{}transactions, KMS/\allowbreak{}S3 crash recovery or full T14/\allowbreak{}T19. \\
-Branch review, 2026-11-27\footnote{Repository file: \texttt{docs/\allowbreak{}history/\allowbreak{}reviews/\allowbreak{}BRANCH-\allowbreak{}REVIEW-\allowbreak{}2026-\allowbreak{}11-\allowbreak{}27.\allowbreak{}md}} & Main: 103 backend tests plus 20 subtests; 66 infrastructure tests. Original crypto encoding failed syntax, with additional limited copied-source diagnostics. & An integrated backend/\allowbreak{}browser workflow; teammate DB-dependent tests were not run in that review. \\
-CI evidence, 2026-11-27\footnote{Repository file: \texttt{security/\allowbreak{}CI.\allowbreak{}md}} & Fresh backend dependencies passed 103 tests plus 20 subtests; 23 security tests ran, 22 passed/\allowbreak{}one Windows symlink skip; six Node gate fixtures passed; lint/\allowbreak{}static checks and dependency consistency passed. Audits reported no known vulnerabilities at that time. & GitHub/\allowbreak{}Linux/\allowbreak{}PostgreSQL service execution, required-check enforcement, complete application JS/\allowbreak{}crypto tests or absence of all vulnerabilities. \\
-Same CI evidence & Gitleaks history scan: 30 commits, no findings; temporary Git-selected current source scan: no findings. The real scoped-exception positive/\allowbreak{}negative tests ran. & Secrets outside scanned Git content or assurance that credentials leaked elsewhere never existed. \\
-OpenBao recovery record\footnote{Repository file: \texttt{docs/\allowbreak{}history/\allowbreak{}planning/\allowbreak{}OPENBAO-\allowbreak{}RECOVERY-\allowbreak{}PLAN.\allowbreak{}md}} and custody record\footnote{Repository file: \texttt{docs/\allowbreak{}operations/\allowbreak{}OPENBAO-\allowbreak{}CUSTODY-\allowbreak{}RECORD.\allowbreak{}md}} & Historical recovery/\allowbreak{}retirement evidence is documented; independent custody is explicitly incomplete. & Fresh live state, human distribution of shares or full T10 restore/\allowbreak{}destruction coverage. \\
-\tableend
-\end{longtable}}
+\begin{ssicard}{Crypto integration, 2026-11-27\footnote{Repository file: \texttt{docs/\allowbreak{}reviews/\allowbreak{}CRYPTO-\allowbreak{}INTEGRATION-\allowbreak{}2026-\allowbreak{}11-\allowbreak{}27.\allowbreak{}md}}}
+\cardfield{Recorded result}{36 frontend Node tests, seven pre-fix failures reproduced, then actual JS upload output accepted by Python schemas/\allowbreak{}JCS/\allowbreak{}hash/\allowbreak{}signature verification; 291 offline backend tests and 24 subtests passed.}
+\cardfield{What it does not establish}{Real browser/\allowbreak{}API orchestration, complete sharing/\allowbreak{}deletion, audited production Shamir or independently accepted password/\allowbreak{}KDF parameters. PostgreSQL modules were not rerun for this frontend-only source increment.}
+\end{ssicard}
+\begin{ssicard}{Lifecycle workers and read path, 2026-11-27 (\texttt{backend/\allowbreak{}tests/\allowbreak{}test\_\allowbreak{}file\_\allowbreak{}lifecycle\_\allowbreak{}workers.\allowbreak{}py}, \texttt{test\_\allowbreak{}owner\_\allowbreak{}file\_\allowbreak{}service.\allowbreak{}py}, \texttt{test\_\allowbreak{}kms\_\allowbreak{}workloads.\allowbreak{}py}, \texttt{test\_\allowbreak{}audit\_\allowbreak{}checkpoints.\allowbreak{}py})}
+\cardfield{Recorded result}{382 backend tests and 25 subtests passed with disposable PostgreSQL 17; Alembic upgrade/\allowbreak{}downgrade/\allowbreak{}upgrade passed. Covers provisioner scope and retry spacing, full owner-only deletion with audit order, unconfirmed KE destruction and cleanup, stale leases, wrong owner, audit failure, tampered stored artifacts and paginated listing.}
+\cardfield{What it does not establish}{Real KMS/\allowbreak{}storage (doubles used), collective deletion, the signed deletion request/\allowbreak{}route, T25 or T27.}
+\end{ssicard}
+\begin{ssicard}{Real-service E2E, 2026-11-27 (\texttt{infra/\allowbreak{}e2e-\allowbreak{}owner-\allowbreak{}flow.\allowbreak{}py})}
+\cardfield{Recorded result}{21/\allowbreak{}21 checks against real disposable PostgreSQL, MinIO (TLS) and OpenBao (TLS) with the real migrations, restricted grants and workload policies: partial T01 (API-level), T04 (cross-user), T06/\allowbreak{}T11-adjacent CSRF denial, T09/\allowbreak{}T26 owner-only deletion, T17 (web role cannot advance deletion). Found and fixed a privilege bug.}
+\cardfield{What it does not establish}{Browser crypto, OIDC login, tampering through the UI, restore/\allowbreak{}backup (T10), collective sharing/\allowbreak{}deletion.}
+\end{ssicard}
+\begin{ssicard}{Isolated file deployment, 2026-11-27 (infra/\allowbreak{}FILE-DEMO.md\footnote{Repository file: \texttt{infra/\allowbreak{}FILE-\allowbreak{}DEMO.\allowbreak{}md}})}
+\cardfield{Recorded result}{Through the HTTPS ingress: upload 202 → provisioner → 201, byte-identical download, test files not served; deletion requested by the web role completed to \texttt{DELETED} by the deleter container.}
+\cardfield{What it does not establish}{Same browser/\allowbreak{}OIDC limits; a single-share demo OpenBao is not the project custody model.}
+\end{ssicard}
+\begin{ssicard}{Live file deployment scenarios, 2026-11-29 (\texttt{infra/\allowbreak{}file-\allowbreak{}demo.\allowbreak{}py scenario envelopes} /\allowbreak{} \texttt{worm})}
+\cardfield{Recorded result}{\textbf{Envelopes:} three participants' RSA-encrypted shares Transit-protected under one file KE. Each unwraps only its own; one envelope presented as another participant's is refused by OpenBao; after the deleter destroys the KE, 3/\allowbreak{}3 envelopes are unreadable. \textbf{WORM anchor:} a signed-checkpoint placeholder is written once; rewriting is refused. The MinIO administrator's delete, governance-bypass delete and retention shortening are all refused ("Object is WORM protected"); the original bytes are intact. Backend suite: 404 passed, including the deletion provisioning-grace and KE re-confirmation tests.}
+\cardfield{What it does not establish}{That run did not cover real sharing routes/\allowbreak{}quorum or signed checkpoint verification. Later scoped evidence appears above.}
+\end{ssicard}
+\begin{ssicard}{Backend completion, 2026-11-27\footnote{Repository file: \texttt{docs/\allowbreak{}reviews/\allowbreak{}BACKEND-\allowbreak{}COMPLETION-\allowbreak{}VALIDATION-\allowbreak{}2026-\allowbreak{}11-\allowbreak{}27.\allowbreak{}md}}}
+\cardfield{Recorded result}{355 backend tests and 24 subtests passed with disposable PostgreSQL, including auth/\allowbreak{}session tests, concurrency, atomic audit rollback and actual secure-table grants; fresh Alembic upgrade and Linux image build passed.}
+\cardfield{What it does not establish}{Live Authentik/\allowbreak{}browser flow, real MinIO/\allowbreak{}OpenBao orchestration, provisioner handoff, sharing/\allowbreak{}deletion or independent human acceptance.}
+\end{ssicard}
+\begin{ssicard}{Storage adapter record, 2026-11-25\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}fabio-\allowbreak{}interactions/\allowbreak{}2026-\allowbreak{}11-\allowbreak{}25-\allowbreak{}storage-\allowbreak{}adapter.\allowbreak{}md}}}
+\cardfield{Recorded result}{14 isolated tests; recorded real restricted MinIO synthetic put/\allowbreak{}get/\allowbreak{}duplicate/\allowbreak{}delete checks.}
+\cardfield{What it does not establish}{Browser encryption, user auth, persistent upload orchestration or full T01.}
+\end{ssicard}
+\begin{ssicard}{Benedita's Contract branch record, 2026-11-25}
+\cardfield{Recorded result}{21 schema/\allowbreak{}owner-policy tests recorded at Contract 67562b6; modules are also in main's later test aggregate.}
+\cardfield{What it does not establish}{Signature verification, streaming parser, OIDC, ORM or complete T04/\allowbreak{}T20.}
+\end{ssicard}
+\begin{ssicard}{Upload recovery record, 2026-11-26\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}05-\allowbreak{}ai-\allowbreak{}usage/\allowbreak{}fabio-\allowbreak{}interactions/\allowbreak{}2026-\allowbreak{}11-\allowbreak{}26-\allowbreak{}upload-\allowbreak{}recovery.\allowbreak{}md}}}
+\cardfield{Recorded result}{23 coordinator recovery cases with simulated interfaces, within the historical 97-test aggregate.}
+\cardfield{What it does not establish}{Real database locking/\allowbreak{}transactions, KMS/\allowbreak{}S3 crash recovery or full T14/\allowbreak{}T19.}
+\end{ssicard}
+\begin{ssicard}{Branch review, 2026-11-27\footnote{Repository file: \texttt{docs/\allowbreak{}history/\allowbreak{}reviews/\allowbreak{}BRANCH-\allowbreak{}REVIEW-\allowbreak{}2026-\allowbreak{}11-\allowbreak{}27.\allowbreak{}md}}}
+\cardfield{Recorded result}{Main: 103 backend tests plus 20 subtests; 66 infrastructure tests. Original crypto encoding failed syntax, with additional limited copied-source diagnostics.}
+\cardfield{What it does not establish}{An integrated backend/\allowbreak{}browser workflow; teammate DB-dependent tests were not run in that review.}
+\end{ssicard}
+\begin{ssicard}{CI evidence, 2026-11-27\footnote{Repository file: \texttt{security/\allowbreak{}CI.\allowbreak{}md}}}
+\cardfield{Recorded result}{Fresh backend dependencies passed 103 tests plus 20 subtests; 23 security tests ran, 22 passed/\allowbreak{}one Windows symlink skip; six Node gate fixtures passed; lint/\allowbreak{}static checks and dependency consistency passed. Audits reported no known vulnerabilities at that time.}
+\cardfield{What it does not establish}{GitHub/\allowbreak{}Linux/\allowbreak{}PostgreSQL service execution, required-check enforcement, complete application JS/\allowbreak{}crypto tests or absence of all vulnerabilities.}
+\end{ssicard}
+\begin{ssicard}{Same CI evidence}
+\cardfield{Recorded result}{Gitleaks history scan: 30 commits, no findings; temporary Git-selected current source scan: no findings. The real scoped-exception positive/\allowbreak{}negative tests ran.}
+\cardfield{What it does not establish}{Secrets outside scanned Git content or assurance that credentials leaked elsewhere never existed.}
+\end{ssicard}
+\begin{ssicard}{OpenBao recovery record\footnote{Repository file: \texttt{docs/\allowbreak{}history/\allowbreak{}planning/\allowbreak{}OPENBAO-\allowbreak{}RECOVERY-\allowbreak{}PLAN.\allowbreak{}md}} and custody record\footnote{Repository file: \texttt{docs/\allowbreak{}operations/\allowbreak{}OPENBAO-\allowbreak{}CUSTODY-\allowbreak{}RECORD.\allowbreak{}md}}}
+\cardfield{Recorded result}{Historical recovery/\allowbreak{}retirement evidence is documented; independent custody is explicitly incomplete.}
+\cardfield{What it does not establish}{Fresh live state, human distribution of shares or full T10 restore/\allowbreak{}destruction coverage.}
+\end{ssicard}
 
 
 Counts are overlapping historical snapshots and must not be added together as independent test totals. Dependency deprecation warnings and the Windows symlink skip remain visible limitations. The later crypto import activates the crypto gate; earlier NOT APPLICABLE results describe the preceding source snapshot, not passed application cryptography tests.
@@ -715,8 +918,8 @@ Counts are overlapping historical snapshots and must not be added together as in
 Each new execution is recorded with the fields below.
 
 
-{\small
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.487\linewidth}>{\raggedright\arraybackslash}p{0.427\linewidth}}
+{\footnotesize
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.507\linewidth}>{\raggedright\arraybackslash}p{0.432\linewidth}}
 \tablestart
 \tableheader{Field} & \tableheader{Recorded value} \\
 \tablemid

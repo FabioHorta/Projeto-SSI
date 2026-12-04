@@ -2,10 +2,38 @@
 
 **Project:** Perdeu-se na Cloud — Secure Cloud File Storage with Advanced Sharing  
 **Course:** Computer Systems Security, University of Beira Interior, 2026/27  
-**Coordinator:** Benedita; contributors: Fábio and Chloe, with specialist input from the team  
-**Version:** 2026-12-04.
+**Coordinator:** Benedita  
+**Contributors:** Fábio, Chloe  
+**Version:** 2026-12-04
 
 **AI usage declaration:** Benedita used ChatGPT and OpenAI Codex to develop and critically review the architectural decisions and to prepare, translate and consolidate this revision. Fábio used Codex to consolidate the earlier draft from the assignment, team decisions and repository documentation. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document ([record](../05-ai-usage/fabio-interactions/2026-11-27-claude-code-session.md)). Fábio also used OpenAI Codex to write up Daniel's audit and validation analysis ([record](../05-ai-usage/2026-12-01-daniel-documentation-review.md)). This document is not evidence of independent human review. The interactions, limitations and remaining reviews are described in [Deliverable 5](../05-ai-usage/REPORT.md).
+
+## List of Abbreviations
+
+| Term | Meaning |
+| --- | --- |
+| AAD | Additional authenticated data: context (file ID, revision, purpose) bound to a ciphertext without being encrypted |
+| AES-GCM | AES in Galois/Counter Mode: authenticated encryption giving confidentiality and integrity |
+| CSRF | Cross-site request forgery: a foreign page making requests with the user's session |
+| DEK | Data encryption key: random AES-256 key generated in the browser for one file |
+| ECDSA | Elliptic-curve digital signature algorithm (P-256), used for manifests, approvals, challenges and checkpoints |
+| IDOR | Insecure direct object reference: accessing another user's resource by changing its identifier |
+| IdP | Identity provider (Authentik), which authenticates institutional users |
+| JCS | JSON canonicalisation scheme (RFC 8785): identical bytes for signing in JavaScript and Python |
+| KE | Per-file key-encryption key held in OpenBao; destroying it makes the file unrecoverable (crypto-shredding) |
+| KMS | Key-management service (OpenBao Transit in this project) |
+| MFA | Multi-factor authentication |
+| OIDC / PKCE | OpenID Connect login delegated to the identity provider / proof key that binds the login to the browser that started it |
+| PBKDF2 | Password-based key derivation function protecting the browser key vault |
+| RSA-OAEP | RSA encryption with optimal asymmetric padding, used to wrap a DEK or share for one user |
+| S3 / MinIO | Object-storage interface / the self-hosted S3-compatible server that holds the ciphertext |
+| SHA-256 | Cryptographic hash function used for integrity digests and the audit chain |
+| Shamir (k-of-n) | Secret sharing in which any `k` of `n` shares rebuild the DEK and fewer reveal nothing |
+| STRIDE | Threat categories: spoofing, tampering, repudiation, information disclosure, denial of service, elevation of privilege |
+| TLS | Transport Layer Security, the protocol behind HTTPS |
+| WORM / Object Lock | Write once, read many: storage that refuses changes or deletion during a retention period |
+| XSS | Cross-site scripting: injecting script into a page through untrusted text |
+| FR / SR / AT / T / M | Functional requirement, security requirement, attack scenario, test and mechanism identifiers used across Deliverables 2–4 |
 
 ## 1. Context, objectives and scope
 
@@ -39,25 +67,6 @@ The rest of this report and of Deliverables 2–4 uses one scenario, taken from 
 Each of these needs maps to one assignment requirement: storing without exposure (R-A), destroying (R-B), the 3-of-3 annex (R-C), the two kinds of login (R-D) and the audit log (R-E). The application screens below show these steps as they ran in the final demonstration.
 
 ![Fábio's view after login: his own encrypted file with the "Decrypt and download" and "Delete (crypto-shredding)" actions, and the forms for direct and collective (k-of-n) sharing. The status line confirms that signature, hashes and GCM tags were verified before release.](../04-validation-plan/evidence/2026-12-01-final-demo/04-owner-upload-download.png)
-
-### 1.3 Abbreviations
-
-| Term | Meaning |
-| --- | --- |
-| AAD | Additional authenticated data: context (file ID, revision, purpose) bound to a ciphertext without being encrypted |
-| AES-GCM | AES in Galois/Counter Mode: authenticated encryption giving confidentiality and integrity |
-| DEK | Data encryption key: random AES-256 key generated in the browser for one file |
-| KE | Per-file key-encryption key held in OpenBao; destroying it makes the file unrecoverable (crypto-shredding) |
-| KMS | Key-management service (OpenBao Transit in this project) |
-| RSA-OAEP | RSA encryption with optimal asymmetric padding, used to wrap a DEK or share for one user |
-| ECDSA | Elliptic-curve digital signature algorithm (P-256), used for manifests, approvals, challenges and checkpoints |
-| PBKDF2 | Password-based key derivation function protecting the browser key vault |
-| Shamir (k-of-n) | Secret sharing in which any `k` of `n` shares rebuild the DEK and fewer reveal nothing |
-| OIDC / PKCE | OpenID Connect login delegated to the identity provider / proof key that binds the login to the browser that started it |
-| CSRF | Cross-site request forgery: a foreign page making requests with the user's session |
-| JCS | JSON canonicalisation scheme (RFC 8785): identical bytes for signing in JavaScript and Python |
-| WORM / Object Lock | Write once, read many: storage that refuses changes or deletion during a retention period |
-| FR / SR / AT / T / M | Functional requirement, security requirement, attack scenario, test and mechanism identifiers used across Deliverables 2–4 |
 
 ## 2. Assignment requirements
 

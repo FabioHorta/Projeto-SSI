@@ -1,11 +1,47 @@
 \documentclass{ssi-report}
 \deliverable{3}{Security Technologies, Mechanisms and Protocols}
-\metaitem{Project}{Perdeu-se na Cloud}
-\metaitem{Coordinator}{Alessandra; contributors: Fábio, Matilde and Daniel}
-\metaitem{Version}{2026-12-04.}
+\metaitem{Project}{Perdeu-se na Cloud — Secure Cloud File Storage with Advanced Sharing}
+\metaitem{Course}{Computer Systems Security, University of Beira Interior, 2026/\allowbreak{}27}
+\metaitem{Coordinator}{Alessandra}
+\metaitem{Contributors}{Fábio, Matilde, Daniel}
+\metaitem{Version}{2026-12-04}
 \aideclaration{Fábio used Codex to consolidate this mechanism analysis from team decisions and technical documentation. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document. It does not establish that the described controls are all implemented or independently reviewed. See Deliverable 5. Fábio also used OpenAI Codex to write up Daniel's audit and validation analysis.}
 \begin{document}
 \makereporttitle
+
+\section*{List of Abbreviations}\addcontentsline{toc}{section}{List of Abbreviations}
+
+{\footnotesize
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.139\linewidth}>{\raggedright\arraybackslash}p{0.800\linewidth}}
+\tablestart
+\tableheader{Term} & \tableheader{Meaning} \\
+\tablemid
+\endhead
+AAD & Additional authenticated data: context (file ID, revision, purpose) bound to a ciphertext without being encrypted \\
+AES-GCM & AES in Galois/\allowbreak{}Counter Mode: authenticated encryption giving confidentiality and integrity \\
+CSRF & Cross-site request forgery: a foreign page making requests with the user's session \\
+DEK & Data encryption key: random AES-256 key generated in the browser for one file \\
+ECDSA & Elliptic-curve digital signature algorithm (P-256), used for manifests, approvals, challenges and checkpoints \\
+IDOR & Insecure direct object reference: accessing another user's resource by changing its identifier \\
+IdP & Identity provider (Authentik), which authenticates institutional users \\
+JCS & JSON canonicalisation scheme (RFC 8785): identical bytes for signing in JavaScript and Python \\
+KE & Per-file key-encryption key held in OpenBao; destroying it makes the file unrecoverable (crypto-shredding) \\
+KMS & Key-management service (OpenBao Transit in this project) \\
+MFA & Multi-factor authentication \\
+OIDC /\allowbreak{} PKCE & OpenID Connect login delegated to the identity provider /\allowbreak{} proof key that binds the login to the browser that started it \\
+PBKDF2 & Password-based key derivation function protecting the browser key vault \\
+RSA-OAEP & RSA encryption with optimal asymmetric padding, used to wrap a DEK or share for one user \\
+S3 /\allowbreak{} MinIO & Object-storage interface /\allowbreak{} the self-hosted S3-compatible server that holds the ciphertext \\
+SHA-256 & Cryptographic hash function used for integrity digests and the audit chain \\
+Shamir (k-of-n) & Secret sharing in which any \texttt{k} of \texttt{n} shares rebuild the DEK and fewer reveal nothing \\
+STRIDE & Threat categories: spoofing, tampering, repudiation, information disclosure, denial of service, elevation of privilege \\
+TLS & Transport Layer Security, the protocol behind HTTPS \\
+WORM /\allowbreak{} Object Lock & Write once, read many: storage that refuses changes or deletion during a retention period \\
+XSS & Cross-site scripting: injecting script into a page through untrusted text \\
+FR /\allowbreak{} SR /\allowbreak{} AT /\allowbreak{} T /\allowbreak{} M & Functional requirement, security requirement, attack scenario, test and mechanism identifiers used across Deliverables 2–4 \\
+\tableend
+\end{longtable}}
+
 
 \section{Mechanism selection and traceability}
 
@@ -13,8 +49,8 @@
 Each mechanism (M-01 to M-11) is listed with the security requirements of Deliverable 2 it satisfies and the section that specifies it.
 
 
-{\small
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.147\linewidth}>{\raggedright\arraybackslash}p{0.370\linewidth}>{\raggedright\arraybackslash}p{0.369\linewidth}}
+{\footnotesize
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.112\linewidth}>{\raggedright\arraybackslash}p{0.294\linewidth}>{\raggedright\arraybackslash}p{0.515\linewidth}}
 \tablestart
 \tableheader{Mechanism} & \tableheader{Requirements} & \tableheader{Design and boundary} \\
 \tablemid
@@ -37,8 +73,8 @@ M-11 & SR-06/\allowbreak{}SR-07/\allowbreak{}SR-11/\allowbreak{}SR-12/\allowbrea
 \subsection{Cryptographic parameters}
 
 
-{\small
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.159\linewidth}>{\raggedright\arraybackslash}p{0.258\linewidth}>{\raggedright\arraybackslash}p{0.270\linewidth}>{\raggedright\arraybackslash}p{0.171\linewidth}}
+{\footnotesize
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.165\linewidth}>{\raggedright\arraybackslash}p{0.281\linewidth}>{\raggedright\arraybackslash}p{0.257\linewidth}>{\raggedright\arraybackslash}p{0.200\linewidth}}
 \tablestart
 \tableheader{Purpose} & \tableheader{Algorithm and parameters} & \tableheader{Implementation} & \tableheader{Reason for the choice} \\
 \tablemid
@@ -338,8 +374,8 @@ The assignment requires alignment with taught cryptographic mechanisms and justi
 Verified course references from the supplied theoretical PDFs (page numbers refer to PDF pages):
 
 
-{\small
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.183\linewidth}>{\raggedright\arraybackslash}p{0.358\linewidth}>{\raggedright\arraybackslash}p{0.345\linewidth}}
+{\footnotesize
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.181\linewidth}>{\raggedright\arraybackslash}p{0.329\linewidth}>{\raggedright\arraybackslash}p{0.411\linewidth}}
 \tablestart
 \tableheader{Course source} & \tableheader{Relevant foundation} & \tableheader{Application /\allowbreak{} limit} \\
 \tablemid
@@ -359,5 +395,18 @@ These course files remain in the user-supplied materials; they are not redistrib
 
 
 Every security requirement of Deliverable 2 is covered by at least one mechanism (M-01 to M-11). Confidentiality rests on browser-side AES-256-GCM with RSA-OAEP key wrapping; the threshold rests on Shamir shares that are never combined on the server; deletion rests on destroying the per-file KE in OpenBao; identity rests on OIDC with PKCE and on ECDSA proof of possession; auditability rests on a SHA-256 chain with signed checkpoints stored outside the application. All primitives come from the Web Crypto API, maintained Python libraries or a reviewed Shamir library; the team wrote no cryptographic primitive for the production path. The weakest points are PBKDF2 against offline guessing of weak vault passwords, trust in the delivered JavaScript, and custody of KMS backups.
+
+
+\section*{References}\addcontentsline{toc}{section}{References}
+
+\begin{itemize}
+\item P. R. M. Inácio, Computer Systems Security lecture notes, Lectures 2, 4, 5 and 9, UBI, 2026/\allowbreak{}27.
+\item W3C, \emph{Web Cryptography API}, https:/\allowbreak{}/\allowbreak{}www.w3.org/\allowbreak{}TR/\allowbreak{}webcrypto/\allowbreak{}
+\item A. Rundgren, B. Jordan, S. Erdtman, \emph{JSON Canonicalization Scheme (JCS)}, RFC 8785, https:/\allowbreak{}/\allowbreak{}www.rfc-editor.org/\allowbreak{}rfc/\allowbreak{}rfc8785.html
+\item OpenID Foundation, \emph{OpenID Connect Core 1.0}, https:/\allowbreak{}/\allowbreak{}openid.net/\allowbreak{}specs/\allowbreak{}openid-connect-core-1\_0.html
+\item A. Shamir, "How to share a secret", \emph{Communications of the ACM}, 22(11), 1979.
+\item OpenBao, \emph{Transit secrets engine}, https:/\allowbreak{}/\allowbreak{}openbao.org/\allowbreak{}docs/\allowbreak{}secrets/\allowbreak{}transit/\allowbreak{}
+\item Supabase, \emph{Storage access control}, https:/\allowbreak{}/\allowbreak{}supabase.com/\allowbreak{}docs/\allowbreak{}guides/\allowbreak{}storage/\allowbreak{}security/\allowbreak{}access-control
+\end{itemize}
 
 \end{document}

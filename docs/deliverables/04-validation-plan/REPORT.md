@@ -1,10 +1,39 @@
 # Deliverable 4 — Security Testing and Validation Plan
 
-**Project:** Perdeu-se na Cloud  
-**Coordinator:** Daniel; supporting owners: Alessandra and Matilde; infrastructure evidence: Fábio  
-**Version:** 2026-12-04.
+**Project:** Perdeu-se na Cloud — Secure Cloud File Storage with Advanced Sharing  
+**Course:** Computer Systems Security, University of Beira Interior, 2026/27  
+**Coordinator:** Daniel  
+**Contributors:** Alessandra, Matilde, Fábio  
+**Version:** 2026-12-04
 
 **AI usage declaration:** Fábio used Codex to consolidate planned validation and recorded test evidence. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document ([record](../05-ai-usage/fabio-interactions/2026-11-27-claude-code-session.md)). Procedures and expectations are plans; observations have a separate evidence reference. Fábio also used OpenAI Codex to write up Daniel's audit and validation analysis ([record](../05-ai-usage/2026-12-01-daniel-documentation-review.md)). See [Deliverable 5](../05-ai-usage/REPORT.md).
+
+## List of Abbreviations
+
+| Term | Meaning |
+| --- | --- |
+| AAD | Additional authenticated data: context (file ID, revision, purpose) bound to a ciphertext without being encrypted |
+| AES-GCM | AES in Galois/Counter Mode: authenticated encryption giving confidentiality and integrity |
+| CSRF | Cross-site request forgery: a foreign page making requests with the user's session |
+| DEK | Data encryption key: random AES-256 key generated in the browser for one file |
+| ECDSA | Elliptic-curve digital signature algorithm (P-256), used for manifests, approvals, challenges and checkpoints |
+| IDOR | Insecure direct object reference: accessing another user's resource by changing its identifier |
+| IdP | Identity provider (Authentik), which authenticates institutional users |
+| JCS | JSON canonicalisation scheme (RFC 8785): identical bytes for signing in JavaScript and Python |
+| KE | Per-file key-encryption key held in OpenBao; destroying it makes the file unrecoverable (crypto-shredding) |
+| KMS | Key-management service (OpenBao Transit in this project) |
+| MFA | Multi-factor authentication |
+| OIDC / PKCE | OpenID Connect login delegated to the identity provider / proof key that binds the login to the browser that started it |
+| PBKDF2 | Password-based key derivation function protecting the browser key vault |
+| RSA-OAEP | RSA encryption with optimal asymmetric padding, used to wrap a DEK or share for one user |
+| S3 / MinIO | Object-storage interface / the self-hosted S3-compatible server that holds the ciphertext |
+| SHA-256 | Cryptographic hash function used for integrity digests and the audit chain |
+| Shamir (k-of-n) | Secret sharing in which any `k` of `n` shares rebuild the DEK and fewer reveal nothing |
+| STRIDE | Threat categories: spoofing, tampering, repudiation, information disclosure, denial of service, elevation of privilege |
+| TLS | Transport Layer Security, the protocol behind HTTPS |
+| WORM / Object Lock | Write once, read many: storage that refuses changes or deletion during a retention period |
+| XSS | Cross-site scripting: injecting script into a page through untrusted text |
+| FR / SR / AT / T / M | Functional requirement, security requirement, attack scenario, test and mechanism identifiers used across Deliverables 2–4 |
 
 ## 1. Objective and interpretation of results
 
@@ -192,7 +221,7 @@ The final evidence is listed below; Appendix B keeps the earlier collections for
 - [Final controls run](evidence/2026-12-01-final-demo/controls-results.json): 17/17, including SR-18 and KMS/storage fault injection.
 - [Security probes](evidence/2026-12-01-complete-demo/89-security-probes.txt), [3-of-5](evidence/2026-12-01-complete-demo/90-shamir-3of5-exhaustive.txt), [audit reorder/fork](evidence/2026-12-01-complete-demo/91-audit-reorder-fork.txt) and [Supabase permissions](evidence/2026-12-01-supabase-checkpoints.md).
 
-## 6. Conclusion and remaining work
+## 6. Conclusion
 
 The plan defines 27 test scenarios that cover every functional requirement, every security requirement and every attack scenario of Deliverable 2. The executed tests show that the main guarantees hold in the demonstration environment: content and filenames reach the server only encrypted; tampered content is rejected before decryption; a collective file opens with `k` distinct approvals and never with fewer; deletion destroys the per-file KE and stays blocked rather than reporting false success when OpenBao or MinIO fail; logins reject replayed callbacks and challenges; and the audit verifier detects modified, missing, reordered and forked history.
 
@@ -205,6 +234,14 @@ The remaining work, in order of priority:
 5. Live revocation with re-encryption of a new revision (T08).
 
 Daniel's audit procedures and the remaining handoff are recorded in the [handoff](../../sprints/DANIEL-HANDOFF.md).
+
+## References
+
+- P. R. M. Inácio, Computer Systems Security, Lecture 9 (requirements, attacker modelling and validation), UBI, 2026/27.
+- Deliverable 2 of this project: functional and security requirements (FR, SR) and attack scenarios (AT).
+- Deliverable 3 of this project: security mechanisms (M-01 to M-11).
+- OWASP Foundation, *Web Security Testing Guide*, version 4.2, https://owasp.org/www-project-web-security-testing-guide/
+- Evidence index of the final collection: [evidence/2026-12-03/INDEX.md](evidence/2026-12-03/INDEX.md)
 
 ## Appendix A. Validation records by security requirement
 

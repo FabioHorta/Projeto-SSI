@@ -86,22 +86,45 @@ def table(lines, source):
     header, rows = split_row(lines[0]), [split_row(line) for line in lines[2:]]
     count = len(header)
     rows = [(row + [""] * count)[:count] for row in rows]
-    # Each column gets at least the width of its longest word (about 0.0135 of the line per character
-    # in \small), and the remaining width is shared in proportion to the amount of text.
-    usable = 0.97 - count * 0.028
+    # Tables whose cells are paragraphs read badly in narrow columns. The same rule applies to every
+    # report: a compact summary table (first column plus the short columns), then one card per row
+    # with the long columns as labelled fields.
+    def visible(text):
+        return re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
+    prose = sum(len(visible("".join(row[1:]))) for row in rows) / max(1, len(rows))
+    if count >= 3 and prose > 220:
+        short = [i for i in range(1, count)
+                 if sum(len(visible(r[i])) for r in rows) / max(1, len(rows)) < 40]
+        out = []
+        if short:
+            summary = [[header[0]] + [header[i] for i in short]] + [[r[0]] + [r[i] for i in short] for r in rows]
+            md = ["| " + " | ".join(summary[0]) + " |", "|" + " --- |" * len(summary[0])]
+            md += ["| " + " | ".join(c.replace("|", r"\|") for c in r) + " |" for r in summary[1:]]
+            out += table(md, source)
+        for row in rows:
+            out.append(r"\begin{ssicard}{" + inline(row[0], source) + "}")
+            out += [r"\cardfield{" + inline(header[i], source) + "}{" + inline(row[i], source) + "}"
+                    for i in range(1, count) if i not in short and row[i].strip()]
+            out.append(r"\end{ssicard}")
+        return out
+    # Each column gets at least the width of its longest word (about 0.0105 of the line per character
+    # in \footnotesize), and the remaining width is shared in proportion to the average amount of text
+    # per cell, so prose columns get room and short code/ID columns stay narrow.
+    usable = 0.975 - count * 0.018
     floors, weights = [], []
     for i in range(count):
         cells = [re.sub(r"[`*]", "", r[i]) for r in [header] + rows]
         longest_word = max((len(w) for c in cells for w in c.split()), default=1)
-        floors.append(min(0.3, 0.0135 * longest_word + 0.01))
-        weights.append(min(60, max(8, max(len(c) for c in cells))))
+        floors.append(min(0.25, 0.0105 * longest_word + 0.008))
+        body_cells = [re.sub(r"[`*]", "", r[i]) for r in rows] or cells
+        weights.append(max(4.0, sum(len(c) for c in body_cells) / len(body_cells)))
     spare = max(0.0, usable - sum(floors))
     shares = [spare * w / sum(weights) for w in weights]
     widths = [floor + share for floor, share in zip(floors, shares)]
     scale = usable / sum(widths)
     spec = "".join(r">{\raggedright\arraybackslash}p{%.3f\linewidth}" % (w * scale) for w in widths)
     head = " & ".join(r"\tableheader{" + inline(cell, source) + "}" for cell in header)
-    out = [r"{\small", r"\begin{longtable}{" + spec + "}", r"\tablestart", head + r" \\", r"\tablemid", r"\endhead"]
+    out = [r"{\footnotesize", r"\begin{longtable}{" + spec + "}", r"\tablestart", head + r" \\", r"\tablemid", r"\endhead"]
     out += [" & ".join(inline(cell, source) for cell in row) + r" \\" for row in rows]
     return out + [r"\tableend", r"\end{longtable}}"]
 
@@ -187,6 +210,12 @@ def convert(markdown, source, stem):
                 if r"\appendix" not in body:
                     body.append(r"\appendix")
                 body.append(r"\section{" + inline(a.group(1), source) + "}")
+                i += 1
+                continue
+            if command == "section" and m.group(2) in ("List of Abbreviations", "References"):
+                # Front/back matter: unnumbered, but listed in the contents.
+                heading = inline(m.group(2), source)
+                body.append(r"\section*{" + heading + r"}\addcontentsline{toc}{section}{" + heading + "}")
                 i += 1
                 continue
             body.append("\\" + command + "{" + inline(NUMBERING.sub("", m.group(2)), source) + "}")
