@@ -137,6 +137,17 @@ def code_block(language, body, stem, counter):
     return [r"\begin{lstlisting}"] + body + [r"\end{lstlisting}"]
 
 
+def image(caption, target, source):
+    """A Markdown image on its own line becomes a numbered, captioned figure (copied into figures/)."""
+    src = (source.parent / target).resolve()
+    dest = FIGURES / ("shot-" + src.parent.name + "-" + src.name)
+    if not dest.exists() or dest.stat().st_mtime < src.stat().st_mtime:
+        shutil.copy(src, dest)
+    return [r"\begin{center}", r"\includegraphics[width=0.82\linewidth,height=0.36\textheight,keepaspectratio]"
+            r"{" + dest.relative_to(HERE).as_posix() + "}", r"\captionof{figure}{" + inline(caption, source) + "}",
+            r"\end{center}"]
+
+
 def convert(markdown, source, stem):
     lines = markdown.splitlines()
     title, meta, ai, body, counter, i = "", [], "", [], [0], 0
@@ -194,6 +205,9 @@ def convert(markdown, source, stem):
                 block.append(lines[i].strip()[1:].strip())
                 i += 1
             body.append(r"\ssiquote{" + inline(" ".join(block), source) + "}")
+        elif m := re.fullmatch(r"!\[(.*)\]\((\S+)\)", stripped):
+            body += image(m.group(1), m.group(2), source)
+            i += 1
         elif re.fullmatch(r"-{3,}|\*{3,}", stripped):
             body.append(r"\par\noindent\rule{\linewidth}{0.4pt}")
             i += 1

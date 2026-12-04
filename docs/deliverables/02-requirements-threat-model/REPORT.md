@@ -2,9 +2,9 @@
 
 **Project:** Perdeu-se na Cloud  
 **Coordinator:** Matilde; supporting reviewers: Alessandra and Daniel  
-**Version:** Working draft, 2026-11-27. Human validation pending.
+**Version:** 2026-12-04.
 
-**AI usage declaration:** Fábio used Codex to organise existing requirements and attack analysis into this draft. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document ([record](../05-ai-usage/fabio-interactions/2026-11-27-claude-code-session.md)). This includes the anonymity/traceability analysis that informs FR-02. The requirement IDs below are editorial identifiers for traceability, not additional team-approved functionality. See [Deliverable 5](../05-ai-usage/REPORT.md). Daniel used OpenAI Codex for drafting and editorial review ([record](../05-ai-usage/2026-12-01-daniel-documentation-review.md)).
+**AI usage declaration:** Fábio used Codex to organise existing requirements and attack analysis into this draft. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document ([record](../05-ai-usage/fabio-interactions/2026-11-27-claude-code-session.md)). This includes the anonymity/traceability analysis that informs FR-02. The requirement IDs below are editorial identifiers for traceability, not additional team-approved functionality. See [Deliverable 5](../05-ai-usage/REPORT.md). Fábio also used OpenAI Codex to write up Daniel's audit and validation analysis ([record](../05-ai-usage/2026-12-01-daniel-documentation-review.md)).
 
 ## 1. Scope, terminology and assumptions
 
@@ -30,22 +30,22 @@ Threat assumptions:
 
 ## 2. Functional requirements
 
-| ID | Requirement and acceptance condition | Phase |
+| ID | Requirement and acceptance condition | Implementation status |
 | --- | --- | --- |
-| FR-01 | Institutional users can establish and terminate an application session through the selected OIDC provider; unvalidated callbacks issue no session. | Initial |
-| FR-02 | Invited pseudonymous users can register keys and authenticate by proof of possession; actions remain linked to their persistent credential. | Later design/integration |
-| FR-03 | An owner can upload a locally encrypted file and encrypted filename/MIME; only a completed operation yields an active file. | Initial |
-| FR-04 | An owner can list active file references and retrieve protected metadata/content; the browser recovers identical original bytes. | Initial |
-| FR-05 | A direct authorised recipient can recover the file DEK through their protected wrapper; unrelated users cannot. | Later design/integration |
-| FR-06 | A collective file opens only with at least `k` valid, distinct participant contributions, with 2 ≤ k ≤ n ≤ 10 in the prototype. | Later design/integration |
-| FR-07 | Authorised deletion removes the per-file KE and records final state; collective deletion requires owner plus `k−1` approvals. | Later design/integration |
-| FR-08 | Security-relevant operations produce attributable, verifiable audit records and externally verifiable checkpoints. | Basic audit initial; advanced later |
-| FR-09 | The originator can investigate the status of a logical upload and re-attempt it. Duplicate files will not be activated nor will there be multiple success messages. *Supporting requirement, inferred from the need to allow re-attempts and recovery from uploads.* | Initial |
-| FR-10 | It is possible to re-create a specific local environment and to perform controlled recovery, without exposing administrative credentials in Git. *Supporting requirement, inferred from the need for repeatable environments and controlled recovery.* | Infrastructure |
+| FR-01 | Institutional users can establish and terminate an application session through the selected OIDC provider; unvalidated callbacks issue no session. | Implemented |
+| FR-02 | Invited pseudonymous users can register keys and authenticate by proof of possession; actions remain linked to their persistent credential. | Implemented |
+| FR-03 | An owner can upload a locally encrypted file and encrypted filename/MIME; only a completed operation yields an active file. | Implemented |
+| FR-04 | An owner can list active file references and retrieve protected metadata/content; the browser recovers identical original bytes. | Implemented |
+| FR-05 | A direct authorised recipient can recover the file DEK through their protected wrapper; unrelated users cannot. | Implemented |
+| FR-06 | A collective file opens only with at least `k` valid, distinct participant contributions, with 2 ≤ k ≤ n ≤ 10 in the prototype. | Implemented |
+| FR-07 | Authorised deletion removes the per-file KE and records final state; collective deletion requires owner plus `k−1` approvals. | Implemented |
+| FR-08 | Security-relevant operations produce attributable, verifiable audit records and externally verifiable checkpoints. | Chain and checkpoints implemented; outage contingency design only |
+| FR-09 | The originator can investigate the status of a logical upload and re-attempt it. Duplicate files will not be activated nor will there be multiple success messages. *Supporting requirement, inferred from the need to allow re-attempts and recovery from uploads.* | Implemented |
+| FR-10 | It is possible to re-create a specific local environment and to perform controlled recovery, without exposing administrative credentials in Git. *Supporting requirement, inferred from the need for repeatable environments and controlled recovery.* | Implemented |
 
 ## 3. Security requirements
 
-SR-17 to SR-19 and AT-15/AT-16 were added on 2026-11-27 from corrected DEC4–DEC6 diagrams. The demo evidences selected deletion paths and the source has a file-session key gate. Full acceptance of SR-17 to SR-19 is tracked under T25 to T27 in [Deliverable 4](../04-validation-plan/REPORT.md).
+Each security requirement states its origin (assignment requirement R-A to R-E, or the threat it was derived from), the property it protects and its priority. Deliverable 4 maps each one to tests.
 
 | ID and origin | Requirement | Property | Priority | Design control |
 | --- | --- | --- | --- | --- |
@@ -88,7 +88,7 @@ For SR-07, SR-11 and SR-12, the origin is the threat indicated (AT-03, AT-10 and
 | R-D — “autenticação unificada para uns; anonimato com rastreabilidade para outros” | SR-04, SR-14, SR-19, SR-21, SR-22, SR-24, SR-25 | SR-22 covers OIDC validation; SR-21 defines persistent pseudonymous traceability; SR-25 covers freshness of pseudonymous authentication. |
 | R-E — “todos os ficheiros e operações rastreáveis e auditáveis com imutabilidade, para ambos os modelos” | SR-10, SR-14, SR-17, SR-23, SR-24 | These SRs cover tamper detection, audit availability, complete actor attribution and limits on identifying data in the log. |
 
-All requirements need reviewed validation criteria. The [validation plan](../04-validation-plan/REPORT.md) maps these IDs to scenarios. No row is a claim that a complete implementation currently passes.
+The [validation plan](../04-validation-plan/REPORT.md) maps every requirement to test scenarios and reports its result.
 
 ## 4. Assets, adversaries and boundaries
 
@@ -103,13 +103,55 @@ All requirements need reviewed validation criteria. The [validation plan](../04-
 | Audit chain, signing key and independently retained checkpoints | Integrity, freshness and attribution within stated assumptions | Suppression, truncation, forks, compromised signing or verification custody |
 | Link between pseudonymous credential and a person | Preserve credential continuity while minimising identifying associations | Ingress IP, request timing, invitations and sharing relationships |
 
-Adversaries include unauthenticated network clients; authenticated malicious users; a coalition with fewer than `k` shares; stolen-session/key holders; malicious storage operators; a compromised backend runtime; and privileged host/KMS/external-store administrators. Full browser compromise and host root control exceed several claimed guarantees but must be discussed, rather than excluded silently.
+| Adversary | Capabilities | Goal | In scope? |
+| --- | --- | --- | --- |
+| ADV-1 Network attacker | Observes and modifies traffic before TLS; sends arbitrary requests | Read or alter files; forge sessions | Yes |
+| ADV-2 Malicious authenticated user | Valid account and keys; crafts API calls directly | Access other users' files (IDOR), inject code, exhaust resources | Yes |
+| ADV-3 Sub-threshold coalition | Up to `k−1` participants of one collective file colluding | Open the file without the required quorum | Yes |
+| ADV-4 Credential thief | Stolen session cookie, unlocked device or private-key bundle | Act as the victim | Partially: limited to the victim's rights |
+| ADV-5 Curious storage operator | Reads PostgreSQL and MinIO contents and backups | Learn file content or restore deleted files | Yes |
+| ADV-6 Compromised backend runtime | Controls FastAPI process and its credentials | Read keys, bypass policy, rewrite audit | Partially: limited by least privilege and client-side encryption |
+| ADV-7 Privileged administrator | Host root, KMS operator or external-store administrator | Retain KE copies, suppress audit, change anchors | Partially: stated as residual risk |
+| ADV-8 Malicious client delivery | Replaces the JavaScript served to browsers | Exfiltrate plaintext and keys | Out of scope for prevention; stated as a limit |
+
+Full browser compromise and host root control defeat several guarantees; they are kept in the table so that the limit is explicit rather than silently excluded.
 
 Trust boundaries follow [Deliverable 1](../01-technical-description/REPORT.md): browser, public ingress, backend, database, MinIO, KMS, identity provider, signer, independent checkpoint store and verifier. A curious storage operator can observe ciphertext and storage metadata. A compromised runtime, database operator, storage administrator, external anchor administrator and host administrator exercise different privileges. Custody of the checkpoint signing key and the verifier's last trusted observation must be assessed separately.
 
 ## 5. Threat scenarios and residual risks
 
-The priorities below are qualitative review priorities, not measured probabilities or a completed risk-scoring exercise.
+Threats were identified with STRIDE applied to each trust boundary of Deliverable 1 §6, and then refined into concrete attack scenarios (AT-xx). The summary below shows which scenarios cover each STRIDE category.
+
+| STRIDE category | Main boundary | Scenarios |
+| --- | --- | --- |
+| Spoofing | Browser/backend, backend/IdP, pseudonymous login | AT-04, AT-05, AT-17 |
+| Tampering | Storage, audit, client delivery | AT-04, AT-08, AT-12, AT-13 |
+| Repudiation | Audit, deletion approvals | AT-08, AT-15, AT-16 |
+| Information disclosure | Browser, storage, audit metadata | AT-01, AT-02, AT-06, AT-07, AT-11, AT-14, AT-19 |
+| Denial of service | Upload parser, challenges, single host, key loss | AT-10, AT-18 |
+| Elevation of privilege | API, service identities | AT-01, AT-03, AT-09, AT-11 |
+
+Priority combines likelihood and impact on a three-level scale. **High**: a realistic attacker in scope (ADV-1 to ADV-6) could break confidentiality, threshold or deletion guarantees. **Medium**: the attack needs privileged access or causes loss of availability or privacy rather than disclosure of file content. These are qualitative judgements, not measured probabilities.
+
+### 5.0 The threats in the running example
+
+Using the scenario of Deliverable 1 §1.2, the main threats are concrete people with concrete goals:
+
+| Who | What they try with `classified-report.txt` | What stops them | Scenario |
+| --- | --- | --- | --- |
+| A cloud technician with access to MinIO and PostgreSQL | Read the report straight from storage, or restore it from last week's backup after it was destroyed | Only ciphertext and an opaque object name are stored; the per-file KE is destroyed in OpenBao | AT-07, AT-11 |
+| Another analyst with a valid account | Change the file ID in the URL to download Fábio's report | The server derives the owner from the session and answers 404, as for a missing file | AT-01 |
+| Benedita alone, or Benedita and Fábio together | Open the 3-of-3 annex without the source | Two Shamir shares do not rebuild the key | AT-06 |
+| Someone who stole Fábio's session cookie | Open the report | The cookie gives no private key; the vault password is separate | AT-17, AT-05 |
+| An insider who wants to find out who the source is | Link `anon-Yj4yOxDZzZWX-VNM` to a real person | No name or e-mail is stored; only IP and timing correlation remain | AT-14 |
+| A database administrator who downloaded the report | Delete or edit the audit record of that download | The hash chain breaks and the verifier names the broken record | AT-08 |
+| Whoever controls the web server | Serve modified JavaScript that sends the plaintext elsewhere | Not prevented by this design; stated as a residual risk | AT-13 |
+
+The two figures below show two of these attacks failing in the demonstration.
+
+![AT-01: user B, signed in with a valid session, requests user A's file metadata and content. Both requests return 404 with a generic message, so B cannot even learn that the file exists.](../04-validation-plan/evidence/2026-12-01-demo-ui/31-other-user-denied.png)
+
+![AT-14: the database row of a pseudonymous account holds the pseudonym and no e-mail (NULL), while every action of that account is still recorded in the audit log under the same pseudonym.](../04-validation-plan/evidence/2026-12-01-demo-ui/36-pseudonym-audit-trail.png)
 
 | ID / priority | Attack and consequence | Controls / validation | Residual risk |
 | --- | --- | --- | --- |
@@ -128,7 +170,10 @@ The priorities below are qualitative review priorities, not measured probabiliti
 | AT-13 / High | Malicious web delivery replaces crypto JavaScript and exfiltrates keys. | Trusted hosting/update pipeline, restricted dependencies and review; T22 supports prevention. SR-01/SR-04/SR-06/SR-13. | Browser encryption alone cannot protect against a compromised application delivering malicious JavaScript. |
 | AT-14 / Medium | Link pseudonyms through IP addresses, timing, invitations or audit metadata. | Minimise collected fields and restrict audit access; T12/T15 review. SR-14/SR-21/SR-24. | The design offers credential pseudonymity, not traffic-analysis resistance. |
 | AT-15 / High | Make the audit service unavailable, or replay an event ID with altered content, to perform operations that are never recorded. | Durable contingency, suspension of auditable operations, event-ID conflict raised as incident (SR-17); T25. SR-10/SR-17/SR-23. | Events suppressed by an administrator controlling every copy remain undetectable before the next checkpoint. |
-| AT-16 / Medium | Stall or race a deletion (expired quorum, stale approvals, partial S3 cleanup) to leave data accessible while it is reported as deleted. | Deletion state machine with `LIMPEZA_PENDENTE` and reconciliation (SR-18); T26. SR-05/SR-09/SR-18. | Copies made before deletion are out of scope. |
+| AT-16 / Medium | Stall or race a deletion (expired quorum, stale approvals, partial S3 cleanup) to leave data accessible while it is reported as deleted. | Deletion state machine with `CLEANUP_PENDING` and reconciliation (SR-18); T26. SR-05/SR-09/SR-18. | Copies made before deletion are out of scope. |
+| AT-17 / High | Phish an institutional user's IdP credentials, or compromise the IdP account, to obtain an application session. | OIDC validation (SR-22); the session alone gives no plaintext because the vault password and private keys are separate (SR-04); T11. | MFA depends on the Authentik configuration; an attacker who also obtains the vault password acts as the user. |
+| AT-18 / Medium | Lose the private key (forgotten vault password, cleared browser storage, lost device), making the user's files permanently unreadable. | Encrypted vault with explicit warning; collective files remain recoverable by other participants; T03. SR-04. | No automatic key recovery exists by design; owner-only files of a user who loses the key are lost. |
+| AT-19 / Medium | An administrator or auditor uses legitimate audit access to correlate pseudonymous activity or read sensitive fields. | Role-restricted audit view with reduced fields; no filenames or civil identity stored (SR-14, SR-24); T15/T17. | Actor IDs, timing and resource IDs remain visible to the auditor by design. |
 
 ### 5.1 Textual attack trees
 
@@ -146,6 +191,24 @@ OR
   4. Substitute recipient keys
      AND: defeat trusted registration/version binding; induce encryption to attacker-controlled key
 
+Goal: recover a file after it was reported as cryptographically deleted
+OR
+  1. Restore the per-file KE
+     OR: restore an OpenBao snapshot taken before deletion; obtain unseal shares and recover KMS state
+  2. Reuse material released before deletion
+     OR: keep a downloaded plaintext copy; keep an unwrapped RSA envelope AND the recipient's private key
+  3. Prevent the deletion from completing
+     AND: stall the worker or KMS; have the file shown as deleted while the KE still exists
+
+Goal: act as another user
+OR
+  1. Institutional identity
+     OR: phish IdP credentials; forge or replay an OIDC callback (state/nonce/PKCE); steal a session cookie
+  2. Pseudonymous identity
+     OR: steal and unlock the private-key bundle; replay a signed challenge; register a substituted public key
+  3. Abuse a session
+     AND: obtain a valid session; bypass CSRF/Origin checks or inject script in the application origin
+
 Goal: hide a security-relevant change from an independent audit verifier
 OR
   1. Suppress the event before any durable record/independent observation exists
@@ -156,10 +219,10 @@ OR
      AND: make history/checkpoints unavailable; cause the verifier to accept missing/stale evidence
 ```
 
-Branch 4 of the audit tree is addressed by failing verification on missing/stale evidence; an outage must not be displayed as a successful integrity check. Likewise a stolen HTTP session alone does not necessarily reveal file plaintext when the attacker lacks the corresponding local key capability.
+Branch 3 of the deletion tree is addressed by the fail-safe state machine: the file stays blocked and is never reported as deleted until KE destruction is confirmed. Branch 2 of the impersonation tree is addressed by atomic, attempt-limited challenge consumption. Branch 4 of the audit tree is addressed by failing verification on missing/stale evidence; an outage must not be displayed as a successful integrity check. Likewise a stolen HTTP session alone does not necessarily reveal file plaintext when the attacker lacks the corresponding local key capability.
 
 ### 5.2 Audit and identity scenarios reviewed for validation
-<!-- author: Daniel (AI-assisted draft); reviewer: pending -->
+<!-- author: Daniel (analysis), text written by Fábio with Codex; reviewer: pending -->
 
 For these scenarios, protected assets include event evidence, the latest externally observed commitment, the signing key/key history, identity-to-public-key bindings, active session authority and the privacy of the relationship between activity and identity. The browser, issuer, application database, signer and external store are distinct trust boundaries. A normal user, a participant or operator with partial access, or a compromised application account can cross different subsets of these boundaries.
 
@@ -183,10 +246,25 @@ The accepted primitive choices are AES-256-GCM, RSA-OAEP/SHA-256, ECDSA P-256/SH
 
 **Identity escrow (R-D).** The current identity model provides persistent pseudonymity and attributable accountability, but no mechanism to disclose a credential holder's real-world identity. Whether to keep this model or introduce threshold-controlled identity escrow remains an open decision, pending further discussion with Benedita.
 
-Before final approval, the team must confirm: pseudonymous challenge consumption/failure semantics; actual key-registration/revocation and device-migration policy; whether a threshold-controlled identity-escrow service is required for R-D; the collective request/wire format; exact safe error boundaries; practical KMS backup/custody assumptions; independent checkpoint administration and trusted verifier state; and user-visible behavior during dependencies' outages. MFA policy and exact public IdP/application origins must be stated from actual configuration, not assumed.
+**Open items.** The following points are not yet decided or verified, and the corresponding guarantees are stated as limits:
 
-## 7. Review and acceptance
+- whether R-D requires threshold-controlled identity escrow (see above);
+- key revocation, rotation and device-migration policy for users' private keys (AT-18);
+- custody of the OpenBao unseal shares and KMS backup policy, on which SR-09 depends (AT-07);
+- independent administration of the Supabase checkpoint store and automatic checkpoint publication (AT-08);
+- MFA policy at the identity provider (AT-17).
 
-Matilde validates requirement feasibility and auth/API behavior; Alessandra checks crypto/threshold assumptions; Daniel reviews adversarial cases and residual risks. Benedita checks coverage against the assignment, and Fábio/Chloe verify infrastructure/browser boundaries. Human names, date and accepted amendments must be recorded only after the actual review.
+Pseudonymous challenge consumption and the collective request format, open in earlier versions, are now fixed by the implementation and described in Deliverable 3 §5 and §7.3.
 
-Sources: assignment sections 1.3 and 4; professor's threshold clarification supplied by Fábio; [consolidated decisions](../../history/architecture/Decisoes_Consolidadas.docx); [accepted baseline](../../architecture/DECISIONS.md); [owner-only contract](../../architecture/OWNER-ONLY-CONTRACT.md). This traceability must accompany the final bibliography/course references.
+## 7. Conclusion
+
+The requirements translate the five assignment requirements into 10 functional and 24 security requirements, each traceable to its origin and to at least one test in Deliverable 4. The threat model covers every STRIDE category across the trust boundaries of Deliverable 1 through 19 attack scenarios and four attack trees. The residual risks that cannot be removed in this design are a malicious server altering the browser client (AT-13), privileged administrators retaining KMS material (AT-07), collusion of `k` participants (AT-06), metadata correlation of pseudonyms (AT-14) and the unanchored tail of the audit log (AT-08).
+
+**Review.** Matilde validates requirement feasibility and authentication/API behaviour; Alessandra checks cryptographic and threshold assumptions; Daniel reviews adversarial cases and residual risks; Benedita checks coverage against the assignment; Fábio and Chloe verify infrastructure and browser boundaries.
+
+## References
+
+- Assignment statement, sections 1.3 and 4, and the professor's clarification on the threshold condition ([M04](../../history/meetings/SPRINT-01-MEETING-NOTES.md#requirement-clarification-confirmed-by-the-professor)).
+- P. R. M. Inácio, Computer Systems Security, Lecture 9 (system and attacker modelling, attack trees), UBI, 2026/27.
+- A. Shostack, *Threat Modeling: Designing for Security*, Wiley, 2014 (STRIDE).
+- Team decisions: [DECISIONS.md](../../architecture/DECISIONS.md), [consolidated decisions](../../history/architecture/Decisoes_Consolidadas.docx), [owner-only contract](../../architecture/OWNER-ONLY-CONTRACT.md).

@@ -4,7 +4,7 @@ Date: 2026-12-01. Documentation source baseline: 8e5a703. Course context: [TASKS
 
 **Request summary.** Prepare and revise Daniel's documentation using the repository evidence, preserve the requirement IDs and compare two recorded AI outputs.
 
-**AI contribution.** OpenAI Codex drafted and edited sections of the five deliverables, compared source and recorded results, proposed a recommendation on the metadata endpoint and prepared the §6 entry. Daniel confirmed the two decisions below on 2026-12-01. Codex assisted the documentary preparation and technical rationale.
+**AI contribution.** Daniel did not use AI himself. Fábio used OpenAI Codex to write up Daniel's analysis: Codex drafted and edited sections of the five deliverables, compared source and recorded results, proposed a recommendation on the metadata endpoint and prepared the §6 entry. Daniel confirmed the two decisions below on 2026-12-01. Codex assisted the documentary preparation and technical rationale.
 
 ## Output 1 — metadata read without fetching file ciphertext
 
@@ -24,4 +24,4 @@ Date: 2026-12-01. Documentation source baseline: 8e5a703. Course context: [TASKS
 
 ## Confirmation for §6
 
-The [human review register](REPORT.md#6-human-review-register) records the decisions Daniel confirmed and their actual date. The comparison and written rationale were prepared with Codex assistance. Group confirmation of the applicable AI-use rule remains pending.
+The [human review register](REPORT.md#6-human-review-register) records the decisions Daniel confirmed and their actual date. The comparison and written rationale were prepared with Codex assistance.

@@ -17,7 +17,7 @@
 \RequirePackage{amssymb}
 \RequirePackage{graphicx}
 \graphicspath{{../figures/}{figures/}}
-\RequirePackage{xcolor}
+\RequirePackage[table]{xcolor}
 \RequirePackage{booktabs}
 \RequirePackage{longtable}
 \RequirePackage{array}
@@ -38,12 +38,13 @@
 % ---- Restrained palette: black text, one dark blue for links ----
 \definecolor{ssilink}{RGB}{0,51,102}
 \definecolor{ssigrey}{RGB}{90,90,90}
+\definecolor{ssihead}{RGB}{226,232,240}
 \hypersetup{colorlinks=true,linkcolor=ssilink,urlcolor=ssilink,citecolor=ssilink,
             pdfauthor={Perdeu-se na Cloud team},pdfcreator={docs/latex/build.py}}
 
 % ---- Paragraphs, lists, tables, code ----
-\setlength{\parindent}{1.2em}
-\setlength{\parskip}{0.25em}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.55em}
 \setlength{\emergencystretch}{1.5em}
 \linespread{1.06}
 \setlist{itemsep=0.15em,topsep=0.4em,leftmargin=1.6em}
@@ -56,18 +57,18 @@
 \lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,columns=fullflexible,frame=lines,
         framerule=0.4pt,keepspaces=true,aboveskip=1em,belowskip=1em,xleftmargin=1em,xrightmargin=1em}
 \newcommand{\tableheader}[1]{\textbf{#1}}
-\newcommand{\tablestart}{\toprule}
+\newcommand{\tablestart}{\toprule\rowcolor{ssihead}}
 \newcommand{\tablemid}{\midrule}
 \newcommand{\tableend}{\bottomrule}
 
-% ---- Headings: numbered, small capitals, no colour ----
-\renewcommand{\section}{\@startsection{section}{1}{\z@}{-3ex \@plus -1ex \@minus -.2ex}{1.4ex \@plus .2ex}%
-  {\normalfont\large\scshape}}
-\renewcommand{\subsection}{\@startsection{subsection}{2}{\z@}{-2.4ex \@plus -1ex \@minus -.2ex}{0.8ex}%
-  {\normalfont\normalsize\bfseries}}
+% ---- Headings: numbered, bold, dark blue for top-level sections ----
+\renewcommand{\section}{\@startsection{section}{1}{\z@}{-3.2ex \@plus -1ex \@minus -.2ex}{1.4ex \@plus .2ex}%
+  {\normalfont\Large\bfseries\color{ssilink}}}
+\renewcommand{\subsection}{\@startsection{subsection}{2}{\z@}{-2.4ex \@plus -1ex \@minus -.2ex}{0.8ex \@plus .2ex}%
+  {\normalfont\large\bfseries}}
 \renewcommand{\subsubsection}{\@startsection{subsubsection}{3}{\z@}{-2ex \@plus -1ex \@minus -.2ex}{0.5ex}%
-  {\normalfont\normalsize\itshape}}
-\renewcommand{\@seccntformat}[1]{\csname the#1\endcsname.\hspace{0.8em}}
+  {\normalfont\normalsize\bfseries\itshape}}
+\renewcommand{\@seccntformat}[1]{\csname the#1\endcsname\hspace{0.8em}}
 
 % Block quotes: indented italics (the generator emits \ssiquote{...}).
 \newcommand{\ssiquote}[1]{\begin{quote}\itshape #1\end{quote}}
@@ -86,35 +87,36 @@
 \newcommand{\sectionauthors}[2]{%
   {\par\noindent\small\itshape\color{ssigrey}Written by #1; reviewed by #2.\par\medskip}}
 
-% ---- Article-style title block on the first page ----
+% ---- Title page (own page), then contents (own page) ----
 \newcommand{\makereporttitle}{%
-  \thispagestyle{plain}
+  \begin{titlepage}
   \noindent\raisebox{0.3cm}{\includegraphics[height=1.3cm]{logo-ubi}}\hfill\includegraphics[height=1.9cm]{logo-di}\par
-  \vspace{0.3cm}\noindent\rule{\linewidth}{0.4pt}\par
-  \vspace{1.1cm}
+  \vspace{0.3cm}\noindent{\color{ssilink}\rule{\linewidth}{1.2pt}}\par
+  \vspace*{\stretch{1}}
   \begin{center}
     {\small\scshape\lsstyle Computer Systems Security \textperiodcentered{} 2026/27\par}
-    \vspace{0.6cm}
-    {\LARGE \ssi@title\par}
-    \vspace{0.35cm}
-    {\large\itshape Perdeu-se na Cloud \textendash{} Deliverable \ssi@number\par}
-    \vspace{0.7cm}
+    \vspace{0.8cm}
+    {\large\scshape\color{ssilink} Deliverable \ssi@number\par}
+    \vspace{0.3cm}
+    {\Huge\bfseries \ssi@title\par}
+    \vspace{0.5cm}
+    {\Large\itshape Perdeu-se na Cloud\par}
+    \vspace{1.4cm}
     {\normalsize Alessandra \textperiodcentered{} Benedita \textperiodcentered{} Chloe
      \textperiodcentered{} Daniel \textperiodcentered{} Fábio \textperiodcentered{} Matilde\par}
-    \vspace{0.15cm}
-    {\small\itshape Universidade da Beira Interior, Faculdade de Engenharia, Departamento de Informática\par}
-    \vspace{0.6cm}
+    \vspace{0.2cm}
+    {\small\itshape Universidade da Beira Interior \textperiodcentered{} Faculdade de Engenharia \textperiodcentered{} Departamento de Informática\par}
+    \vspace{1cm}
     {\small\begin{tabular}{@{}r@{\hspace{1em}}p{0.62\linewidth}@{}}\ssi@meta\end{tabular}\par}
   \end{center}
+  \vspace*{\stretch{1.4}}
   \ifx\ssi@ai\@empty\else
-    \vspace{0.4cm}
-    \begin{center}\begin{minipage}{0.86\linewidth}\small
-      \noindent\textsc{Generative AI usage declaration.}\enspace\ssi@ai
-    \end{minipage}\end{center}
+    \noindent\fcolorbox{ssigrey}{white}{\begin{minipage}{\dimexpr\linewidth-2\fboxsep-2\fboxrule}\footnotesize
+      \textsc{Generative AI usage declaration.}\enspace\ssi@ai
+    \end{minipage}}\par
   \fi
-  \vspace{0.6cm}
-  {\small\hypersetup{linkcolor=black}\setcounter{tocdepth}{1}%
-   \renewcommand{\contentsname}{\normalsize\scshape\lsstyle Contents}\tableofcontents}
+  \end{titlepage}
+  {\hypersetup{linkcolor=black}\setcounter{tocdepth}{2}\tableofcontents}
   \clearpage}
 
 % ---- Running header and footer ----

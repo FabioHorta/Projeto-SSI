@@ -4,13 +4,13 @@
 **AI quality leads:** Benedita and Fábio
 
 **Critical-review roles:** Matilde, Chloe, Alessandra and Daniel
-**Version:** 2026-12-03. Benedita's architecture interactions and critical review added; Daniel's decisions preserved. Other reviews and confirmation of the AI-use rule remain pending.
+**Version:** 2026-12-04.
 
 ## 1. Purpose and reporting method
 
 This document describes how AI contributed to the project, the principal instructions and outputs, limitations identified and human review still required. It accompanies the dated interaction records in this directory. It is not a complete automatic chat export and does not include private internal model reasoning or credentials.
 
-The original team rule reserved direct AI interaction to Benedita and Fábio. Daniel reported a later interpretation allowing AI assistance for all members, with Benedita and Fábio responsible for AI-assisted product-quality justification. Group confirmation of the rule applicable to Daniel's contribution remains pending. Daniel's direct use of Codex for drafting, comparing evidence and preparing his critical analysis is recorded below. On 2026-12-01 he confirmed the two decisions in section 6 after AI-assisted preparation. The record establishes his decisions and the scope of the assistance.
+Under the team rule, only Benedita and Fábio interacted directly with AI. Daniel did not use AI himself: he analysed two AI outputs and took the decisions recorded in section 5.3, and Fábio then used Codex to write up that analysis in Daniel's sections. An earlier version of this report wrongly attributed that Codex use to Daniel; it is corrected here and the use is declared under Fábio.
 
 The team previously reset the recording boundary so unrelated initial preparation/language requests would be excluded. Existing implementation records begin on 2026-11-20. Do not reconstruct excluded preparation as though it had been recorded contemporaneously. This final consolidation is recorded below because it directly authors the assessed deliverables.
 
@@ -30,7 +30,7 @@ After generation, specialist owners must verify consistency with the assignment,
 | Claude Code (Anthropic, Claude Opus 5.5) used by Fábio | Anonymity/traceability analysis, scoped secret-scanning exception, project and assignment gap analysis, read-path performance changes with benchmark, refactor inventory (not applied), removal and later restoration of the Shamir module (the removal was an AI recommendation, reversed because threshold sharing is required), and this declaration correction | [Session record](fabio-interactions/2026-11-27-claude-code-session.md). Prompts verbatim, responses summarised. Not disclosed in earlier drafts; corrected 2026-11-27. |
 | ChatGPT (OpenAI) used by Benedita | Architectural design and justification of DEC-01 to DEC-07; comparison of security mechanisms and technological alternatives; identification of ambiguities and residual risks; critical review and consolidation of architectural decisions; assistance with technical documentation and critical analysis | Based on the supplied conversation archive and selected interactions in §4.8. Prompts are professionally reformulated and responses summarised. The exact historical model version is not confirmed. AI suggestions are not evidence of implementation or independent human approval. |
 | OpenAI Codex used by Benedita | Implementation of owner-only closed schemas and fail-closed permissions; positive and negative tests; preparation, translation and consolidation of her selected architecture interactions; critical review of the architectural decisions; and editing and reorganisation of her contribution to Deliverable 5 | The implementation scope and test evidence come from the dated Contract-branch record. The documentation work is recorded in the current revision of this report. Generated tests and written analysis do not, by themselves, prove complete integration, experimental validation or independent human approval. |
-| OpenAI Codex used by Daniel | Document drafting and editorial review, evidence comparison and preparation of his §6 entry | [2026-12-01 contribution record](2026-12-01-daniel-documentation-review.md). Decisions confirmed by Daniel on 2026-12-01. |
+| OpenAI Codex used by Fábio for Daniel's sections | Writing up Daniel's audit and validation analysis, evidence comparison and preparation of his §6 entry from his decisions | [2026-12-01 contribution record](2026-12-01-daniel-documentation-review.md). Decisions confirmed by Daniel on 2026-12-01. |
 | Additional AI review | Focused source reviews of selected changes and reasoning about edge cases | Supplements tests; cannot be described as a human reviewer or a complete security audit. |
 
 AI also helped structure sprint responsibilities and technical choices. The report should disclose this proportionately even though detailed archived records focus on implementation after the agreed reset.
@@ -234,8 +234,7 @@ Date: 2026-11-21 00:37; original ID: `225fc65c-5cec-4feb-9519-5b43dd1ee970`
 **Critical discussion and decision impact:** this review connected the decisions and exposed dependencies among encryption, key management, Shamir thresholds, deletion and auditing. PBKDF2-HMAC-SHA-256 was integrated into local private-key protection because of Web Crypto API compatibility. Database and storage isolation became part of DEC-07. Operational parameters and concrete technologies should only be described as adopted once confirmed by the documentation and the team.
 
 ### 4.9 Claude Code validation session (2026-12-01 to 2026-12-04)
-
-*Draft prepared by the AI from the session; Fábio has not yet confirmed it.*
+<!-- author: Fábio (AI-assisted draft); reviewer: pending -->
 
 **Human prompts:** quoted verbatim in Portuguese in the [session record](fabio-interactions/2026-12-04-claude-code-validation-session.md), for example “okay de resto em relacao ao codigo e provas para meter nos relatorios esta tudo ou metias mais alguma coisa” and “faz isso e depois os devidos testes e coloca tbm para os relatorios como prova”.
 
@@ -246,6 +245,8 @@ Date: 2026-11-21 00:37; original ID: `225fc65c-5cec-4feb-9519-5b43dd1ee970`
 **What testing found that review alone did not:** two real defects (an OIDC login failing with 503 when a display name was already taken, and an expired collective deletion request blocking the file indefinitely, contrary to DEC4), and a regression in Alessandra's merged branch that passed all 159 unit tests but broke the anonymous login in the browser.
 
 **Human decisions:** Fábio chose that the external checkpoint store be administered by Daniel rather than by a local substitute under Fábio's control, so that one administrator cannot rewrite both the log and its checkpoints. The SR-20 wording that the AI completed in Matilde's table awaits her confirmation.
+
+**Report revision (2026-12-04).** **Human prompt:** “consegues analisar a clareza dos relatorios … acho que nao estao corretamente, estao muito por alto e ainda nao estao completos”, followed by “podes fazer essas alteracoes entao” and a request to make the layout more professional. **AI response — summary:** the AI listed contradictions between Deliverables 1–4 and then edited them: it removed change-log notes from the report bodies, aligned state names with the code, added a STRIDE summary, three threats (AT-17 to AT-19) and two attack trees to Deliverable 2, a parameter table and a collective-opening sequence diagram to Deliverable 3, a per-test status table to Deliverable 4, and conclusions and references to all four. It also restyled the LaTeX class (title page, headings, table headers). **Where the AI was wrong:** the reports it had helped consolidate earlier still said that collective deletion and pseudonymous challenge consumption were unimplemented or undecided. The AI repeated this in its first analysis and corrected it only after reading the routes and the challenge code. **Human decisions:** Fábio asked for the changes and will review them. The open identity-escrow decision in Deliverable 2 was left unchanged because it belongs to the team.
 
 ## 5. Critical analysis of AI contribution
 
@@ -267,9 +268,9 @@ The professor's clarification of the reversed threshold condition is an example 
 
 ### 5.1 AI suggestions the team rejected or changed
 
-*Draft prepared with AI assistance (Claude Code) from the session record. Fábio must confirm each decision and
-its reason; the other members add their own entries. This table feeds the presentation slide on changes to chatbot
-suggestions.*
+<!-- author: Fábio (AI-assisted draft); reviewer: pending -->
+
+The table records the AI suggestions that Fábio rejected or changed during implementation and validation. Benedita's architectural dispositions follow it. The table also supplies the presentation slide on changes to chatbot suggestions.
 
 | AI suggestion | Human decision | Reason |
 | --- | --- | --- |
@@ -316,7 +317,7 @@ These observations improved the architectural proposal and exposed aspects requi
 
 ### 5.2 Main prompts selected for this deliverable
 
-*Benedita confirmed her selected architecture prompts on 2026-12-03; Fábio's selection remains to be confirmed.* The assignment asks for the **main** prompts, reported in
+Benedita confirmed her selected architecture prompts on 2026-12-03; Fábio's selection is items 1–4 and 7. The assignment asks for the **main** prompts, reported in
 proportion to their use, not every interaction. The following records carry the decisions that shaped the system
 and are proposed as the main ones; the remaining dated records stay as supporting evidence:
 
@@ -327,13 +328,14 @@ and are proposed as the main ones; the remaining dated records stay as supportin
    lifecycle workers, real-service E2E, file deployment, Shamir reversal and repository consolidation.
 5. Benedita's owner-only schemas and permissions record.
 6. Benedita's ten selected ChatGPT architecture interactions and consolidated architectural review: cryptographic choices, threshold clarification, deletion, identity, external audit and design consolidation.
+7. Claude Code validation session (2026-12-01 to 2026-12-04): live security probes, fault injection, two real defects found, and the revision of Deliverables 1–4 (§4.9).
 
 ### 5.3 Daniel's decisions on two AI outputs
 
 - **Fábio's Claude Code metadata-read optimisation.** The output separates metadata browsing from large file reads. The benchmark used service doubles and its initial baseline and double required corrections. The owner-service regressions exercise signed metadata integrity and content verification. Daniel accepted the separation with per-release ciphertext verification and clear reporting of late content faults. He rejected definitive production-speed claims from measurements with simulated services. [Original session](fabio-interactions/2026-11-27-claude-code-session.md) · [Regression tests](../../../backend/tests/test_owner_file_service.py).
 - **Fábio's Codex audit verifier and checkpoints.** The output adds a verifier and shares the writer's serialiser. The archived runs verify the local chain and detect changes to individual records. That agreement does not establish DEC-06 canonical interoperability, because the prototype hash omits the sequence prefix. Daniel accepted local detection of altered or missing intermediate events and the local signature check. He limited the conclusions to those observations. Complete DEC-06 conformance, external custody and ongoing freshness still require separate evidence. [Original session](fabio-interactions/2026-11-30-demo-ui-completion.md) · [Verifier run](../04-validation-plan/evidence/2026-12-01-complete-demo/86-live-audit-chain.txt).
 
-Daniel confirmed both decisions on 2026-12-01. Codex assisted the technical comparison and preparation of the written rationale. The [interaction record](2026-12-01-daniel-documentation-review.md) links the original outputs and supporting evidence. The confirmation records Daniel's choices after AI-assisted preparation.
+Daniel confirmed both decisions on 2026-12-01. Fábio's Codex prepared the written rationale from Daniel's analysis. The [interaction record](2026-12-01-daniel-documentation-review.md) links the original outputs and supporting evidence. The confirmation records Daniel's choices after AI-assisted preparation.
 
 ### 5.4 Chloe's review of frontend AI outputs 
 
@@ -345,9 +347,21 @@ Finally, I reviewed and completed the browser part of section 9 in Deliverable 3
 I, Chloe, confirmed these reviews on 2026-12-04.
 
 
-### 5.5 Synthesis
+### 5.5 Fábio's review of his AI outputs
+<!-- author: Fábio (AI-assisted draft); reviewer: pending -->
 
-*Draft for Fábio and Chloe to confirm or rewrite; it summarises the entries above and adds no new claim.*
+I was one of the two members allowed to use AI directly, and I used it for most of the infrastructure, backend integration, tests and the consolidation of the reports. I gave the AI tasks and accepted or rejected its results; the AI did not decide anything on its own.
+
+**What I accepted and why.** I accepted the infrastructure and adapter code (MinIO, OpenBao, Authentik, TLS) only after it ran against real disposable services with restricted identities, not just against test doubles. I accepted the deletion state machine because fault injection with OpenBao and MinIO stopped showed that the file stays blocked and is never reported as deleted early. I accepted the live probes because each one checks a concrete negative case (replay, tampering, missing CSRF, oversized upload) and records the HTTP result.
+
+**What I corrected or rejected.** The decisions in §5.1 are mine unless another member is named. The most important were: keeping the real OpenBao unseal shares out of AI-run commands by using an isolated demo instance; not changing the shared Authentik configuration; restoring Alessandra's Shamir module after the AI removed it as "unused"; and having the external checkpoint store administered by Daniel rather than by me, so that one person cannot rewrite both the log and its checkpoints.
+
+**What I learned.** The AI's most dangerous errors were plausible explanations that were wrong: two wrong root causes for the logout replay failure, and reports that kept describing features as unimplemented after they were built. In both cases a control test or reading the code settled it, not a second AI answer. Passing unit tests were also not enough: a merged branch passed 159 tests but broke the pseudonymous login in the browser. From this I kept two rules: every result states the environment it ran in, and nothing is called done until it works end to end.
+
+**Limits of this review.** I reviewed infrastructure, KMS, deletion and evidence; I did not independently review the cryptographic parameters (Alessandra), the authentication code (Matilde) or the frontend (Chloe). Those reviews are theirs to record in section 6.
+
+### 5.6 Synthesis
+<!-- author: Fábio (AI-assisted draft); reviewer: pending -->
 
 AI was most useful for structure and breadth: turning decisions into interfaces, generating negative-case tests and checking many failure paths quickly. Its typical errors were plausible but wrong conclusions (two incorrect root-cause diagnoses for T11, a module removed as "unused" although the assignment requires it), guarantees stated more strongly than the evidence (local checks presented as external custody) and drift from the assignment towards infrastructure work. In each recorded case the correction came from evidence or from a person with the relevant responsibility: a control test, a live browser run, `EXPLAIN` output, or the owner of the component. The fixed roles helped where they were exercised: reviewers who did not use AI for their own part caught issues the AI user did not, and decisions such as who administers the checkpoint store were taken by people, not by the tool. That benefit depends on every reviewer actually completing their entries in section 6; while rows remain pending, it is only partly demonstrated.
 
@@ -356,7 +370,7 @@ AI was most useful for structure and breadth: turning decisions into interfaces,
 | Review area | Human owner(s) | Decision, corrections and rationale | Status |
 | --- | --- | --- | --- |
 | Architecture and assignment coverage | Benedita | Documented DEC-01–DEC-07, obtained the threshold clarification from the lecturer, recorded selected ChatGPT interactions and contributed the critical architectural review in §5.1. Accepted R01, R03 and R05; accepted and incorporated design changes or evidence conditions for R02 and R04; and accepted and applied the R06 editorial corrections. This confirms her architectural dispositions but does not claim an independent specialist review of every part of reports 2–5. | Confirmed by Benedita on 2026-12-03 |
-| Infrastructure, KMS, backup and evidence boundaries | Fábio | To be recorded; authorising execution alone is not a review result | Pending |
+| Infrastructure, KMS, backup and evidence boundaries | Fábio | Accepted infrastructure, KMS and deletion code only after runs against real disposable services and fault injection; rejected handling the real unseal shares, changing the shared IdP configuration, removing the Shamir module and a self-administered checkpoint store (§5.1, §5.5). Backup/restore of crypto-shredding (T10) and independent custody of unseal shares remain unverified. | Draft written with AI assistance; awaiting Fábio's confirmation |
 | Cryptography, representation and sharing/deletion | Alessandra | To be recorded with checked parameters/vectors | Pending |
 | Authentication, schemas, persistence and API | Matilde | To be recorded against actual branch/commit | Pending |
 | Browser UX, key handling and safe rendering | Chloe | Reviewed and accepted the updates made by Fábio's AI session to align frontend/api/client.js with session cookies, X-CSRF-Token, and multipart uploads, as well as the 4 merge fixes (undeclared variable, `<input>` value check for threshold k, duplicate title, and missing CSS link). Checked and completed the browser safeguards in Deliverable 3 (see §5.4). | Confirmed by Chloe on 2026-12-04 |
