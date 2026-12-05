@@ -4,7 +4,7 @@
 **Course:** Computer Systems Security, University of Beira Interior, 2026/27  
 **Coordinator:** Benedita and Fábio  
 **Contributors:** Matilde, Chloe, Alessandra, Daniel (critical review)  
-**Version:** 2026-12-04
+**Version:** 2026-12-05
 
 ## List of Abbreviations
 
@@ -37,7 +37,7 @@
 
 This document describes how AI contributed to the project, the principal instructions and outputs, limitations identified and human review still required. It accompanies the dated interaction records in this directory. It is not a complete automatic chat export and does not include private internal model reasoning or credentials.
 
-Under the team rule, only Benedita and Fábio interacted directly with AI. Daniel did not use AI himself: he analysed two AI outputs and took the decisions recorded in section 5.3, and Fábio then used Codex to write up that analysis in Daniel's sections. An earlier version of this report wrongly attributed that Codex use to Daniel; it is corrected here and the use is declared under Fábio.
+Under the team rule, only Benedita and Fábio interacted directly with AI. 
 
 The team previously reset the recording boundary so unrelated initial preparation/language requests would be excluded. Existing implementation records begin on 2026-11-20. Do not reconstruct excluded preparation as though it had been recorded contemporaneously. This final consolidation is recorded below because it directly authors the assessed deliverables.
 
@@ -138,7 +138,7 @@ Quoted prompts below come from the available user conversation or dated records.
 
 This section documents the main interactions between Benedita and ChatGPT that influenced DEC-01 to DEC-07. Introductory requests, flow descriptions, diagram reviews and repeated questions were excluded. The ten interactions were recovered retrospectively from the history supplied by Benedita. They include interactions from 19 November 2026, before the implementation records described in §1 began, and are not presented as records written contemporaneously with the implementation.
 
-The prompts use the professional wording prepared for this selection and are not represented as verbatim transcripts of the historical messages. The AI responses are retrospective summaries of interactions present in the exported history, prepared with AI assistance; the original responses remain in the source archive. The critical discussion was prepared separately with AI assistance from the consolidated decisions and sprint notes. Benedita confirmed the selection and the six resulting architectural dispositions on 2026-12-03. Dates and original identifiers allow each interaction to be located in the private source archive supplied for this report.
+The prompts use the professional wording prepared for this selection and are not represented as verbatim transcripts of the historical messages. The AI responses are retrospective summaries of interactions present in the exported history, prepared with AI assistance; the original responses remain in the source archive. The critical discussion was prepared separately with AI assistance from the consolidated decisions and sprint notes. Benedita confirmed the selection and the original six architectural dispositions, then re-reviewed the architecture and added the no-escrow disposition R07. Dates and original identifiers allow each historical interaction to be located in the private source archive supplied for this report.
 
 #### 4.8.1 P006 — Rationale for AES-256-GCM
 
@@ -178,7 +178,7 @@ Date: 2026-11-19 22:37; original ID: `310bddb0-8219-43e9-acc7-9d76b911d41c`
 
 #### 4.8.4 P047 — Formal clarification from the lecturer
 
-Date: 2026-11-20 15:07; original ID: `fab13294-2ac8-4ba9-ae81-3381e109082f`
+Date of the AI interaction: 2026-11-20 15:07; original ID: `fab13294-2ac8-4ba9-ae81-3381e109082f`.
 
 **Prompt (professional wording):**
 
@@ -234,7 +234,7 @@ Date: 2026-11-21 18:24; original ID: `e40f4fb8-84e1-487e-873b-58399bcddb75`
 
 **AI response — summary:** the AI distinguished the anonymity named in the assignment from the pseudonymity proposed by the architecture. It explained that a persistent digital identity can associate operations with the same actor without directly revealing a civil identity. It recognised this as one possible interpretation of the combined anonymity and traceability requirements, but not necessarily one that satisfies every interpretation of the requirement.
 
-**Critical discussion and decision impact:** pseudonymity can link operations to the same technical identity without necessarily collecting the person's civil identity. It is not network anonymity. The design must state this interpretation explicitly and must not claim that every possible reading of the requirement was confirmed by the lecturer.
+**Critical discussion and decision impact:** pseudonymity can link operations to the same technical identity without necessarily collecting the person's civil identity. It is not network anonymity. The design must state this interpretation explicitly and must not claim that every possible reading of the requirement was confirmed by the lecturer. Benedita confirmed this interpretation and rejected civil-identity escrow, including threshold escrow; the resulting R07 disposition is recorded in §5.1.
 
 #### 4.8.9 P138 — Supabase Storage as an external alternative
 
@@ -333,14 +333,15 @@ Finally, inconsistencies were identified across different versions of the docume
 
 These observations improved the architectural proposal and exposed aspects requiring further validation. The review demonstrates that AI suggestions must be evaluated critically, considering not only their individual technical correctness but also their compatibility with the other mechanisms and the assignment requirements.
 
-**Benedita's confirmed dispositions (2026-12-03):**
+**Benedita's confirmed dispositions (2026-12-05):**
 
 - **R01 — Accepted and incorporated.** Benedita accepted extending the file's outer KE protection to all persisted collective-opening material, including pending contributions. Backup-restoration testing remains necessary before claiming irrecoverability.
-- **R02 — Accepted with a design change.** Benedita accepted that a valid signature proves origin and integrity but not the mathematical validity of a Shamir share. The design must validate shares and permit a new collaboration attempt with other authorised participants while preserving expiry and anti-reuse controls.
+- **R02 — Accepted with a design change.** Benedita accepted that a valid signature proves origin and integrity but not the mathematical validity of a Shamir share. The design verifies the contribution's signer, request/distribution context and uniqueness before use; without a verifiable-secret-sharing commitment it does not claim that one share can be proven mathematically correct in isolation. Failed reconstruction or GCM authentication releases no plaintext and permits a new collaboration attempt with other authorised participants while preserving expiry and anti-reuse controls.
 - **R03 — Accepted and incorporated.** Benedita accepted atomic challenge consumption after context, signature and expiry validation and before session issuance. The invalid-attempt policy and concurrent-request behaviour still require validation, and Matilde's identity review remains independent.
 - **R04 — Accepted with an explicit evidence condition.** Benedita accepted that signed checkpoints alone do not prove monotonic sequence progression. Trusted sequence state, atomic handling and post-restore regression detection remain properties that must be demonstrated.
 - **R05 — Accepted and incorporated.** Benedita accepted a single versioned normative contract using canonical JSON (JCS), UTF-8 and unpadded base64url, with authenticated bytes and signature/tag representations defined explicitly. Shared browser–backend test vectors remain required.
 - **R06 — Accepted and applied editorially.** Benedita accepted the documentation corrections: reflect Authentik as the selected provider, preserve the lecturer's threshold clarification, distinguish remote HTTPS from the secure-context exception for local development, correct figure/component references and avoid assigning an unsupported date to the lecturer's email.
+- **R07 — Identity escrow rejected.** Benedita confirmed persistent pseudonymity with operation-level traceability and rejected civil-identity escrow, including a threshold escrow. Escrow would add a sensitive identity mapping, custodians and new compromise/collusion risks; the report now states that later civil identification is not provided and would require an explicit revision of R-D and DEC-05.
 
 ### 5.2 Main prompts selected for this deliverable
 
@@ -396,7 +397,7 @@ AI was most useful for structure and breadth: turning decisions into interfaces,
 
 | Review area | Human owner(s) | Decision, corrections and rationale | Status |
 | --- | --- | --- | --- |
-| Architecture and assignment coverage | Benedita | Documented DEC-01–DEC-07, obtained the threshold clarification from the lecturer, recorded selected ChatGPT interactions and contributed the critical architectural review in §5.1. Accepted R01, R03 and R05; accepted and incorporated design changes or evidence conditions for R02 and R04; and accepted and applied the R06 editorial corrections. This confirms her architectural dispositions but does not claim an independent specialist review of every part of reports 2–5. | Confirmed by Benedita on 2026-12-03 |
+| Architecture and assignment coverage | Benedita | Documented DEC-01–DEC-07, obtained the threshold clarification from the lecturer, recorded selected ChatGPT interactions and contributed the critical architectural review in §5.1. Re-reviewed Deliverables 1, 2 and 5 against the assignment and accepted decisions; confirmed the running example and diagrams; limited the backup-deletion claim to system-controlled copies; refined R02; confirmed coverage of R-A–R-E; and rejected civil-identity escrow in R07. This confirms her architectural review but does not claim an independent specialist review of every part of reports 2–5. | Reviewed and confirmed by Benedita on 2026-12-05 |
 | Infrastructure, KMS, backup and evidence boundaries | Fábio | Accepted infrastructure, KMS and deletion code only after runs against real disposable services and fault injection; rejected handling the real unseal shares, changing the shared IdP configuration, removing the Shamir module and a self-administered checkpoint store (§5.1, §5.5). Backup/restore of crypto-shredding (T10) and independent custody of unseal shares remain unverified. | Draft written with AI assistance; awaiting Fábio's confirmation |
 | Cryptography, representation and sharing/deletion | Alessandra | To be recorded with checked parameters/vectors | Pending |
 | Authentication, schemas, persistence and API | Matilde | To be recorded against actual branch/commit | Pending |
@@ -413,7 +414,7 @@ Use explicit **accepted / corrected / rejected**, reasons, reviewer and date. Pr
 
 ## 7. Artifact inventory and remaining submission work
 
-The [Fábio interaction index](fabio-interactions/README.md) links the available implementation records. The [Benedita record](benedita-interactions/2026-11-25-owner-only-schemas-permissions.md) was preserved from the available Contract reference; it is not a merge of her branch or proof that all her AI work is documented. Benedita supplied the retrospective selection of architecture interactions included in §4.8 and confirmed her six architectural dispositions in §5.1 on 2026-12-03. This confirmation does not establish that every historical interaction was selected or that every specialist area in reports 2–5 was independently reviewed.
+The [Fábio interaction index](fabio-interactions/README.md) links the available implementation records. The [Benedita record](benedita-interactions/2026-11-25-owner-only-schemas-permissions.md) was preserved from the available Contract reference; it is not a merge of her branch or proof that all her AI work is documented. Benedita supplied the retrospective selection of architecture interactions included in §4.8, confirmed the original six architectural dispositions in §5.1 on 2026-12-03 and added R07 after the 2026-12-05 review. This confirmation does not establish that every historical interaction was selected or that every specialist area in reports 2–5 was independently reviewed.
 
 Before submission: compare quotations and summaries with the original conversations; add representative exact response excerpts where useful without dumping unrelated conversation; complete human critical reviews; redact sensitive output; check all links and final PDF readability; and ensure the AI declarations in Deliverables 1–4 and the presentation accurately describe the actual assistance. Exact historical model versions, reviewer names/dates and unrecorded results must remain unknown until supplied.
 

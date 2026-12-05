@@ -4,9 +4,9 @@
 **Course:** Computer Systems Security, University of Beira Interior, 2026/27  
 **Coordinator:** Matilde  
 **Contributors:** Alessandra, Daniel  
-**Version:** 2026-12-04
+**Version:** 2026-12-05
 
-**AI usage declaration:** Fábio used Codex to organise existing requirements and attack analysis into this draft. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document ([record](../05-ai-usage/fabio-interactions/2026-11-27-claude-code-session.md)). This includes the anonymity/traceability analysis that informs FR-02. The requirement IDs below are editorial identifiers for traceability, not additional team-approved functionality. See [Deliverable 5](../05-ai-usage/REPORT.md). Fábio also used OpenAI Codex to write up Daniel's audit and validation analysis ([record](../05-ai-usage/2026-12-01-daniel-documentation-review.md)).
+**AI usage declaration:** Fábio used Codex to organise existing requirements and attack analysis into this draft. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document ([record](../05-ai-usage/fabio-interactions/2026-11-27-claude-code-session.md)). This includes the anonymity/traceability analysis that informs FR-02. The requirement IDs below are editorial identifiers for traceability, not additional team-approved functionality. See [Deliverable 5](../05-ai-usage/REPORT.md). Benedita used OpenAI Codex on to compare assignment coverage with the accepted architecture and record her final decision on identity escrow; she reviewed and confirmed the resulting changes as coordinator.
 
 ## List of Abbreviations
 
@@ -41,7 +41,7 @@ The full system must meet the cloud-storage scenario, including institutional an
 
 **Group access.** The assignment defines group access as “um número de utilizadores inferior ou igual a um valor previamente definido”. Read literally as r ≤ k, this condition could allow a group with fewer than `k` users to open the file. We interpret the professor's clarification as requiring r ≥ k, where `r` is the number of distinct users who have provided valid contributions to open the file and `k` is the required threshold. Shamir's k-of-n secret-sharing scheme implements this interpretation: fewer than `k` valid shares cannot reconstruct the secret, while `k` or more can.
 
-**Pseudonymous access (R-D).** “Anonimato com rastreabilidade” means users of the system interact using a persistent pseudonym. Actions taken by the user can be traced back to that pseudonym. It doesn’t mean a user’s true identity can’t be determined. Currently, there is no way for the system to reveal a user’s true identity (see [section 6](#6-design-constraints-and-unresolved-items)).
+**Pseudonymous access (R-D).** “Anonimato com rastreabilidade” means users of the system interact using a persistent pseudonym and their actions can be traced back to that credential. This is not a claim of network anonymity: timing, IP addresses, invitations or external information may still identify a person. The application deliberately holds no civil-identity mapping or escrow mechanism capable of unmasking the credential holder (see [section 6](#6-design-constraints-and-unresolved-items)).
 
 **Professor's clarification.** The [meeting record M04](../../history/meetings/SPRINT-01-MEETING-NOTES.md#requirement-clarification-confirmed-by-the-professor) records that Fábio supplied an image of the professor's clarification, dated 2026-11-21. The email carries no visible date, so this date must be checked against the original correspondence before submission.
 
@@ -68,7 +68,7 @@ Threat assumptions:
 | FR-05 | A direct authorised recipient can recover the file DEK through their protected wrapper; unrelated users cannot. | Implemented |
 | FR-06 | A collective file opens only with at least `k` valid, distinct participant contributions, with 2 ≤ k ≤ n ≤ 10 in the prototype. | Implemented |
 | FR-07 | Authorised deletion removes the per-file KE and records final state; collective deletion requires owner plus `k−1` approvals. | Implemented |
-| FR-08 | Security-relevant operations produce attributable, verifiable audit records and externally verifiable checkpoints. | Chain and checkpoints implemented; outage contingency design only |
+| FR-08 | Every in-scope authentication, file-lifecycle, sharing, deletion and audit-administration operation produces an attributable audit record; the resulting history has externally verifiable checkpoints. | Audit mechanisms implemented; complete operation coverage and outage contingency remain incomplete |
 | FR-09 | The originator can investigate the status of a logical upload and re-attempt it. Duplicate files will not be activated nor will there be multiple success messages. *Supporting requirement, inferred from the need to allow re-attempts and recovery from uploads.* | Implemented |
 | FR-10 | It is possible to re-create a specific local environment and to perform controlled recovery, without exposing administrative credentials in Git. *Supporting requirement, inferred from the need for repeatable environments and controlled recovery.* | Implemented |
 
@@ -99,7 +99,7 @@ Each security requirement states its origin (assignment requirement R-A to R-E, 
 | SR-20 | At least k participants (r ≥ k) | R-C, AT-06 | Confidentiality | High | The system shall open a collectively shared file only when at least `k` distinct authorised participants have provided valid contributions (r ≥ k): fewer than `k` shares shall not reconstruct the DEK, and duplicate, forged or mismatched shares shall be rejected. | Shamir `k`-of-`n`, distinct-share validation and distribution binding |
 | SR-21 | Persistent pseudonym | R-D, AT-14 | Traceability, anonymity | High | The system shall link each pseudonymous user's operations to one persistent pseudonymous credential without exposing civil identity in the application audit trail. | Persistent pseudonymous key and restricted identity data |
 | SR-22 | Validated OIDC login | R-D, AT-05 | Authenticity | High | The system shall validate OIDC state, nonce, PKCE and token claims before issuing an institutional session. | OIDC callback validation |
-| SR-23 | Attributable audit records | R-E, AT-08, AT-15 | Auditability, traceability | High | The system shall create an attributable audit record for every security-relevant operation by either identity model, identifying the actor by institutional identity or pseudonymous credential. | Mandatory event creation and actor binding |
+| SR-23 | Attributable audit records | R-E, AT-08, AT-15 | Auditability, traceability | High | The system shall create an attributable audit record for every in-scope authentication, file access (success or denial), sharing, approval, deletion and audit-administration operation by either identity model, identifying the actor by institutional identity or pseudonymous credential. | Mandatory event creation and actor binding |
 | SR-24 | No filenames or civil identity in audit | R-D, R-E, AT-14 | Confidentiality, anonymity | Medium | Audit records shall not contain original filenames or the civil identity of pseudonymous users. | Opaque file references and data minimisation |
 | SR-25 | Single-use pseudonymous challenge | R-D, AT-05, AT-10 | Authenticity | High | The system shall authenticate pseudonymous login using a single-use, short-lived challenge bound to the session, and shall limit failed attempts. | Session-bound challenge, expiry, atomic single-use consumption and attempt limit |
 
@@ -114,8 +114,8 @@ For SR-07, SR-11 and SR-12, the origin is the threat indicated (AT-03, AT-10 and
 | R-A — “segurança por defeito; troca segura e armazenamento seguro na cloud” | SR-01 to SR-04, SR-06, SR-08, SR-13 | These SRs protect file confidentiality, integrity, key handling, access control and protected communications. SR-07 is threat-derived from AT-03 and supports safe implementation of R-A. |
 | R-B — “ficheiros eliminados não podem ser recuperados, de forma criptográfica” | SR-09, SR-18 | SR-09 defines the recovery guarantee; SR-18 requires an unambiguous deletion state and completed cleanup. |
 | R-C — “um número de utilizadores inferior ou igual a um valor previamente definido” and professor clarification | SR-05, SR-15, SR-20 | SR-20 states the `k`-of-`n` security condition; SR-15 prevents bypass; SR-05 protects approvals against replay. |
-| R-D — “autenticação unificada para uns; anonimato com rastreabilidade para outros” | SR-04, SR-14, SR-19, SR-21, SR-22, SR-24, SR-25 | SR-22 covers OIDC validation; SR-21 defines persistent pseudonymous traceability; SR-25 covers freshness of pseudonymous authentication. |
-| R-E — “todos os ficheiros e operações rastreáveis e auditáveis com imutabilidade, para ambos os modelos” | SR-10, SR-14, SR-17, SR-23, SR-24 | These SRs cover tamper detection, audit availability, complete actor attribution and limits on identifying data in the log. |
+| R-D — “autenticação unificada para uns; anonimato com rastreabilidade para outros” | SR-04, SR-14, SR-19, SR-21, SR-22, SR-24, SR-25 | SR-22 covers OIDC validation; SR-21 defines persistent pseudonymous traceability; SR-25 covers freshness of pseudonymous authentication. The adopted interpretation deliberately excludes civil-identity escrow, as recorded in §6. |
+| R-E — “todos os ficheiros e operações rastreáveis e auditáveis com imutabilidade, para ambos os modelos” | SR-10, SR-14, SR-17, SR-23, SR-24 | These SRs cover tamper detection, audit availability, actor attribution for every defined in-scope operation and limits on identifying data in the log. |
 
 The [validation plan](../04-validation-plan/REPORT.md) maps every requirement to test scenarios and reports its result.
 
@@ -273,14 +273,14 @@ The accepted primitive choices are AES-256-GCM, RSA-OAEP/SHA-256, ECDSA P-256/SH
 
 **Limits of revocation and deletion.** Revocation cannot recall plaintext or decryption keys already copied by an authorised user. Revocation and deletion guarantees apply only within the stated system-controlled boundary, and revocation and rollback protections apply only to future revisions.
 
-**Identity escrow (R-D).** The current identity model provides persistent pseudonymity and attributable accountability, but no mechanism to disclose a credential holder's real-world identity. Whether to keep this model or introduce threshold-controlled identity escrow remains an open decision, pending further discussion with Benedita.
+**Identity escrow decision (R-D).** The final architecture keeps persistent, traceable pseudonymity and does **not** introduce civil-identity escrow, including threshold-controlled escrow. The application can establish that the same pseudonymous credential performed a set of operations, but it does not hold a mapping that can unmask the person. Benedita confirmed this interpretation on 2026-12-05 because escrow would create an additional high-value identity repository, add custodians and collusion/failure modes, and exceed the traceability mechanism selected in DEC-05. If the lecturer instead requires later civil identification, R-D and the architecture must be explicitly revised rather than presenting pseudonymity as that stronger property.
 
 **Open items.** The following points are not yet decided or verified, and the corresponding guarantees are stated as limits:
 
-- whether R-D requires threshold-controlled identity escrow (see above);
 - key revocation, rotation and device-migration policy for users' private keys (AT-18);
 - custody of the OpenBao unseal shares and KMS backup policy, on which SR-09 depends (AT-07);
 - independent administration of the Supabase checkpoint store and automatic checkpoint publication (AT-08);
+- complete producer-by-producer audit coverage for the in-scope operations in SR-23 and stored-field minimisation;
 - MFA policy at the identity provider (AT-17).
 
 Pseudonymous challenge consumption and the collective request format, open in earlier versions, are now fixed by the implementation and described in Deliverable 3 §5 and §7.3.
