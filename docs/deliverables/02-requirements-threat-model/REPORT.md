@@ -6,7 +6,7 @@
 **Contributors:** Alessandra, Daniel  
 **Version:** 2026-12-05
 
-**AI usage declaration:** Fábio used Codex to organise existing requirements and attack analysis into this draft. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document ([record](../05-ai-usage/fabio-interactions/2026-11-27-claude-code-session.md)). This includes the anonymity/traceability analysis that informs FR-02. The requirement IDs below are editorial identifiers for traceability, not additional team-approved functionality. See [Deliverable 5](../05-ai-usage/REPORT.md). Fábio also used OpenAI Codex to write up Daniel's audit and validation analysis ([record](../05-ai-usage/2026-12-01-daniel-documentation-review.md)). Benedita used OpenAI Codex to compare assignment coverage with the accepted architecture and record her final decision on identity escrow; she reviewed and confirmed the resulting changes as coordinator.
+**AI usage declaration:** Fábio used Codex to organise existing requirements and attack analysis into this draft. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document ([record](../05-ai-usage/fabio-interactions/2026-11-27-claude-code-session.md)). This includes the anonymity/traceability analysis that informs FR-02. The requirement IDs below are editorial identifiers for traceability, not additional team-approved functionality. See [Deliverable 5](../05-ai-usage/REPORT.md). Benedita used OpenAI Codex to compare assignment coverage with the accepted architecture and record her final decision on identity escrow; she reviewed and confirmed the resulting changes as coordinator.
 
 ## List of Abbreviations
 
