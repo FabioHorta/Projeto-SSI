@@ -43,7 +43,7 @@ FR /\allowbreak{} SR /\allowbreak{} AT /\allowbreak{} T /\allowbreak{} M & Funct
 \end{longtable}}
 
 
-\section{Objective and interpretation of results}
+\section{Objective and interpretation of results}\label{1-objective-and-interpretation-of-results}
 
 
 Validate the requirements\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}02-\allowbreak{}requirements-\allowbreak{}threat-\allowbreak{}model/\allowbreak{}REPORT.\allowbreak{}md}} and challenge the security assumptions of the full design. The assignment requests the definition of necessary tests. The team also executes available component/\allowbreak{}demo tests and records their actual results, without making a full implementation a prerequisite for writing the plan.
@@ -52,7 +52,7 @@ Validate the requirements\footnote{Repository file: \texttt{docs/\allowbreak{}de
 A \textbf{defined} test has a procedure and criteria. \textbf{Executed} records the case, environment and evidence. \textbf{PASS} meets the criteria for its executed scope. \textbf{FAIL} records an unmet criterion. \textbf{PARTIAL} means a named subset was observed. \textbf{INSUFFICIENT} means available artifacts cannot establish the assertion. \textbf{BLOCKED} means an attempted execution was prevented by a prerequisite. \textbf{NOT EXECUTED} marks an unattempted case. Skips remain visible. Planned cryptographic tests must use independently understood vectors, not only two implementations with the same mistake.
 
 
-\section{Environment, safety and evidence}
+\section{Environment, safety and evidence}\label{2-environment-safety-and-evidence}
 
 
 Use synthetic accounts, files, public test vectors and disposable resources. Never run destructive deletion/\allowbreak{}restore tests against the shared demonstration or real user files. Database tests must use an explicitly selected isolated database ending in \texttt{\_\allowbreak{}test}; migrations/\allowbreak{}table resets need its dedicated test credentials. Keep real credentials, plaintext documents and private keys out of reports, screenshots and CI output.
@@ -64,7 +64,7 @@ Each test execution records: scenario ID, requirement IDs, date, author, reviewe
 Before testing, confirm endpoint origins and registered callbacks, accounts A/\allowbreak{}B and pseudonymous P, trusted key versions, clean test state and the audit verifier's independent trust state. Fault injection must target test doubles or a specifically approved isolated deployment.
 
 
-\section{Scenario catalogue}
+\section{Scenario catalogue}\label{3-scenario-catalogue}
 
 
 The T01–T18 identifiers follow the consolidated decisions. T19–T24 cover recovery, parser, key registration, CI and transport. T25–T27 cover DEC6 audit availability, DEC4 deletion and DEC5 limited institutional sessions.
@@ -231,7 +231,7 @@ NOT EXECUTED — 3 & T10 (backup/\allowbreak{}restore after deletion), T16 (moni
 \end{longtable}}
 
 
-\subsection{Identity and access-control tests}
+\subsection{Identity and access-control tests}\label{31-identity-and-access-control-tests}
 
 
 These procedures refine T04, T05, T11, T18 and T27 for SR-03, SR-06, SR-19 and SR-22. They are plans; observed results are recorded per requirement in the validation records by security requirement. Each case uses synthetic accounts (A authorised, B authenticated without permission, K keyless institutional) and a disposable deployment. Expiry cases use a controllable clock or test double, not real waiting time.
@@ -255,7 +255,7 @@ These procedures refine T04, T05, T11, T18 and T27 for SR-03, SR-06, SR-19 and S
 \end{ssicard}
 
 
-\subsection{Client-side browser checks}
+\subsection{Client-side browser checks}\label{32-client-side-browser-checks}
 
 
 The browser checks below complete scenarios T01, T03, and T18 to make sure the browser protects the user's sensitive data and never runs fake or dangerous content. Each test is run with fake accounts and fake files in a clean browser.
@@ -268,7 +268,7 @@ The browser checks below complete scenarios T01, T03, and T18 to make sure the b
 \end{itemize}
 
 
-\section{Requirements-to-tests coverage}
+\section{Requirements-to-tests coverage}\label{4-requirements-to-tests-coverage}
 
 
 {\footnotesize
@@ -294,7 +294,7 @@ FR-10 & T10, T17, T23 \\
 Each security requirement is summarised in section 4.0 and detailed in Appendix A. The threat cross-reference in section 4.2 records the negative checks.
 
 
-\subsection{Coverage summary}
+\subsection{Coverage summary}\label{40-coverage-summary}
 
 
 Every security requirement of Deliverable 2 has at least one test. Of the 24 security requirements, \textbf{8 are PASS} for their executed cases, \textbf{15 are PARTIAL} and \textbf{1 (SR-17) is NOT EXECUTED}. \textbf{PASS} means the executed cases met their criteria; it does not extend to cases listed as open in section 4.2. The demonstration application is used only as evidence for these design requirements.
@@ -335,7 +335,7 @@ SR-25 Pseudonymous challenge & PASS (executed cases) & Final collection\footnote
 
 
 
-\subsubsection{Examples of executed tests}
+\subsubsection{Examples of executed tests}\label{examples-of-executed-tests}
 
 
 \textbf{Example.} The 24 offline cases flip one bit at the start, middle and end of the content, the metadata, the signature and the recipient envelope, and substitute old keys and envelopes from another file. Every case is refused before any plaintext is released, while the matching original files still open.
@@ -356,7 +356,7 @@ SR-25 Pseudonymous challenge & PASS (executed cases) & Final collection\footnote
 \end{center}
 
 
-\subsection{Daniel's audit validation}
+\subsection{Daniel's audit validation}\label{41-daniels-audit-validation}
 
 \sectionauthors{Daniel (analysis), text written by Fábio with Codex}{pending}
 
@@ -397,14 +397,14 @@ Use isolated fixtures throughout. The verifier's signer key and last accepted ex
 Evidence review\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}EVIDENCE-\allowbreak{}REVIEW.\allowbreak{}md}} · Threat scenarios\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}02-\allowbreak{}requirements-\allowbreak{}threat-\allowbreak{}model/\allowbreak{}REPORT.\allowbreak{}md}}
 
 
-\subsection{Threat-to-control and negative-test cross-reference}
+\subsection{Threat-to-control and negative-test cross-reference}\label{42-threat-to-control-and-negative-test-cross-reference}
 
 
 For assumptions, objectives and residual risks, see Deliverable 2 section 5. For the mechanism names and rationale, see Deliverable 3 sections 1 and 8.
 
 
 {\footnotesize
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.079\linewidth}>{\raggedright\arraybackslash}p{0.273\linewidth}>{\raggedright\arraybackslash}p{0.249\linewidth}>{\raggedright\arraybackslash}p{0.302\linewidth}}
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.079\linewidth}>{\raggedright\arraybackslash}p{0.271\linewidth}>{\raggedright\arraybackslash}p{0.245\linewidth}>{\raggedright\arraybackslash}p{0.308\linewidth}}
 \tablestart
 \tableheader{Threat} & \tableheader{Requirements} & \tableheader{Mechanisms and tests} & \tableheader{Negative assertion} \\
 \tablemid
@@ -428,11 +428,15 @@ AT-16 & SR-05/\allowbreak{}SR-09/\allowbreak{}SR-18 & M-04/\allowbreak{}M-05/\al
 AT-17 & SR-04/\allowbreak{}SR-22 & M-03/\allowbreak{}M-06 · T03/\allowbreak{}T11 & An IdP session without the vault password opens no file. \\
 AT-18 & SR-04 & M-03 · T03 & Wrong or missing vault password recovers no key; the loss is reported, not bypassed. \\
 AT-19 & SR-14/\allowbreak{}SR-24 & M-07/\allowbreak{}M-11 · T15/\allowbreak{}T17 & Auditor view exposes no filename, IP or civil identity; ordinary users denied. \\
+AT-20 & SR-02/\allowbreak{}SR-04/\allowbreak{}SR-20 & M-02/\allowbreak{}M-03/\allowbreak{}M-04 · T05/\allowbreak{}T07/\allowbreak{}T21 & Unregistered or substituted public key refused; a test with a swapped ephemeral opening key is still missing. \\
+AT-21 & SR-08/\allowbreak{}SR-09/\allowbreak{}SR-18 & M-05/\allowbreak{}M-08 · T09/\allowbreak{}T17/\allowbreak{}T26 & Web role cannot advance a deletion; stale approvals invalidated; owner-signature check by the worker still to be confirmed. \\
+AT-22 & SR-09 & M-05 · T09/\allowbreak{}T10 & Accepted limit: material released before deletion is outside the guarantee; no response bodies logged. \\
+AT-23 & SR-04/\allowbreak{}SR-06 & M-03/\allowbreak{}M-11 · T03/\allowbreak{}T18 & Vault encrypted at rest, keys cleared on logout/\allowbreak{}expiry; PBKDF2 cost on real devices not yet measured. \\
 \tableend
 \end{longtable}}
 
 
-\section{Available evidence}
+\section{Available evidence}\label{5-available-evidence}
 
 
 The final evidence is listed below; Appendix B keeps the earlier collections for traceability.
@@ -446,7 +450,7 @@ The final evidence is listed below; Appendix B keeps the earlier collections for
 \end{itemize}
 
 
-\section{Conclusion}
+\section{Conclusion}\label{6-conclusion}
 
 
 The plan defines 27 test scenarios that cover every functional requirement, every security requirement and every attack scenario of Deliverable 2. The executed tests show that the main guarantees hold in the demonstration environment: content and filenames reach the server only encrypted; tampered content is rejected before decryption; a collective file opens with \texttt{k} distinct approvals and never with fewer; deletion destroys the per-file KE and stays blocked rather than reporting false success when OpenBao or MinIO fail; logins reject replayed callbacks and challenges; and the audit verifier detects modified, missing, reordered and forked history.
@@ -484,7 +488,7 @@ Daniel's audit procedures and the remaining handoff are recorded in the handoff\
 The linked files are archived observations. Where a single requirement relies on several tests, broader acceptance requires all applicable conditions below. A recorded pass for one assertion does not extend to an unexecuted case.
 
 
-\subsection{SR-01 Confidentiality and direct storage inspection}
+\subsection{SR-01 Confidentiality and direct storage inspection}\label{sr-01-confidentiality-and-direct-storage-inspection}
 
 
 \textbf{Controls and tests.} M-01/\allowbreak{}M-03 · T01/\allowbreak{}T17 · AT-11/\allowbreak{}AT-13.
@@ -499,7 +503,7 @@ The linked files are archived observations. Where a single requirement relies on
 \textbf{Observation.} PARTIAL. Storage ciphertext and owner flow observed. Full boundary capture and producer-field inspection outstanding. 05-storage-ciphertext.txt\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}05-\allowbreak{}storage-\allowbreak{}ciphertext.\allowbreak{}txt}} · results.json\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}results.\allowbreak{}json}}
 
 
-\subsection{SR-02 Authenticated content and signed context}
+\subsection{SR-02 Authenticated content and signed context}\label{sr-02-authenticated-content-and-signed-context}
 
 
 \textbf{Controls and tests.} M-01/\allowbreak{}M-02 · T01/\allowbreak{}T02/\allowbreak{}T21/\allowbreak{}T24 · AT-04/\allowbreak{}AT-12.
@@ -514,7 +518,7 @@ The linked files are archived observations. Where a single requirement relies on
 \textbf{Observation.} PARTIAL. Twenty-four synthetic adverse cases passed and a browser rejected modified stored content. A full live nonce/\allowbreak{}tag/\allowbreak{}AAD matrix and independent canonical vector remain open. 87-adversarial-crypto.txt\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}87-\allowbreak{}adversarial-\allowbreak{}crypto.\allowbreak{}txt}} · results.json\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}results.\allowbreak{}json}}
 
 
-\subsection{SR-03 Identity-scoped file access}
+\subsection{SR-03 Identity-scoped file access}\label{sr-03-identity-scoped-file-access}
 
 
 \textbf{Controls and tests.} M-06/\allowbreak{}M-07 · T04/\allowbreak{}T05 · AT-01.
@@ -529,7 +533,7 @@ The linked files are archived observations. Where a single requirement relies on
 \textbf{Observation.} PARTIAL. Cross-user API denial and positive owner/\allowbreak{}direct flows observed. Inactive and limited session combinations remain incomplete. e2e.txt\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}11-\allowbreak{}30/\allowbreak{}e2e.\allowbreak{}txt}} · results.json\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}results.\allowbreak{}json}}
 
 
-\subsection{SR-04 Local private-key protection and binding}
+\subsection{SR-04 Local private-key protection and binding}\label{sr-04-local-private-key-protection-and-binding}
 
 
 \textbf{Controls and tests.} M-02/\allowbreak{}M-03/\allowbreak{}M-06 · T03/\allowbreak{}T05/\allowbreak{}T12/\allowbreak{}T21 · AT-04/\allowbreak{}AT-13.
@@ -544,7 +548,7 @@ The linked files are archived observations. Where a single requirement relies on
 \textbf{Observation.} PARTIAL. Wrong-password and wrong-key/\allowbreak{}version cases recorded. Full vault inspection and device migration need targeted evidence. results.json\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}results.\allowbreak{}json}} · 87-adversarial-crypto.txt\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}87-\allowbreak{}adversarial-\allowbreak{}crypto.\allowbreak{}txt}}
 
 
-\subsection{SR-05 Fresh and single-use collective approvals}
+\subsection{SR-05 Fresh and single-use collective approvals}\label{sr-05-fresh-and-single-use-collective-approvals}
 
 
 \textbf{Controls and tests.} M-02/\allowbreak{}M-04 · T07 · AT-05.
@@ -559,7 +563,7 @@ The linked files are archived observations. Where a single requirement relies on
 \textbf{Observation.} PASS for the executed cases. Expired and incorrectly signed opening requests were refused (403). A replayed signed request was refused (409). An approval with an invalid signature was refused (403) and a duplicate approval was refused (409). The SR-18 run adds the equivalent deletion cases. controls-results.json\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}final-\allowbreak{}demo/\allowbreak{}controls-\allowbreak{}results.\allowbreak{}json}}
 
 
-\subsection{SR-06 Browser and CSRF controls}
+\subsection{SR-06 Browser and CSRF controls}\label{sr-06-browser-and-csrf-controls}
 
 
 \textbf{Controls and tests.} M-06/\allowbreak{}M-11 · T11/\allowbreak{}T18 · AT-02/\allowbreak{}AT-05/\allowbreak{}AT-13.
@@ -574,7 +578,7 @@ The linked files are archived observations. Where a single requirement relies on
 \textbf{Observation.} PARTIAL. Writes without a CSRF token or with a foreign Origin were rejected with 403 and the session stayed healthy. Filenames containing markup were rendered as text in the browser run. A CSP and a review of every rendering sink remain incomplete. 89-security-probes.txt\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}89-\allowbreak{}security-\allowbreak{}probes.\allowbreak{}txt}} · results.json\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}final-\allowbreak{}demo/\allowbreak{}results.\allowbreak{}json}}
 
 
-\subsection{SR-07 Bound data and paths}
+\subsection{SR-07 Bound data and paths}\label{sr-07-bound-data-and-paths}
 
 
 \textbf{Controls and tests.} M-11 · T18/\allowbreak{}T22 · AT-03.
@@ -589,7 +593,7 @@ The linked files are archived observations. Where a single requirement relies on
 \textbf{Observation.} PASS for the executed API cases. SQL metacharacters, UNION/\allowbreak{}comment text, encoded and raw path traversal, and script markup in resource IDs were rejected with 4xx responses and returned no data or 500. SQL and command-like text in the cursor and limit parameters was rejected with 400. Writes without a CSRF token or with a foreign Origin were rejected with 403, and the session and store stayed healthy afterwards. Inert rendering in the browser is covered under SR-06. 89-security-probes.txt\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}89-\allowbreak{}security-\allowbreak{}probes.\allowbreak{}txt}} · quality-gate.txt\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}11-\allowbreak{}30/\allowbreak{}quality-\allowbreak{}gate.\allowbreak{}txt}} · 83-final-frontend-static-checks.txt\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}83-\allowbreak{}final-\allowbreak{}frontend-\allowbreak{}static-\allowbreak{}checks.\allowbreak{}txt}}
 
 
-\subsection{SR-08 Distinct privileges and checkpoint writer scope}
+\subsection{SR-08 Distinct privileges and checkpoint writer scope}\label{sr-08-distinct-privileges-and-checkpoint-writer-scope}
 
 
 \textbf{Controls and tests.} M-07/\allowbreak{}M-09 · T17/\allowbreak{}T15 · AT-08/\allowbreak{}AT-11.
@@ -604,7 +608,7 @@ The linked files are archived observations. Where a single requirement relies on
 \textbf{Observation.} PARTIAL. Restricted E2E and WORM checks observed. The hosted insert-only policy was verified over the real Storage API with scoped test identities. Application-host isolation remains unverified. Supabase permissions\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}supabase-\allowbreak{}checkpoints.\allowbreak{}md}}. e2e.txt\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}11-\allowbreak{}30/\allowbreak{}e2e.\allowbreak{}txt}} · 85-kms-envelopes-worm.txt\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}85-\allowbreak{}kms-\allowbreak{}envelopes-\allowbreak{}worm.\allowbreak{}txt}}
 
 
-\subsection{SR-09 Crypto-shredding and backup boundary}
+\subsection{SR-09 Crypto-shredding and backup boundary}\label{sr-09-crypto-shredding-and-backup-boundary}
 
 
 \textbf{Controls and tests.} M-05 · T09/\allowbreak{}T10 · AT-07/\allowbreak{}AT-16.
@@ -619,7 +623,7 @@ The linked files are archived observations. Where a single requirement relies on
 \textbf{Observation.} PARTIAL. Destruction, unreadable envelopes and cleanup observed. No full backup/\allowbreak{}restore or independent recovery-custody proof. demo-envelopes.txt\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}11-\allowbreak{}30/\allowbreak{}demo-\allowbreak{}envelopes.\allowbreak{}txt}} · 88-shared-deletion-completed.txt\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}88-\allowbreak{}shared-\allowbreak{}deletion-\allowbreak{}completed.\allowbreak{}txt}}
 
 
-\subsection{SR-10 Audit integrity and freshness}
+\subsection{SR-10 Audit integrity and freshness}\label{sr-10-audit-integrity-and-freshness}
 
 
 \textbf{Controls and tests.} M-08/\allowbreak{}M-09/\allowbreak{}M-10 · T13/\allowbreak{}T15/\allowbreak{}T16 · AT-08/\allowbreak{}AT-12/\allowbreak{}AT-15.
@@ -634,7 +638,7 @@ The linked files are archived observations. Where a single requirement relies on
 \textbf{Observation.} PARTIAL. Live local chain/\allowbreak{}checkpoint and disposable altered, missing and reordered events were checked. A fork that diverges after the anchor was rejected against the signed checkpoint in verifier tests (91-audit-reorder-fork.txt\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}91-\allowbreak{}audit-\allowbreak{}reorder-\allowbreak{}fork.\allowbreak{}txt}}). An independently held latest state and freshness alerts remain unverified. 84-audit-tamper-disposable.txt\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}84-\allowbreak{}audit-\allowbreak{}tamper-\allowbreak{}disposable.\allowbreak{}txt}} · 86-live-audit-chain.txt\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}86-\allowbreak{}live-\allowbreak{}audit-\allowbreak{}chain.\allowbreak{}txt}}
 
 
-\subsection{SR-11 Streaming bounds and inactive object safety}
+\subsection{SR-11 Streaming bounds and inactive object safety}\label{sr-11-streaming-bounds-and-inactive-object-safety}
 
 
 \textbf{Controls and tests.} M-11 · T19/\allowbreak{}T20/\allowbreak{}T24 · AT-10.
@@ -649,7 +653,7 @@ The linked files are archived observations. Where a single requirement relies on
 \textbf{Observation.} PASS for the executed deployed cases. A body above 12 MiB and a 13 MiB chunked upload without Content-Length were stopped with 413. Duplicate, unknown and missing parts and invalid UTF-8 were rejected with 422. The user's file count was unchanged afterwards. Memory and concurrency behaviour were not measured. 89-security-probes.txt\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}89-\allowbreak{}security-\allowbreak{}probes.\allowbreak{}txt}} · 82-final-backend-with-audit.txt\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}82-\allowbreak{}final-\allowbreak{}backend-\allowbreak{}with-\allowbreak{}audit.\allowbreak{}txt}}
 
 
-\subsection{SR-12 Consistent retries and failure recovery}
+\subsection{SR-12 Consistent retries and failure recovery}\label{sr-12-consistent-retries-and-failure-recovery}
 
 
 \textbf{Controls and tests.} M-05/\allowbreak{}M-08/\allowbreak{}M-10/\allowbreak{}M-11 · T13/\allowbreak{}T14/\allowbreak{}T16/\allowbreak{}T19 · AT-09/\allowbreak{}AT-15.
@@ -664,7 +668,7 @@ The linked files are archived observations. Where a single requirement relies on
 \textbf{Observation.} PARTIAL. Direct upload retry and restricted activation were observed. Complete cross-store recovery and timed alerts are outstanding. controls-results.json\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}controls-\allowbreak{}results.\allowbreak{}json}} · e2e.txt\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}11-\allowbreak{}30/\allowbreak{}e2e.\allowbreak{}txt}}
 
 
-\subsection{SR-13 Peer authentication and exposure}
+\subsection{SR-13 Peer authentication and exposure}\label{sr-13-peer-authentication-and-exposure}
 
 
 \textbf{Controls and tests.} M-07 · T23 · AT-11/\allowbreak{}AT-13.
@@ -679,7 +683,7 @@ The linked files are archived observations. Where a single requirement relies on
 \textbf{Observation.} PARTIAL. TLS service E2E and a public administration posture control passed in their setups. Full certificate/\allowbreak{}interface matrix needs final deployment evidence. e2e.txt\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}11-\allowbreak{}30/\allowbreak{}e2e.\allowbreak{}txt}} · controls-results.json\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}controls-\allowbreak{}results.\allowbreak{}json}}
 
 
-\subsection{SR-14 Secret hygiene and correlation limits}
+\subsection{SR-14 Secret hygiene and correlation limits}\label{sr-14-secret-hygiene-and-correlation-limits}
 
 
 \textbf{Controls and tests.} M-07/\allowbreak{}M-11 · T17/\allowbreak{}T22/\allowbreak{}T15 · AT-02/\allowbreak{}AT-11/\allowbreak{}AT-14.
@@ -694,7 +698,7 @@ The linked files are archived observations. Where a single requirement relies on
 \textbf{Observation.} PARTIAL. Security suite has five skips and audit projection controls passed. Producer fields/\allowbreak{}IP retention and artefact review remain separate. security.txt\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}11-\allowbreak{}30/\allowbreak{}security.\allowbreak{}txt}} · controls-results.json\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}controls-\allowbreak{}results.\allowbreak{}json}}
 
 
-\subsection{SR-15 No threshold bypass}
+\subsection{SR-15 No threshold bypass}\label{sr-15-no-threshold-bypass}
 
 
 \textbf{Controls and tests.} M-04 · T06/\allowbreak{}T07/\allowbreak{}T09 · AT-06/\allowbreak{}AT-16.
@@ -709,7 +713,7 @@ The linked files are archived observations. Where a single requirement relies on
 \textbf{Observation.} PARTIAL. 2-of-3 and 3-of-3 browser positives/\allowbreak{}denials were recorded. An exhaustive 3-of-5 library run opened all 16 subsets of size 3 to 5. All 10 pairs were refused, and still failed the content tag when k was forced to 2. All 10 mixed-distribution triples failed (90-shamir-3of5-exhaustive.txt\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}90-\allowbreak{}shamir-\allowbreak{}3of5-\allowbreak{}exhaustive.\allowbreak{}txt}}). Exhaustive wrapper routes and expiry remain planned. results.json\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}results.\allowbreak{}json}} · controls-results.json\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}controls-\allowbreak{}results.\allowbreak{}json}}
 
 
-\subsection{SR-17 Audit continuity during outage}
+\subsection{SR-17 Audit continuity during outage}\label{sr-17-audit-continuity-during-outage}
 
 
 \textbf{Controls and tests.} M-10 · T25 · AT-15.
@@ -724,7 +728,7 @@ The linked files are archived observations. Where a single requirement relies on
 \textbf{Observation.} NOT EXECUTED as a complete scenario. Backend aggregate supports narrower transactional behavior only. 82-final-backend-with-audit.txt\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}82-\allowbreak{}final-\allowbreak{}backend-\allowbreak{}with-\allowbreak{}audit.\allowbreak{}txt}}
 
 
-\subsection{SR-18 Deletion state and failure semantics}
+\subsection{SR-18 Deletion state and failure semantics}\label{sr-18-deletion-state-and-failure-semantics}
 
 
 \textbf{Controls and tests.} M-05 · T26 · AT-09/\allowbreak{}AT-16.
@@ -739,7 +743,7 @@ The linked files are archived observations. Where a single requirement relies on
 \textbf{Observation.} PASS for the executed matrix. A live 3-of-3 run checked the request lifecycle (controls-results.json\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}final-\allowbreak{}demo/\allowbreak{}controls-\allowbreak{}results.\allowbreak{}json}}). A second concurrent request got 409. The owner approving their own request got 403, and so did an approval for an old revision. An approval with a malformed policy digest got 422. A duplicate approval got 409. After the quorum expired, a late approval got 404, the file stayed readable (200) and a new request was accepted (201). The run found a defect. An expired PENDING request blocked new requests indefinitely (409), contrary to DEC4. Such requests now close as \texttt{EXPIRED} with an audit event. Live fault injection on the isolated demo covered shared files. With OpenBao stopped, an authorised deletion stayed \texttt{KE\_\allowbreak{}DESTRUCTION\_\allowbreak{}PENDING}, the file stayed blocked (recipient read 404) and storage was untouched. After OpenBao recovered, the deletion reached \texttt{DELETED}. With MinIO stopped, the KE was destroyed but the deletion stayed \texttt{CLEANUP\_\allowbreak{}PENDING} (still after a further 20 s). After MinIO recovered, it reached \texttt{DELETED}. In both cases an independent check confirmed the KE lookup returns 404 and the ciphertext is absent. The fault tests used direct-shared files, which take the same deletion worker path as threshold files. controls-results.json\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}controls-\allowbreak{}results.\allowbreak{}json}} · 88-shared-deletion-completed.txt\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}88-\allowbreak{}shared-\allowbreak{}deletion-\allowbreak{}completed.\allowbreak{}txt}}
 
 
-\subsection{SR-19 Limited institutional session}
+\subsection{SR-19 Limited institutional session}\label{sr-19-limited-institutional-session}
 
 
 \textbf{Controls and tests.} M-06 · T27 · AT-01.
@@ -754,7 +758,7 @@ The linked files are archived observations. Where a single requirement relies on
 \textbf{Observation.} PASS for the dedicated before/\allowbreak{}after case. A keyless synthetic OIDC account was denied file listing (403) but allowed to request key setup. An association signed by a different key was rejected (400). The correctly signed association succeeded, and file listing was then allowed. The audit log shows \texttt{file.\allowbreak{}route.\allowbreak{}get DENIED}, then \texttt{keys.\allowbreak{}register SUCCESS}, then \texttt{file.\allowbreak{}route.\allowbreak{}get SUCCESS}. Repeated logins also hit the OIDC start rate limit (429). 89-security-probes.txt\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}89-\allowbreak{}security-\allowbreak{}probes.\allowbreak{}txt}} · 01-fabio-sso-keys.png\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}01-\allowbreak{}fabio-\allowbreak{}sso-\allowbreak{}keys.\allowbreak{}png}} · results.json\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}results.\allowbreak{}json}}
 
 
-\subsection{SR-20 Minimum coalition (r ≥ k)}
+\subsection{SR-20 Minimum coalition (r ≥ k)}\label{sr-20-minimum-coalition-r--k}
 
 
 \textbf{Controls and tests.} M-04 · T06/\allowbreak{}T07 · AT-06.
@@ -769,7 +773,7 @@ The linked files are archived observations. Where a single requirement relies on
 \textbf{Observation.} PASS for the executed cases. In the browser, 2-of-3 and 3-of-3 files opened only after the required approvals; one share (2-of-3) and two shares (3-of-3) were refused. The 3-of-5 run opened all 16 subsets of size 3 to 5 and refused all 10 pairs and all 10 mixed-distribution triples. results.json\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}final-\allowbreak{}demo/\allowbreak{}results.\allowbreak{}json}} · 90-shamir-3of5-exhaustive.txt\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}90-\allowbreak{}shamir-\allowbreak{}3of5-\allowbreak{}exhaustive.\allowbreak{}txt}}
 
 
-\subsection{SR-21 Persistent pseudonymous credential}
+\subsection{SR-21 Persistent pseudonymous credential}\label{sr-21-persistent-pseudonymous-credential}
 
 
 \textbf{Controls and tests.} M-06 · T12/\allowbreak{}T15 · AT-14.
@@ -784,7 +788,7 @@ The linked files are archived observations. Where a single requirement relies on
 \textbf{Observation.} PARTIAL. A wrong local password was refused and a correct signed re-login preserved the same identity, both for an existing vault and for a new enrolment. A used invitation could not enrol a second account (401). The pseudonymous audit actor is the pseudonym by design; a full review of every audit event for this account was not executed. results.json\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}final-\allowbreak{}demo/\allowbreak{}results.\allowbreak{}json}} · controls-results.json\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}final-\allowbreak{}demo/\allowbreak{}controls-\allowbreak{}results.\allowbreak{}json}}
 
 
-\subsection{SR-22 OIDC validation and logout}
+\subsection{SR-22 OIDC validation and logout}\label{sr-22-oidc-validation-and-logout}
 
 
 \textbf{Controls and tests.} M-06 · T11 · AT-05.
@@ -799,7 +803,7 @@ The linked files are archived observations. Where a single requirement relies on
 \textbf{Observation.} PASS for the executed cases. Backend tests cover state, expired state, code replay, PKCE S256 and audience checks. In the final browser run all 26 checks passed, including old-cookie replay after logout (401) (final-demo results\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}final-\allowbreak{}demo/\allowbreak{}results.\allowbreak{}json}}). An HTTP run with five synthetic OIDC identities also passed login, invalid-CSRF denial, logout and replay. The earlier browser FAIL came from the test harness. The persistent profile kept \texttt{\_\allowbreak{}\_\allowbreak{}Host-\allowbreak{}session} cookies for two origins, and the check picked a still-valid session from the other origin. The check now reads only the tested origin's cookie. The HTTP run also found a login defect. When an identity's display name was already held by another issuer/\allowbreak{}sub, the callback failed with 503. It now leaves the name unset and has a regression test. 89-security-probes.txt\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}89-\allowbreak{}security-\allowbreak{}probes.\allowbreak{}txt}} · results.json\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}results.\allowbreak{}json}} · demo-login.txt\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}11-\allowbreak{}30/\allowbreak{}demo-\allowbreak{}login.\allowbreak{}txt}} · controls-results.json\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}controls-\allowbreak{}results.\allowbreak{}json}}
 
 
-\subsection{SR-23 Attributable audit record}
+\subsection{SR-23 Attributable audit record}\label{sr-23-attributable-audit-record}
 
 
 \textbf{Controls and tests.} M-08/\allowbreak{}M-10 · T13/\allowbreak{}T15 · AT-08/\allowbreak{}AT-15.
@@ -814,7 +818,7 @@ The linked files are archived observations. Where a single requirement relies on
 \textbf{Observation.} PARTIAL. The SR-19 run recorded \texttt{file.\allowbreak{}route.\allowbreak{}get DENIED}, \texttt{keys.\allowbreak{}register SUCCESS} and \texttt{file.\allowbreak{}route.\allowbreak{}get SUCCESS} for one actor, and the auditor panel rendered real events. Not every operation type was enumerated. 89-security-probes.txt\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}89-\allowbreak{}security-\allowbreak{}probes.\allowbreak{}txt}} · controls-results.json\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}final-\allowbreak{}demo/\allowbreak{}controls-\allowbreak{}results.\allowbreak{}json}}
 
 
-\subsection{SR-24 Audit data minimisation}
+\subsection{SR-24 Audit data minimisation}\label{sr-24-audit-data-minimisation}
 
 
 \textbf{Controls and tests.} M-07/\allowbreak{}M-11 · T15/\allowbreak{}T17 · AT-14.
@@ -829,7 +833,7 @@ The linked files are archived observations. Where a single requirement relies on
 \textbf{Observation.} PARTIAL. The auditor API returned only \texttt{action}, \texttt{actor}, \texttt{id}, \texttt{outcome}, \texttt{resource\_\allowbreak{}id}, \texttt{resource\_\allowbreak{}type} and \texttt{timestamp}; filenames are encrypted in the browser and never reach the server. Ordinary users were denied the global audit (403). The raw ledger columns were not reviewed event by event. controls-results.json\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}final-\allowbreak{}demo/\allowbreak{}controls-\allowbreak{}results.\allowbreak{}json}}
 
 
-\subsection{SR-25 Single-use pseudonymous login challenge}
+\subsection{SR-25 Single-use pseudonymous login challenge}\label{sr-25-single-use-pseudonymous-login-challenge}
 
 
 \textbf{Controls and tests.} M-06 · T12 · AT-05/\allowbreak{}AT-10.

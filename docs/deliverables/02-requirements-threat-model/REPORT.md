@@ -6,7 +6,7 @@
 **Contributors:** Alessandra, Daniel  
 **Version:** 2026-12-05
 
-**AI usage declaration:** Fábio used Codex to organise existing requirements and attack analysis into this draft. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document ([record](../05-ai-usage/fabio-interactions/2026-11-27-claude-code-session.md)). This includes the anonymity/traceability analysis that informs FR-02. The requirement IDs below are editorial identifiers for traceability, not additional team-approved functionality. See [Deliverable 5](../05-ai-usage/REPORT.md). Benedita used OpenAI Codex on to compare assignment coverage with the accepted architecture and record her final decision on identity escrow; she reviewed and confirmed the resulting changes as coordinator.
+**AI usage declaration:** Fábio used Codex to organise existing requirements and attack analysis into this draft. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document ([record](../05-ai-usage/fabio-interactions/2026-11-27-claude-code-session.md)). This includes the anonymity/traceability analysis that informs FR-02. The requirement IDs below are editorial identifiers for traceability, not additional team-approved functionality. See [Deliverable 5](../05-ai-usage/REPORT.md). Fábio also used OpenAI Codex to write up Daniel's audit and validation analysis ([record](../05-ai-usage/2026-12-01-daniel-documentation-review.md)). Benedita used OpenAI Codex to compare assignment coverage with the accepted architecture and record her final decision on identity escrow; she reviewed and confirmed the resulting changes as coordinator.
 
 ## List of Abbreviations
 
@@ -39,9 +39,9 @@
 
 The full system must meet the cloud-storage scenario, including institutional and pseudonymous authentication, advanced sharing, cryptographic deletion and traceable audit. Owner-only upload/download is the first implementation phase, not the entire assignment scope. The professor's clarification changes the collective opening condition to **at least k participants**.
 
-**Group access.** The assignment defines group access as “um número de utilizadores inferior ou igual a um valor previamente definido”. Read literally as r ≤ k, this condition could allow a group with fewer than `k` users to open the file. We interpret the professor's clarification as requiring r ≥ k, where `r` is the number of distinct users who have provided valid contributions to open the file and `k` is the required threshold. Shamir's k-of-n secret-sharing scheme implements this interpretation: fewer than `k` valid shares cannot reconstruct the secret, while `k` or more can.
+**Group access.** The assignment defines group access as "*um número de utilizadores inferior ou igual a um valor previamente definido*". Read literally as r <= k, this condition could allow a group with fewer than `k` users to open the file. We interpret the professor's clarification as requiring r ≥ k, where `r` is the number of distinct users who have provided valid contributions to open the file and `k` is the required threshold. Shamir's k-of-n secret-sharing scheme implements this interpretation: fewer than `k` valid shares cannot reconstruct the secret, while `k` or more can.
 
-**Pseudonymous access (R-D).** “Anonimato com rastreabilidade” means users of the system interact using a persistent pseudonym and their actions can be traced back to that credential. This is not a claim of network anonymity: timing, IP addresses, invitations or external information may still identify a person. The application deliberately holds no civil-identity mapping or escrow mechanism capable of unmasking the credential holder (see [section 6](#6-design-constraints-and-unresolved-items)).
+**Pseudonymous access (R-D).** "Anonimato com rastreabilidade" means users of the system interact using a persistent pseudonym and their actions can be traced back to that credential. This is not a claim of network anonymity: timing, IP addresses, invitations or external information may still identify a person. The application deliberately holds no civil-identity mapping or escrow mechanism capable of unmasking the credential holder (see [section 6](#6-design-constraints-and-open-decisions)).
 
 **Professor's clarification.** The [meeting record M04](../../history/meetings/SPRINT-01-MEETING-NOTES.md#requirement-clarification-confirmed-by-the-professor) records that Fábio supplied an image of the professor's clarification, dated 2026-11-21. The email carries no visible date, so this date must be checked against the original correspondence before submission.
 
@@ -49,7 +49,7 @@ The full system must meet the cloud-storage scenario, including institutional an
 An authenticated identity is not automatically authorised for a file. A pseudonym is a persistent cryptographic credential, not a claim of network anonymity or an untraceable civil identity. An active file has passed required validation, storage, persistence and durable audit; pending data must not be accessible through normal file routes.
 
 Threat assumptions:
-
+ 
 - Users' browsers and random-number generators behave correctly unless endpoint compromise is explicitly considered.
 - Public-key registration, identity-provider configuration, trusted CA roots and verifier trust state are established through authenticated administration.
 - The application host, cloud storage and network may be attacked. Some protections limit a compromised service identity; they do not defeat full host/root control.
@@ -66,16 +66,16 @@ Threat assumptions:
 | FR-03 | An owner can upload a locally encrypted file and encrypted filename/MIME; only a completed operation yields an active file. | Implemented |
 | FR-04 | An owner can list active file references and retrieve protected metadata/content; the browser recovers identical original bytes. | Implemented |
 | FR-05 | A direct authorised recipient can recover the file DEK through their protected wrapper; unrelated users cannot. | Implemented |
-| FR-06 | A collective file opens only with at least `k` valid, distinct participant contributions, with 2 ≤ k ≤ n ≤ 10 in the prototype. | Implemented |
+| FR-06 | A collective file opens only with at least `k` valid, distinct participant contributions, with 2 <= k <= n <= 10 in the prototype. | Implemented |
 | FR-07 | Authorised deletion removes the per-file KE and records final state; collective deletion requires owner plus `k−1` approvals. | Implemented |
 | FR-08 | Every in-scope authentication, file-lifecycle, sharing, deletion and audit-administration operation produces an attributable audit record; the resulting history has externally verifiable checkpoints. | Audit mechanisms implemented; complete operation coverage and outage contingency remain incomplete |
 | FR-09 | The originator can investigate the status of a logical upload and re-attempt it. Duplicate files will not be activated nor will there be multiple success messages. *Supporting requirement, inferred from the need to allow re-attempts and recovery from uploads.* | Implemented |
 | FR-10 | It is possible to re-create a specific local environment and to perform controlled recovery, without exposing administrative credentials in Git. *Supporting requirement, inferred from the need for repeatable environments and controlled recovery.* | Implemented |
 
+
 ## 3. Security requirements
-
 Each security requirement states its origin (assignment requirement R-A to R-E, or the threat it was derived from), the property it protects and its priority. Deliverable 4 maps each one to tests.
-
+ 
 | ID | Requirement | Origin | Property | Priority | Statement | Design control |
 | --- | --- | --- | --- | --- | --- | --- |
 | SR-01 | No plaintext reaches the server | R-A | Confidentiality | High | The system shall prevent file content, original filename, MIME type and plaintext DEKs from being sent to or persisted by the API or storage. | Client-side AES-GCM; protected key wrappers |
@@ -96,28 +96,29 @@ Each security requirement states its origin (assignment requirement R-A to R-E, 
 | SR-17 | No operation without audit evidence | R-E, AT-15 | Auditability | High | The system shall not complete an auditable operation without durable audit evidence; it shall suspend such operations if audit persistence is unavailable. | Durable outbox and suspension gate |
 | SR-18 | Explicit deletion states | R-B, AT-16 | Secure deletion | High | The system shall keep deletion outcomes explicit: expired quorum does not delete, stale approvals are invalidated, and incomplete cleanup remains pending. | Deletion state machine and reconciliation |
 | SR-19 | Limited session without keys | R-D, AT-01 | Authenticity | Medium | An institutional session without registered keys shall be limited to key registration and association, and shall not permit file operations. | Limited-session scope check |
-| SR-20 | At least k participants (r ≥ k) | R-C, AT-06 | Confidentiality | High | The system shall open a collectively shared file only when at least `k` distinct authorised participants have provided valid contributions (r ≥ k): fewer than `k` shares shall not reconstruct the DEK, and duplicate, forged or mismatched shares shall be rejected. | Shamir `k`-of-`n`, distinct-share validation and distribution binding |
+| SR-20 | At least k participants (r >= k) | R-C, AT-06 | Confidentiality | High | The system shall open a collectively shared file only when at least `k` distinct authorised participants have provided valid contributions (r >= k): fewer than `k` shares shall not reconstruct the DEK, and duplicate, forged or mismatched shares shall be rejected. | Shamir `k`-of-`n`, distinct-share validation and distribution binding |
 | SR-21 | Persistent pseudonym | R-D, AT-14 | Traceability, anonymity | High | The system shall link each pseudonymous user's operations to one persistent pseudonymous credential without exposing civil identity in the application audit trail. | Persistent pseudonymous key and restricted identity data |
 | SR-22 | Validated OIDC login | R-D, AT-05 | Authenticity | High | The system shall validate OIDC state, nonce, PKCE and token claims before issuing an institutional session. | OIDC callback validation |
 | SR-23 | Attributable audit records | R-E, AT-08, AT-15 | Auditability, traceability | High | The system shall create an attributable audit record for every in-scope authentication, file access (success or denial), sharing, approval, deletion and audit-administration operation by either identity model, identifying the actor by institutional identity or pseudonymous credential. | Mandatory event creation and actor binding |
 | SR-24 | No filenames or civil identity in audit | R-D, R-E, AT-14 | Confidentiality, anonymity | Medium | Audit records shall not contain original filenames or the civil identity of pseudonymous users. | Opaque file references and data minimisation |
 | SR-25 | Single-use pseudonymous challenge | R-D, AT-05, AT-10 | Authenticity | High | The system shall authenticate pseudonymous login using a single-use, short-lived challenge bound to the session, and shall limit failed attempts. | Session-bound challenge, expiry, atomic single-use consumption and attempt limit |
-
+ 
 Assignment origins (section 4, using the report guide's labels): **R-A**, security by default for file exchange and cloud storage; **R-B**, prevent recovery after cryptographically secure deletion; **R-C**, collective opening at the minimum threshold, as clarified in M04; **R-D**, unified or pseudonymous authentication with traceability; **R-E**, traceability and audit integrity for either identity model. R-E is addressed through detection against trusted checkpoints, with the limitations in AT-08.
 
-For SR-07, SR-11 and SR-12, the origin is the threat indicated (AT-03, AT-10 and AT-09 respectively), not a direct attribution to the assignment text. SR-16 is withdrawn; its former limitation is recorded in the [design constraints](#6-design-constraints-and-unresolved-items).
+For SR-07, SR-11 and SR-12, the origin is the threat indicated (AT-03, AT-10 and AT-09 respectively), not a direct attribution to the assignment text. SR-16 is withdrawn; its former limitation is recorded in the [design constraints](#6-design-constraints-and-open-decisions).
 
 ### 3.1 Coverage
 
 | Assignment requirement | Covered by SRs | Justification |
 | --- | --- | --- |
-| R-A — “segurança por defeito; troca segura e armazenamento seguro na cloud” | SR-01 to SR-04, SR-06, SR-08, SR-13 | These SRs protect file confidentiality, integrity, key handling, access control and protected communications. SR-07 is threat-derived from AT-03 and supports safe implementation of R-A. |
-| R-B — “ficheiros eliminados não podem ser recuperados, de forma criptográfica” | SR-09, SR-18 | SR-09 defines the recovery guarantee; SR-18 requires an unambiguous deletion state and completed cleanup. |
-| R-C — “um número de utilizadores inferior ou igual a um valor previamente definido” and professor clarification | SR-05, SR-15, SR-20 | SR-20 states the `k`-of-`n` security condition; SR-15 prevents bypass; SR-05 protects approvals against replay. |
-| R-D — “autenticação unificada para uns; anonimato com rastreabilidade para outros” | SR-04, SR-14, SR-19, SR-21, SR-22, SR-24, SR-25 | SR-22 covers OIDC validation; SR-21 defines persistent pseudonymous traceability; SR-25 covers freshness of pseudonymous authentication. The adopted interpretation deliberately excludes civil-identity escrow, as recorded in §6. |
-| R-E — “todos os ficheiros e operações rastreáveis e auditáveis com imutabilidade, para ambos os modelos” | SR-10, SR-14, SR-17, SR-23, SR-24 | These SRs cover tamper detection, audit availability, actor attribution for every defined in-scope operation and limits on identifying data in the log. |
-
+| R-A — "*segurança por defeito; troca segura e armazenamento seguro na cloud*" | SR-01 to SR-04, SR-06, SR-08, SR-13 | These SRs protect file confidentiality, integrity, key handling, access control and protected communications. SR-07 is threat-derived from AT-03 and supports safe implementation of R-A. |
+| R-B — "*ficheiros eliminados não podem ser recuperados, de forma criptográfica*" | SR-09, SR-18 | SR-09 defines the recovery guarantee; SR-18 requires an unambiguous deletion state and completed cleanup. |
+| R-C — "*um número de utilizadores inferior ou igual a um valor previamente definido*" and professor clarification | SR-05, SR-15, SR-20 | SR-20 states the `k`-of-`n` security condition; SR-15 prevents bypass; SR-05 protects approvals against replay. |
+| R-D — "*autenticação unificada para uns; anonimato com rastreabilidade para outros*" | SR-04, SR-14, SR-19, SR-21, SR-22, SR-24, SR-25 | SR-22 covers OIDC validation; SR-21 defines persistent pseudonymous traceability; SR-25 covers freshness of pseudonymous authentication. |
+| R-E — "*todos os ficheiros e operações rastreáveis e auditáveis com imutabilidade, para ambos os modelos*" | SR-10, SR-14, SR-17, SR-23, SR-24 | These SRs cover tamper detection, audit availability, complete actor attribution and limits on identifying data in the log. |
+ 
 The [validation plan](../04-validation-plan/REPORT.md) maps every requirement to test scenarios and reports its result.
+
 
 ## 4. Assets, adversaries and boundaries
 
@@ -142,29 +143,30 @@ The [validation plan](../04-validation-plan/REPORT.md) maps every requirement to
 | ADV-6 Compromised backend runtime | Controls FastAPI process and its credentials | Read keys, bypass policy, rewrite audit | Partially: limited by least privilege and client-side encryption |
 | ADV-7 Privileged administrator | Host root, KMS operator or external-store administrator | Retain KE copies, suppress audit, change anchors | Partially: stated as residual risk |
 | ADV-8 Malicious client delivery | Replaces the JavaScript served to browsers | Exfiltrate plaintext and keys | Out of scope for prevention; stated as a limit |
-
+ 
 Full browser compromise and host root control defeat several guarantees; they are kept in the table so that the limit is explicit rather than silently excluded.
-
+ 
 Trust boundaries follow [Deliverable 1](../01-technical-description/REPORT.md): browser, public ingress, backend, database, MinIO, KMS, identity provider, signer, independent checkpoint store and verifier. A curious storage operator can observe ciphertext and storage metadata. A compromised runtime, database operator, storage administrator, external anchor administrator and host administrator exercise different privileges. Custody of the checkpoint signing key and the verifier's last trusted observation must be assessed separately.
+
 
 ## 5. Threat scenarios and residual risks
 
-Threats were identified with STRIDE applied to each trust boundary of Deliverable 1 §6, and then refined into concrete attack scenarios (AT-xx). The summary below shows which scenarios cover each STRIDE category.
-
+Threats were identified with STRIDE applied to each trust boundary of Deliverable 1, and then refined into concrete attack scenarios (AT-xx). AT-01 to AT-16 come from the initial analysis; AT-17 to AT-23 were added in a review of the implemented prototype. The summary below shows which scenarios cover each STRIDE category.
+ 
 | STRIDE category | Main boundary | Scenarios |
 | --- | --- | --- |
-| Spoofing | Browser/backend, backend/IdP, pseudonymous login | AT-04, AT-05, AT-17 |
-| Tampering | Storage, audit, client delivery | AT-04, AT-08, AT-12, AT-13 |
+| Spoofing | Browser/backend, backend/IdP, pseudonymous login, key registry | AT-04, AT-05, AT-17, AT-20 |
+| Tampering | Storage, audit, client delivery, key registry | AT-04, AT-08, AT-12, AT-13, AT-20 |
 | Repudiation | Audit, deletion approvals | AT-08, AT-15, AT-16 |
-| Information disclosure | Browser, storage, audit metadata | AT-01, AT-02, AT-06, AT-07, AT-11, AT-14, AT-19 |
-| Denial of service | Upload parser, challenges, single host, key loss | AT-10, AT-18 |
+| Information disclosure | Browser, storage, audit metadata, released wrappers | AT-01, AT-02, AT-06, AT-07, AT-11, AT-14, AT-19, AT-22, AT-23 |
+| Denial of service | Upload parser, challenges, single host, key loss, key destruction | AT-10, AT-18, AT-21 |
 | Elevation of privilege | API, service identities | AT-01, AT-03, AT-09, AT-11 |
-
-Priority combines likelihood and impact on a three-level scale. **High**: a realistic attacker in scope (ADV-1 to ADV-6) could break confidentiality, threshold or deletion guarantees. **Medium**: the attack needs privileged access or causes loss of availability or privacy rather than disclosure of file content. These are qualitative judgements, not measured probabilities.
+ 
+Priority combines likelihood and impact on a three-level scale. High priority means a realistic attacker in scope (ADV-1 to ADV-6) could break confidentiality, threshold or deletion guarantees. Medium priority means the attack needs privileged access or causes loss of availability or privacy rather than disclosure of file content. These are qualitative judgements, not measured probabilities.
 
 ### 5.0 The threats in the running example
 
-Using the scenario of Deliverable 1 §1.2, the main threats are concrete people with concrete goals:
+Using the scenario 1.2 of Deliverable 1, the main threats are concrete people with concrete goals:
 
 | Who | What they try with `classified-report.txt` | What stops them | Scenario |
 | --- | --- | --- | --- |
@@ -182,32 +184,414 @@ The two figures below show two of these attacks failing in the demonstration.
 
 ![AT-14: the database row of a pseudonymous account holds the pseudonym and no e-mail (NULL), while every action of that account is still recorded in the audit log under the same pseudonym.](../04-validation-plan/evidence/2026-12-01-demo-ui/36-pseudonym-audit-trail.png)
 
-| ID | Attack | Priority | Requirements | Tests | Attack and consequence | Controls | Residual risk |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| AT-01 | Access another user's file (IDOR) | High | SR-03, SR-19 | T04 | IDOR: user B substitutes user A's file/operation ID. | Scope lookups and key removal to authorised identity; T04. SR-03/SR-19 | A stolen authorised session still acts as that user. |
-| AT-02 | Script injection in the UI (XSS) | High | SR-06, SR-14 | T18 | XSS through filenames, labels, errors or unsafe UI rendering steals browser plaintext or acts through the session. | Text-only rendering, no unsafe HTML interpolation, CSP/dependency review; T18. SR-06/SR-14 | HttpOnly cannot stop injected code from acting through a session or reading unlocked plaintext. |
-| AT-03 | SQL or command injection | High | SR-07 | T18 | SQL/shell injection in IDs, search fields, labels or diagnostic parameters. | Strict schemas, bound queries, fixed argument arrays and no dynamic evaluation; T18. SR-07 | Each real integration must be tested; framework choice is insufficient evidence. |
-| AT-04 | Substitute ciphertext, manifest or key | High | SR-02, SR-04 | T01, T02, T21, T24 | Ciphertext, manifest, key ID or recipient substitution. | Signed canonical context, trusted key versions, hashes, GCM and AAD; T01/T02/T21/T24. SR-02/SR-04 | Compromised registered private keys permit impersonation; public-key directory compromise remains serious. |
-| AT-05 | Forge or replay a login or approval | High | SR-05, SR-06, SR-22, SR-25 | T07, T11, T12 | Forged/replayed OIDC callback, pseudonymous challenge or collective approval. | State/nonce/PKCE, token validation, purpose/expiry binding and atomic consumption; T07/T11/T12. SR-05/SR-06/SR-22/SR-25 | Identity-provider compromise and unresolved challenge-consumption design need explicit review. |
-| AT-06 | Open a file below the threshold | High | SR-15, SR-20 | T06 | Fewer than k users collude or an owner uses an alternative full DEK wrapper. | Correct Shamir construction, distinct share validation and no threshold bypass; T06. SR-15/SR-20 | k colluding holders can reconstruct; copied secrets cannot be recalled. |
-| AT-07 | Restore a destroyed KE from backup | High | SR-09 | T09, T10 | Restore KE snapshots after a claimed deletion. | Review KMS recovery/backups; destroy relevant per-file KE versions; T09/T10. SR-09 | Host or backup administrator may retain copies; deletion is conditional. |
-| AT-08 | Rewrite or truncate the audit log | High | SR-08, SR-10, SR-23 | T13, T15 | Edit/truncate/rewrite an audit chain and its local signing material. | Restricted append, signed external checkpoints, independent trusted verifier state; T13/T15. SR-08/SR-10/SR-23 | Events never emitted and the unanchored tail may remain undetectable; external admin trust persists. |
-| AT-09 | Race retries to duplicate or revive data | High | SR-12, SR-18 | T14, T19 | Race retries/recovery/deletion to activate stale data or duplicate success. | Unique constraints, persistent reservations, worker fencing and tombstones; T14/T19. SR-12/SR-18 | Transactions do not span S3/KMS/database; reconciliation is essential. |
-| AT-10 | Exhaust resources with uploads or challenges | Medium | SR-11, SR-25 | T20, T12 | Oversized/chunked multipart or high-rate challenges exhaust memory/CPU. | Receipt-time and per-part limits, bounded work/rate limiting; T20/T12. SR-11/SR-25 | Deliberate denial of service and a single shared PC remain availability limits. |
-| AT-11 | Steal secrets or abuse service privileges | High | SR-08, SR-13, SR-14 | T17 | Steal runtime secrets or exploit excess database/S3/KMS privilege. | Separate runtime/provisioning/deletion roles, no root fallback, protected files; T17. SR-08/SR-13/SR-14 | Host root can read local material; staging all recovery shares on one host is not independent custody. |
-| AT-12 | Replay an older revision or key | Medium | SR-02, SR-10 | T08, T15, T21 | Replay an older valid file revision or public-key binding. | Versioned signed manifests and independently trusted latest commitments; T08/T15/T21. SR-02/SR-10 | Without fresh trusted state, valid historical ciphertext may be indistinguishable. |
-| AT-13 | Serve malicious JavaScript | High | SR-01, SR-04, SR-06, SR-13 | T22 | Malicious web delivery replaces crypto JavaScript and exfiltrates keys. | Trusted hosting/update pipeline, restricted dependencies and review; T22 supports prevention. SR-01/SR-04/SR-06/SR-13 | Browser encryption alone cannot protect against a compromised application delivering malicious JavaScript. |
-| AT-14 | Link a pseudonym to a person | Medium | SR-14, SR-21, SR-24 | T12, T15 | Link pseudonyms through IP addresses, timing, invitations or audit metadata. | Minimise collected fields and restrict audit access; T12/T15 review. SR-14/SR-21/SR-24 | The design offers credential pseudonymity, not traffic-analysis resistance. |
-| AT-15 | Act while audit is unavailable | High | SR-17, SR-10, SR-23 | T25 | Make the audit service unavailable, or replay an event ID with altered content, to perform operations that are never recorded. | Durable contingency, suspension of auditable operations, event-ID conflict raised as incident (SR-17); T25. SR-10/SR-17/SR-23 | Events suppressed by an administrator controlling every copy remain undetectable before the next checkpoint. |
-| AT-16 | Stall or race a deletion | Medium | SR-18, SR-05, SR-09 | T26 | Stall or race a deletion (expired quorum, stale approvals, partial S3 cleanup) to leave data accessible while it is reported as deleted. | Deletion state machine with `CLEANUP_PENDING` and reconciliation (SR-18); T26. SR-05/SR-09/SR-18 | Copies made before deletion are out of scope. |
-| AT-17 | Phish institutional credentials | High | SR-22, SR-04 | T11 | Phish an institutional user's IdP credentials, or compromise the IdP account, to obtain an application session. | OIDC validation (SR-22); the session alone gives no plaintext because the vault password and private keys are separate (SR-04); T11 | MFA depends on the Authentik configuration; an attacker who also obtains the vault password acts as the user. |
-| AT-18 | Lose the private key | Medium | SR-04 | T03 | Lose the private key (forgotten vault password, cleared browser storage, lost device), making the user's files permanently unreadable. | Encrypted vault with explicit warning; collective files remain recoverable by other participants; T03. SR-04 | No automatic key recovery exists by design; owner-only files of a user who loses the key are lost. |
-| AT-19 | Abuse auditor access | Medium | SR-14, SR-24 | T15, T17 | An administrator or auditor uses legitimate audit access to correlate pseudonymous activity or read sensitive fields. | Role-restricted audit view with reduced fields; no filenames or civil identity stored (SR-14, SR-24); T15/T17 | Actor IDs, timing and resource IDs remain visible to the auditor by design. |
+### 5.1 Catalogue
 
-### 5.1 Textual attack trees
+The table lists every attack scenario, from AT-01 to AT-23, with the adversary, the security requirements it targets (SR-xx) and a qualitative priority to guide the review. Each identifier links to its scenario sheet in section 5.2.
+ 
+| ID | Attack | Adversary | SR | Priority |
+| --- | --- | --- | --- | --- |
+| [AT-01](#at-01-idor) | IDOR: B swaps A's file or operation ID | ADV-2 | SR-03, 19 | High |
+| [AT-02](#at-02-xss) | XSS through names, labels or errors | ADV-2 | SR-06, 14 | High |
+| [AT-03](#at-03-sql-shell-or-path-injection) | SQL, shell or path injection | ADV-1, 2 | SR-07 | High |
+| [AT-04](#at-04-substitution-of-ciphertext-manifest-or-wrapper) | Substitution of ciphertext, manifest or wrapper | ADV-5, 6 | SR-02, 04 | High |
+| [AT-05](#at-05-forged-or-replayed-callback-challenge-or-approval-and-stale-sessions) | Forged or replayed OIDC callback, challenge or approval; stale sessions | ADV-1, 4 | SR-05, 06, 22, 25 | High |
+| [AT-06](#at-06-opening-a-collective-file-below-the-threshold) | Opening a collective file below the threshold | ADV-3 | SR-15, 20 | High |
+| [AT-07](#at-07-restoring-the-ke-from-backups) | Restoring the KE from backups | ADV-5, 7 | SR-09 | High |
+| [AT-08](#at-08-rewriting-truncating-or-equivocating-the-audit-chain) | Rewriting, truncating or equivocating the audit chain | ADV-6, 7 | SR-08, 10, 23 | High |
+| [AT-09](#at-09-races-between-retries-recovery-and-deletion) | Races between retries, recovery and deletion | ADV-2 | SR-12, 18 | High |
+| [AT-10](#at-10-resource-exhaustion) | Resource exhaustion through uploads or challenges | ADV-1, 2 | SR-11, 25 | Medium |
+| [AT-11](#at-11-stealing-runtime-secrets-or-abusing-privileges) | Stealing runtime secrets or abusing privileges | ADV-6 | SR-08, 13, 14 | High |
+| [AT-12](#at-12-replaying-an-old-revision-or-key-binding) | Replaying an old revision or key binding | ADV-5, 6 | SR-02, 10 | Medium |
+| [AT-13](#at-13-malicious-javascript-same-origin-and-ngrok) | Serving malicious JavaScript | ADV-8 | SR-01, 04, 06, 13 | High |
+| [AT-14](#at-14-linking-a-pseudonym-to-a-person) | Linking a pseudonym to a person | ADV-7 (and an observer at the ingress) | SR-14, 21, 24 | Medium |
+| [AT-15](#at-15-operating-while-auditing-is-unavailable) | Operating while auditing is unavailable | ADV-1, 7 | SR-10, 17, 23 | High |
+| [AT-16](#at-16-delaying-racing-or-repudiating-a-deletion) | Delaying, racing or repudiating a deletion | ADV-2 | SR-05, 09, 18 | Medium |
+| [AT-17](#at-17-phishing-of-institutional-credentials) | Phishing of institutional credentials | ADV-4 | SR-22, 04 | High |
+| [AT-18](#at-18-loss-of-the-private-key) | Loss of the private key | legitimate user (accident) | SR-04 | Medium |
+| [AT-19](#at-19-abuse-of-auditor-access) | Abuse of auditor access | ADV-7 | SR-14, 24 | Medium |
+| [AT-20](#at-20-public-key-substitution) | Public-key substitution (directory, registration, ephemeral key) | ADV-6, 7 | SR-02, 04, 20 | High |
+| [AT-21](#at-21-ke-destruction-without-verifiable-authorisation) | KE destruction without verifiable authorisation | ADV-6 | SR-08, 09, 18 | High |
+| [AT-22](#at-22-capturing-a-download-and-decrypting-after-deletion) | Capturing a download and decrypting after deletion | ADV-1, 2, 7 | SR-09 | Medium |
+| [AT-23](#at-23-local-vault-as-an-oracle-offline-attack-on-the-password) | Unlocked local vault as an oracle; offline attack on the password | ADV-4 (malware, XSS) | SR-04, 06 | Medium |
+ 
+The [attack-to-control and test matrix](../04-validation-plan/REPORT.md#42-threat-to-control-and-negative-test-cross-reference) in Deliverable 4 maps every AT identifier to requirements, mechanisms and tests.
+ 
+### 5.2 Scenario sheets
+ 
+#### AT-01: IDOR
+ 
+| | |
+| --- | --- |
+| Asset and property | A's files: confidentiality and integrity. |
+| Adversary | ADV-2: an authenticated user with a valid session and keys who writes requests directly. |
+| SR · Tests | SR-03, SR-19 · T04, T05, T27 |
+ 
+**Attack and impact.** B swaps A's file or operation ID in `/files/{id}`, `/content` or `/uploads/{op}`. If this worked, B could read A's encrypted metadata and wrappers, or change state. Without A's key B still gets no plaintext, but would learn that the file exists and how it is structured.
+ 
+**Status and mitigation.** In the prototype the owner always comes from the session, never from the request, and queries are restricted to the owner or recipient and to the active state. A nonexistent file and an inaccessible one get the same 404, and denials are audited with opaque IDs. This was demonstrated in the app: B asked for A's metadata and content and got 404. T04 is only partial, because the combinations with pending, failed and deleted states and with a restricted session are still missing.
+ 
+**Residual risk.** A stolen session acts as its owner.
+ 
+[Back to the catalogue](#51-catalogue)
+ 
+#### AT-02: XSS
+ 
+| | |
+| --- | --- |
+| Asset and property | Plaintext and unlocked keys in the browser; integrity of the session's actions. |
+| Adversary | ADV-2 (shares a file with a script as its name) or any untrusted source of text (pseudonyms, audit entries, errors). |
+| SR · Tests | SR-06, SR-14 · T18, T22 |
+ 
+**Attack and impact.** The file name, a label or a message contains HTML/JS (for example `<img src=x onerror=...>`). If it is inserted with `innerHTML`, it runs in the application's origin and can read plaintext, use the session and use the unlocked vault. `HttpOnly` stops the script from reading the cookie directly, but not from acting through the session.
+ 
+**Status and mitigation.** All external text is inserted with `textContent`, and `/` and `\` are stripped from the download name. Names containing markup were displayed as plain text when run in the browser. Beyond that, the mitigation is rendering as text only, CSRF and Origin checks on state-changing requests, and dependency review. The CSP and the review of every rendering point are still incomplete (SR-06 partial).
+ 
+**Residual risk.** A single forgotten injection point, or a compromised dependency, defeats the mitigation. See AT-13 and AT-23.
+ 
+[Back to the catalogue](#51-catalogue)
+ 
+#### AT-03: SQL, shell or path injection
+ 
+| | |
+| --- | --- |
+| Asset and property | Database, file system and storage: integrity. |
+| Adversary | ADV-1/ADV-2: a client that controls IDs, cursor, limit and labels. |
+| SR · Tests | SR-07 · T18, T22 |
+ 
+**Attack and impact.** The attacker sends SQL metacharacters, `UNION` or comments, path traversal (raw and encoded) or command-like text in parameters. A successful injection would allow reading or changing data out of scope, executing commands, or reaching other users' objects.
+ 
+**Status and mitigation.** The prototype relies on parameterised queries, strict schemas, fixed arguments and object names derived from UUIDs. Probes against the deployed API (IDs containing SQL, traversal and markup) were rejected with 4xx, with no data returned and no 500, and a cursor or limit containing SQL or command text returned 400. That is a PASS for the API cases that were run.
+ 
+**Residual risk.** Every new integration has to be tested; choosing a framework is not proof.
+ 
+[Back to the catalogue](#51-catalogue)
+ 
+#### AT-04: Substitution of ciphertext, manifest or wrapper
+ 
+| | |
+| --- | --- |
+| Asset and property | Ciphertext, encrypted metadata, signed manifest: integrity. |
+| Adversary | ADV-5 (storage operator) or ADV-6 (compromised backend). |
+| SR · Tests | SR-02, SR-04 · T01, T02, T21, T24 |
+ 
+**Attack and impact.** The attacker flips bits in the content, nonce or tag, swaps the ciphertext or wrapper for one from another file or revision, or tampers with the manifest. The user could end up opening a fake or altered file without noticing, or the wrong key could be used.
+ 
+**Status and mitigation.** The design uses AES-GCM with AAD (file, revision, version, purpose), a manifest in JCS signed with ECDSA, hashes of the content, metadata and wrapper, and verification in the browser before decrypting. In 24 offline cases (a bit flipped at the start, middle and end of the content, metadata, signature and envelope; old keys and envelopes, or ones from another file) everything was rejected before any plaintext was released, and the originals still open. In the browser, tampered content was rejected. Still missing are the full nonce/tag/AAD matrix in live mode and an independent canonical test vector.
+ 
+**Residual risk.** Compromised registered private keys allow impersonation. Substitution of the public key itself is covered in AT-20. Old but valid revisions can only be detected with a trust reference (AT-12).
+ 
+[Back to the catalogue](#51-catalogue)
+ 
+#### AT-05: Forged or replayed callback, challenge or approval, and stale sessions
+ 
+| | |
+| --- | --- |
+| Asset and property | Sessions and approvals: authenticity and freshness; the user's active authority. |
+| Adversary | ADV-1 (network) or ADV-4 (holds captured artefacts, a stolen session, or a page from a different origin). |
+| SR · Tests | SR-05, SR-06, SR-22, SR-25 · T07, T11, T12, T18 |
+ 
+**Attack and impact.** The attacker replays an OIDC callback (a used code, wrong `state` or `nonce`, no PKCE), replays a signed pseudonymous challenge, or replays or modifies a collective approval (destination, file, revision). A second group uses stale authority: a stolen or obsolete session, or a page from another origin that induces an unwanted action. Replay and unsolicited cross-origin mutation are separate failure paths. The impact is a session without valid authentication, an approval reused to open or delete a file, or an action performed in the victim's name.
+ 
+**Status and mitigation.** The mitigation is full OIDC validation; challenges and approvals bound to purpose, file, revision, policy, destination and expiry, with atomic consumption; Secure, HttpOnly and SameSite cookies; server-side invalidation; and a CSRF token plus an Origin check. Backend tests cover `state`, expired `state`, code replay, PKCE S256 and audience. A pseudonymous challenge is valid for 2 minutes and is consumed by the first valid proof or the fifth invalid one, with the row locked during verification. For approvals, an expired or badly signed request gets 403, a replayed one gets 409 and a duplicate approval gets 409. Writes without a CSRF token or with a foreign Origin get 403, and after logout the old cookie gets 401. PASS for the cases that were run.
+ 
+**Residual risk.** A valid stolen session keeps its authority until it is invalidated. In-origin code can act through the session even though `HttpOnly` hides the cookie. Compromise or misconfiguration of the IdP.
+ 
+[Back to the catalogue](#51-catalogue)
+ 
+#### AT-06: Opening a collective file below the threshold
+ 
+| | |
+| --- | --- |
+| Asset and property | The collective file's DEK: confidentiality. |
+| Adversary | ADV-3: up to `k−1` colluding participants, or the owner using an alternative path. |
+| SR · Tests | SR-15, SR-20 · T06, T07 |
+ 
+**Attack and impact.** The attacker combines fewer than `k` shares, replays the same share, mixes shares from different distributions, or uses a full DEK wrapper that the owner kept. Any of these would open the file without the required quorum, violating requirement R-C.
+ 
+**Status and mitigation.** The mitigation is Shamir (reviewed library) with `2 <= k <= n <= 10`, a signed policy, shares protected per participant and then by the KE, and reconstruction only in the browser. There is no full wrapper for collective files (SR-15). In browser runs, 2-of-3 and 3-of-3 only open with the required approvals, and one share (2-of-3) or two (3-of-3) were refused. In an exhaustive 3-of-5 run, all 16 subsets of size 3 to 5 open, the 10 pairs are refused (and fail the content tag even when forcing `k=2`), and the 10 triples with mixed distributions fail.
+ 
+**Residual risk.** `k` colluding holders can reconstruct the DEK and keep it. Plain Shamir does not authenticate shares: a wrong share produces a wrong DEK, and only the signed commitment (it detects substitution, but it is not verifiable secret sharing) and the GCM tag catch it. A malicious owner (dealer) can hand out inconsistent shares.
+ 
+[Back to the catalogue](#51-catalogue)
+ 
+#### AT-07: Restoring the KE from backups
+ 
+| | |
+| --- | --- |
+| Asset and property | Per-file KE and the KMS recovery material: controlled destruction. |
+| Adversary | ADV-5/ADV-7: backup operator, host or KMS administrator. |
+| SR · Tests | SR-09 · T09, T10 |
+ 
+**Attack and impact.** The attacker restores an OpenBao snapshot from before the deletion, or obtains the unseal shares and recovers the KMS state, and combines it with an old copy of the ciphertext and envelopes. The deleted file becomes recoverable again and the R-B guarantee falls.
+ 
+**Status and mitigation.** The KE is destroyed per file, and application backups (database and MinIO) do not contain the KE; the KMS backup policy still has to be settled. What was observed: KE destruction, envelopes unreadable afterwards (3/3), and object cleanup. **Not run:** a full backup and restore (T10) and independent custody of the unseal shares (they are all on the same PC).
+ 
+**Residual risk.** High, and accepted: deletion is conditional. A recoverable KE snapshot demonstrates the limit of the guarantee; it is not a passing test.
+ 
+[Back to the catalogue](#51-catalogue)
+ 
+#### AT-08: Rewriting, truncating or equivocating the audit chain
+ 
+| | |
+| --- | --- |
+| Asset and property | Audit chain, signing key, checkpoints and the verifier's last observation: integrity and freshness. |
+| Adversary | ADV-6/ADV-7: an administrator with write access to the database who wants to hide, for example, a download; a store administrator; a compromised signer. |
+| SR · Tests | SR-08, SR-10, SR-23 · T13, T15, T16, T17 |
+ 
+**Attack and impact.** There are two paths. **(a) The log:** the attacker edits a record, deletes an event in the middle, reorders, truncates the end, or rewrites the whole chain in an internally consistent way (and, if they control the local key, re-signs it). A later inconsistency, gap or reordering breaks the local chain, but a complete replacement or a truncated prefix can still verify locally. **(b) The checkpoints:** a privileged store administrator removes or withholds the reference, or a compromised signer issues apparently valid but conflicting commitments, which forms a fork when different verifiers are shown different histories. The result is operations with no trace, or with a false one.
+ 
+**Status and mitigation.** The mitigation is a SHA-256 chain, signed ECDSA checkpoints, an insert-only writer, and an independent verifier with the last observation kept outside the application's domain. In a throwaway environment, editing record 2 and deleting record 3 were detected, with the record identified by name, and reordering and a fork diverging after the anchor were rejected against the signed checkpoint. Insert-only Supabase permissions and MinIO Object Lock were tested separately. T15 separates a gap in the middle, a missing anchored tail, reordering and a full rewrite. **Missing:** automatic checkpoint publication and a test with the latest commitment kept outside the system. The implemented formula (`H_i = SHA-256(H_{i-1} || R_i)`) also differs from the DEC-06 design formula, which adds the sequence number and RFC 8785 canonicalisation.
+ 
+**Residual risk.** The stretch after the last confirmed checkpoint can be truncated, and events that were never emitted leave no trace. External administrators can impair availability. Verification with only a newly supplied key or history has weaker assurance, and if every known reference is lost, or verifiers never exchange observations, forgery or equivocation can go undetected. Compromising both domains together weakens verification. The guarantee is evidence of tampering, not absolute immutability.
+ 
+[Back to the catalogue](#51-catalogue)
+ 
+#### AT-09: Races between retries, recovery and deletion
+ 
+| | |
+| --- | --- |
+| Asset and property | State of files and operations: integrity. |
+| Adversary | ADV-2 (and partial failures). |
+| SR · Tests | SR-12, SR-18 · T13, T14, T19, T26 |
+ 
+**Attack and impact.** The attacker sends concurrent requests, or requests with altered data, under the same idempotency key; makes a stale worker resume after a deletion; or uploads late so that the KE is recreated after the deletion. The consequences are duplicate success, activation of stale data, or the resurrection of a destroyed key.
+ 
+**Status and mitigation.** The mitigation is explicit pending/active/final states, idempotency and reconciliation (there is no global ACID transaction across independent services). The prototype has an idempotency key scoped to the owner, a canonical fingerprint, persistent reservations, worker fencing, and the tombstone and KE generation pinned in a transaction, with a 30 s wait for pending provisioning. The tests against a throwaway PostgreSQL passed; recovery across the real database, KMS and storage is still partial.
+ 
+**Residual risk.** Without a distributed transaction, reconciliation is essential and has to be tested with real failures.
+ 
+[Back to the catalogue](#51-catalogue)
+ 
+#### AT-10: Resource exhaustion
+ 
+| | |
+| --- | --- |
+| Asset and property | Service availability. |
+| Adversary | ADV-1/ADV-2. |
+| SR · Tests | SR-11, SR-25 · T12, T20 |
+ 
+**Attack and impact.** The attacker sends a huge multipart or fragmented upload without `Content-Length`, duplicate or unknown parts, many pseudonymous challenges, or many OIDC login starts. The impact is memory or CPU exhaustion and denial of service.
+ 
+**Status and mitigation.** Limits are enforced while the request is being received, parsing is bounded, and challenges expire and have an attempt limit. A body above 12 MiB and a 13 MiB chunked upload were stopped with 413, duplicate, unknown or missing parts and invalid UTF-8 returned 422, and the user's file count stayed the same. There is also a rate limit on the start of OIDC login (429). Memory and concurrency were not measured.
+ 
+**Residual risk.** Deliberate denial of service against a single shared PC is an availability limit of the prototype.
+ 
+[Back to the catalogue](#51-catalogue)
+ 
+#### AT-11: Stealing runtime secrets or abusing privileges
+ 
+| | |
+| --- | --- |
+| Asset and property | Database, S3 and KMS credentials; separation of privileges. |
+| Adversary | ADV-6: controls the FastAPI process and its credentials; in the storage subcase, a MinIO operator who reads objects without going through the API. |
+| SR · Tests | SR-08, SR-13, SR-14 · T01, T17 |
+ 
+**Attack and impact.** The attacker uses the runtime's credentials to change the schema, read or delete out of scope, export or destroy keys, or read objects directly in MinIO. This allows bypassing the policy, deleting keys or data, and rewriting the audit trail.
+ 
+**Status and mitigation.** The mitigation is least privilege, no admin fallback, secrets in protected files that are ignored by Git, and TLS with name verification. Roles are separate: runtime, provisioner and deleter in OpenBao (AppRole), runtime and worker database roles, and a MinIO identity limited to Get/Delete for deletion; the web role can only insert the deletion request. The end-to-end test with real services found and fixed a privilege bug. For the storage subcase, a direct read from MinIO returns only ciphertext with near-random entropy, so an S3 read alone cannot recover the file or the plaintext DEK. Operation identifiers, object sizes and timing remain visible, and recovery after deletion is limited only within the controlled-copy and KMS boundary. This differs from the external checkpoint administrator, who can affect the availability of audit evidence (AT-08). Isolation of the application host is still to be checked.
+ 
+**Residual risk.** Root on the host reads the local material, and keeping all the recovery shares on the same host is not independent custody. The cleanup's `DeleteObject` also allows deleting active objects (a declared trade-off).
+ 
+[Back to the catalogue](#51-catalogue)
+ 
+#### AT-12: Replaying an old revision or key binding
+ 
+| | |
+| --- | --- |
+| Asset and property | Freshness of revisions and key versions. |
+| Adversary | ADV-5/ADV-6: serves old but valid data. |
+| SR · Tests | SR-02, SR-10 · T02, T08, T15, T21 |
+ 
+**Attack and impact.** The attacker responds with an old revision of a file (with a valid signature and GCM), or with an old version of a public key. The user then sees or uses outdated data with no alarm, and a revocation can be rolled back.
+ 
+**Status and mitigation.** Manifests are versioned and signed, and the key and revision versions are part of the signed context, together with the most recent trusted checkpoints. Detection still needs a trust reference for the latest revision. Revocation with re-encryption of future revisions has only been tested partially offline (T08).
+ 
+**Residual risk.** Without a fresh trust state, valid history is indistinguishable.
+ 
+[Back to the catalogue](#51-catalogue)
+ 
+#### AT-13: Malicious JavaScript (same origin and ngrok)
+ 
+| | |
+| --- | --- |
+| Asset and property | All plaintext and all keys in the browser. |
+| Adversary | ADV-8: whoever controls the web server or the delivery of the code, or the intermediary that terminates TLS. |
+| SR · Tests | SR-01, SR-04, SR-06, SR-13 · T22, T23 |
+ 
+**Attack and impact.** The attacker serves a modified version of the cryptographic JavaScript that sends plaintext and keys somewhere else before encrypting. The frontend and the API share the same origin, so whoever controls the backend controls the code that is supposed to "protect" the user. In the remote demonstration, ngrok terminates TLS and sees requests, cookies and metadata. The impact is a total loss of end-to-end confidentiality, without touching anything in storage.
+ 
+**Status and mitigation.** **Not prevented.** It is declared as a limit (honest-but-curious model, not an actively malicious server). Continuous integration with linting, dependency auditing and gitleaks reduces accidental defects, but does not prove the absence of XSS. Possible mitigations, none demonstrated, are a restrictive CSP, SRI, a separate origin for the code, a trusted publishing pipeline, and signing or external verification of the bundle.
+ 
+**Residual risk.** The largest in the system. An actively malicious server defeats the client-side encryption design.
+ 
+[Back to the catalogue](#51-catalogue)
+ 
+#### AT-14: Linking a pseudonym to a person
+ 
+| | |
+| --- | --- |
+| Asset and property | The link between a pseudonymous credential and a person. |
+| Adversary | An observer at the ingress, or an insider with auxiliary information (ADV-7). |
+| SR · Tests | SR-14, SR-21, SR-24 · T12, T15, T17 |
+ 
+**Attack and impact.** The attacker correlates IP, timing, the invitation (who issued it and who received it), the sharing graph and audit fields. The impact is de-anonymisation by correlation.
+ 
+**Status and mitigation.** The mitigation is field minimisation, a restricted audit view, and no link to civil identity. The pseudonymous account has no e-mail (NULL) and the audit trail identifies the actor by pseudonym. The auditor view returns only action, actor, id, outcome, resource type and id, and time, and normal users get 403. The review of all event producers and of IP retention is still to be done.
+ 
+**Residual risk.** This is pseudonymity at the credential level, not network anonymity: IP, timing, invitations and sharing relationships still allow correlation. The team decided not to add identity escrow (section 6).
+ 
+[Back to the catalogue](#51-catalogue)
+ 
+#### AT-15: Operating while auditing is unavailable
+ 
+| | |
+| --- | --- |
+| Asset and property | Completeness of the audit record. |
+| Adversary | ADV-1 (induced outage) or ADV-7. |
+| SR · Tests | SR-10, SR-17, SR-23 · T13, T16, T25 |
+ 
+**Attack and impact.** The attacker makes the audit service unavailable so that operations run unrecorded, or resends an event ID with different content to replace the trace. Critical operations end up with no evidence, or the trace is altered silently.
+ 
+**Status and mitigation.** The design uses linked `INTENT` and `RESULT` records and a durable contingency. A repeated ID with the same content returns the original receipt, and one with different content is rejected and treated as an incident. The choice is to lose availability rather than integrity. **Design only:** the durable outbox, the suspension of auditable operations and the verification before resuming. What exists today is transactional auditing on selected paths. SR-17 and T25 have not been run.
+ 
+**Residual risk.** Events suppressed by whoever controls all the copies before the next checkpoint remain undetectable.
+ 
+[Back to the catalogue](#51-catalogue)
+ 
+#### AT-16: Delaying, racing or repudiating a deletion
+ 
+| | |
+| --- | --- |
+| Asset and property | Deletion state: a file must not look deleted while it is still recoverable; attribution of the deletion request. |
+| Adversary | ADV-2; or a user who disputes an approval, or an operator who claims an uncompleted request succeeded. |
+| SR · Tests | SR-05, SR-09, SR-18 · T07, T09, T10, T15, T26 |
+ 
+**Attack and impact.** The attacker lets the quorum expire, changes the revision or policy after the approvals, makes the S3 cleanup fail halfway, or tries to make the KE look destroyed when it is not. A separate path is repudiation: a user disputes having authorised a request, or an operator claims a request completed when it did not. The impact is accessible data being reported as deleted, a file blocked indefinitely, or a dispute over who authorised an irreversible destruction.
+ 
+**Status and mitigation.** The mitigation is explicit states, workers with fencing, re-confirmation that the KE is gone, and auditing of intent and result. The state machine is implemented (`KE_DESTRUCTION_PENDING` → `CLEANUP_PENDING` → `DELETED`). An expired quorum closes as `EXPIRED` without destroying or blocking anything, and old approvals are invalidated. With OpenBao down, the deletion stays pending and the file is blocked; with MinIO down, the KE is destroyed and the request sits in `CLEANUP_PENDING`. Both reach `DELETED` once the service is back. The test found a defect (an expired pending request was blocking new requests) and it was fixed. For attribution, the signed operation context is tied to the revision and policy, and the prototype keeps the shared-deletion signatures with the request or approval and logs linked IDs, so that T07, T09, T15 and T26 can correlate the signature, request ID, intent and actual outcome.
+ 
+**Residual risk.** Copies made before the deletion are out of scope. A valid signature attributes an operation to a registered key; a stolen key or unlocked device can act for its holder, and a request record alone does not establish that the deletion completed. T10 is still to be run.
+ 
+[Back to the catalogue](#51-catalogue)
+ 
+#### AT-17: Phishing of institutional credentials
+ 
+| | |
+| --- | --- |
+| Asset and property | The institutional user's session. |
+| Adversary | ADV-4. |
+| SR · Tests | SR-22, SR-04 · T11 |
+ 
+**Attack and impact.** The attacker obtains the IdP credentials (phishing, compromised account) and logs in as the victim, getting a valid session in the victim's name.
+ 
+**Status and mitigation.** The session alone does not give access to plaintext: the vault password is separate and the private keys stay in the browser. A session with no registered keys is limited to key association. The mitigation is OIDC validation, vault passwords independent of the IdP, and expiry on inactivity (15 min) and absolute expiry (8 h). The MFA policy depends on the Authentik configuration and is still open.
+ 
+**Residual risk.** Anyone who also gets the vault password can act as the user.
+ 
+[Back to the catalogue](#51-catalogue)
+ 
+#### AT-18: Loss of the private key
+ 
+| | |
+| --- | --- |
+| Asset and property | Availability of the user's files. |
+| Adversary | None: forgetting, clearing browser storage, or losing the device. |
+| SR · Tests | SR-04 · T03 |
+ 
+**Attack and impact.** This is an accidental scenario: the user loses the vault or the password. Files that only the owner can open become permanently unreadable.
+ 
+**Status and mitigation.** There is no automatic recovery, by design. The vault is encrypted and shows a warning, and collective sharing works as a form of redundancy: collective files remain recoverable if `k` of the remaining participants cooperate. The explicit warning to the user and the device-migration policy are still to be defined.
+ 
+**Residual risk.** Total loss for owner-only files. It is the price of not having server-side key custody.
+ 
+[Back to the catalogue](#51-catalogue)
+ 
+#### AT-19: Abuse of auditor access
+ 
+| | |
+| --- | --- |
+| Asset and property | Privacy of the pseudonyms' activity. |
+| Adversary | ADV-7: an administrator or auditor with legitimate access. |
+| SR · Tests | SR-14, SR-24 · T15, T17 |
+ 
+**Attack and impact.** The attacker uses the audit view to correlate activity or read sensitive fields. This is a loss of privacy and pseudonymity at the hands of someone with legitimate access.
+ 
+**Status and mitigation.** The mitigation is restricted roles, a reduced projection and opaque references. The view returns reduced fields, re-reads the user's role on every request, and contains no file names or civil identity. Normal users get 403.
+ 
+**Residual risk.** Actor IDs, timestamps and resources remain visible to the auditor, by design.
+ 
+[Back to the catalogue](#51-catalogue)
+ 
+#### AT-20: Public key substitution
+ 
+| | |
+| --- | --- |
+| Asset and property | Authenticity of the RSA/ECDSA public keys and of the ephemeral keys: anything encrypted "for B" only protects B if the key really is B's. |
+| Adversary | ADV-6 (compromised backend) and ADV-7 (database or IdP administrator). |
+| SR · Tests | SR-02, SR-04, SR-20 · T05, T07, T21 (a test with a swapped ephemeral key is still missing) |
+ 
+**Attack and impact.** There are three variants. **(a) Directory:** when A shares with B, the server returns B's public key; if it returns the attacker's instead, A encrypts the DEK for the attacker. **(b) Registration:** the attacker registers a key under the victim's ID, or wrongly associates the RSA and ECDSA keys. **(c) Collective opening:** the opening request includes the requester's ephemeral key. If a participant re-encrypts their share to an ephemeral key that the server has swapped, the server receives `k` shares encrypted for itself, reconstructs the DEK and, since it already has the ciphertext, decrypts the file. In all three cases confidentiality is lost without touching the cryptography: the attacker gets in through trust in the keys. In (c) it also bypasses the threshold.
+ 
+**Status and mitigation.** There are key versions, proof of possession at registration and a signed access policy; T21 is partial. The reports show no out-of-band fingerprint verification and no key-change warning. It is not yet verified whether participants check the opening request's signature in the browser against a trusted key before re-encrypting; this is listed as an open decision in section 6. Proposed mitigation: show the key fingerprint when sharing and pin the first key seen, with a warning if it changes; log every registration and key change in the audit log; always verify the opening request's signature against a trusted key, and bind the ephemeral key to that signature.
+ 
+**Residual risk.** High. Without an independent channel for keys, an actively malicious server can always serve its own. Tied to AT-13.
+ 
+[Back to the catalogue](#51-catalogue)
+ 
+#### AT-21: KE destruction without verifiable authorisation
+ 
+| | |
+| --- | --- |
+| Asset and property | Availability of files; correctness of the deletion flow. |
+| Adversary | ADV-6: compromised runtime or database. |
+| SR · Tests | SR-08, SR-09, SR-18 · T09, T17, T26 |
+ 
+**Attack and impact.** The attacker inserts deletion requests for other users' files (the web role can only insert requests), or reuses an old approval for a revision or policy that has since changed. KE destruction is irreversible, so the impact is the permanent loss of legitimate files (a destructive denial of service) that looks like a valid deletion.
+ 
+**Status and mitigation.** The deletion workers run with their own identity and fencing, and re-validate the authorisation; the web role cannot advance a deletion (tested). Collective deletion requires signed approvals from the owner and `k−1` participants and invalidates old approvals. The proposed mitigation is a request signature bound to the file, revision and KE generation, verified by the worker against the registered key, with separate roles for requesting and for destroying, and auditing of intent and result. A waiting period before destroying is an idea to discuss. It is not yet verified whether the worker checks the **owner's signature** on the owner-only request, and not just that the row exists; this is listed as an open decision in section 6.
+ 
+One asymmetry needs explaining. An owner-only or directly shared file is deleted by the owner alone, whereas a collective one requires a quorum. This is consistent with the requirement, but it means that for direct files the owner can cut off access for every recipient.
+ 
+**Residual risk.** A stolen, unlocked signing key deletes on the owner's behalf.
+ 
+[Back to the catalogue](#51-catalogue)
+ 
+#### AT-22: Capturing a download and decrypting after deletion
+ 
+| | |
+| --- | --- |
+| Asset and property | The non-recovery guarantee (R-B). |
+| Adversary | ADV-1 (intermediary), ADV-2 (a recipient who keeps copies), ADV-7 (someone who can see the backend's memory or logs). |
+| SR · Tests | SR-09 · T09, T10 |
+ 
+**Attack and impact.** To deliver the wrapper, the backend asks OpenBao to remove the KE layer, and what comes out is the RSA ciphertext. Whoever captures that response (ngrok in the demonstration, a proxy, the backend's memory or logs, a recipient) ends up with the wrapper. Combined with an old copy of the ciphertext and the holder's private key, they can decrypt after the KE has been destroyed, so the deleted file stays recoverable for whoever held the material outside the controlled boundary.
+ 
+**Status and mitigation.** This is a documented limit (Deliverable 1 §7.6, Deliverable 3 §6): the guarantee covers copies controlled by the system and excludes plaintext, DEKs and wrappers released before the deletion. T10 is still to be run. The mitigation is to not log response bodies, to terminate TLS inside the trust domain, and to not use ngrok outside the demonstration.
+ 
+**Residual risk.** Accepted and declared. It also requires the holder's private key, so the attack is weak for third parties and strong for a recipient who keeps everything.
+ 
+[Back to the catalogue](#51-catalogue)
+ 
+#### AT-23: Local vault as an oracle; offline attack on the password
+ 
+| | |
+| --- | --- |
+| Asset and property | The user's RSA and ECDSA private keys. |
+| Adversary | ADV-4: local malware, a malicious extension or XSS (AT-02/AT-13); or whoever copies the IndexedDB. |
+| SR · Tests | SR-04, SR-06 · T03, T18 |
+ 
+**Attack and impact.** There are two variants. **(a) Oracle:** with the vault unlocked, code in the page can ask Web Crypto to sign or decrypt without ever reading the key, which allows signing approvals or deletions and decrypting envelopes while the vault is open. **(b) Offline:** the attacker copies the encrypted bundle and tries passwords against PBKDF2 (600,000 iterations), recovering the private key if the password is weak.
+ 
+**Status and mitigation.** The keys are encrypted in IndexedDB (PBKDF2-HMAC-SHA-256 with 600,000 iterations and a 128-bit salt, AES-GCM), the vault password must be at least 12 characters, and in-memory keys are cleared on logout and when the session expires. The mitigation is PBKDF2 with a high iteration count, a password policy and automatic locking. Stronger alternatives, not adopted, are Argon2id in WebAssembly or a hardware key with WebAuthn PRF. T03 is partial; measuring the PBKDF2 cost on real devices and a full inspection of the vault are still missing. JavaScript cannot guarantee secure memory erasure.
+ 
+**Residual risk.** Open vault plus malicious code gives an oracle; a weak password plus a copy of the vault gives an offline attack.
+ 
+[Back to the catalogue](#51-catalogue)
+ 
+### 5.3 Textual attack trees
 
 The OR/AND structure follows the attack-modelling method in Pedro R. M. Inácio, Lecture 9, PDF page 2 (2026/27). These trees complement the threat table; they do not claim exhaustive attack enumeration.
-
+ 
 ```text
 Goal: obtain usable plaintext without the intended access policy
 OR
@@ -219,7 +603,8 @@ OR
      OR: obtain at least k distinct valid shares; exploit an unintended complete-DEK wrapper
   4. Substitute recipient keys
      AND: defeat trusted registration/version binding; induce encryption to attacker-controlled key
-
+     (includes the requester's ephemeral key in a collective opening)
+ 
 Goal: recover a file after it was reported as cryptographically deleted
 OR
   1. Restore the per-file KE
@@ -228,7 +613,7 @@ OR
      OR: keep a downloaded plaintext copy; keep an unwrapped RSA envelope AND the recipient's private key
   3. Prevent the deletion from completing
      AND: stall the worker or KMS; have the file shown as deleted while the KE still exists
-
+ 
 Goal: act as another user
 OR
   1. Institutional identity
@@ -237,7 +622,9 @@ OR
      OR: steal and unlock the private-key bundle; replay a signed challenge; register a substituted public key
   3. Abuse a session
      AND: obtain a valid session; bypass CSRF/Origin checks or inject script in the application origin
-
+  4. Use the keys without knowing the password
+     OR: unlocked vault used as a signing/decryption oracle by code in the page; copy the encrypted vault and guess a weak password offline
+ 
 Goal: hide a security-relevant change from an independent audit verifier
 OR
   1. Suppress the event before any durable record/independent observation exists
@@ -247,49 +634,66 @@ OR
   4. Prevent verification
      AND: make history/checkpoints unavailable; cause the verifier to accept missing/stale evidence
 ```
-
 Branch 3 of the deletion tree is addressed by the fail-safe state machine: the file stays blocked and is never reported as deleted until KE destruction is confirmed. Branch 2 of the impersonation tree is addressed by atomic, attempt-limited challenge consumption. Branch 4 of the audit tree is addressed by failing verification on missing/stale evidence; an outage must not be displayed as a successful integrity check. Likewise a stolen HTTP session alone does not necessarily reveal file plaintext when the attacker lacks the corresponding local key capability.
 
-### 5.2 Audit and identity scenarios reviewed for validation
-<!-- author: Daniel (analysis), text written by Fábio with Codex; reviewer: pending -->
 
-For these scenarios, protected assets include event evidence, the latest externally observed commitment, the signing key/key history, identity-to-public-key bindings, active session authority and the privacy of the relationship between activity and identity. The browser, issuer, application database, signer and external store are distinct trust boundaries. A normal user, a participant or operator with partial access, or a compromised application account can cross different subsets of these boundaries.
+## 6. Design constraints and open decisions
 
-| Scenario and objective | Adversary, asset and attack path | Protection and test | Residual risk |
-| --- | --- | --- | --- |
-| AT-08 — conceal a file read | An administrator with write access to the database wants to remove evidence of a download. The asset is the ordered log. A later inconsistent event, gap or reordering breaks the local chain. A complete replacement can be internally consistent. A truncated prefix can also verify locally. | SR-10/SR-23. M-08 checks ordered records and M-09 compares with the independently observed commitment. T15 separates a middle gap from a missing anchored tail, reordering and complete rewrite. | Evidence after the last trusted checkpoint and operations suppressed before emission can be lost. |
-| AT-08/AT-11 — discredit or remove checkpoints | The writer identity has scoped insert access. A privileged store administrator may remove or withhold the reference. A compromised signer can issue apparently valid conflicting commitments. The assets are the signed commitments, trusted public keys and verifier's prior observation. Conflicts can form a fork when verifiers are shown different histories. | SR-08/SR-10. M-07 separates privileges and M-09 checks writer bounds, independently retained latest checkpoints, sequence, missing or stale references, signature/key versions and conflicting commitments. T15/T17 cover expected behaviour for each role. | External administrators can impair availability. Verification with only a newly supplied key or history has weaker assurance. Loss of all known references or lack of observation exchange can leave forgery or equivocation undetected. |
-| AT-14 — associate a pseudonym with a person | An observer at the ingress or an insider correlates IP, timing, invitations and sharing activity with auxiliary information. Assets are the link to civil identity and the persistent credential used to attribute operations. | FR-02/SR-14/SR-21/SR-24. M-06 keeps the credential stable and M-07/M-11 restrict visibility and sensitive fields. T12/T15/T17 check legitimate continuity, access denial and metadata handling. | This is application-level pseudonymity. IP, timing, the sharing graph and external information can still reveal identity. |
-| AT-04/AT-16 — repudiate a deletion request or approval | A user disputes authorisation, or an operator claims an uncompleted request succeeded. The asset is the signed operation context tied to the active revision, policy and recorded outcome. | SR-02/SR-05/SR-09/SR-10/SR-18. M-02 binds signature and key version, M-05 checks deletion state, M-08/M-09 preserve observable audit context. T07/T09/T15/T26 correlate the signature, request ID, intent and actual outcome. The prototype retains shared deletion signatures with the request or approval and logs linked IDs. | A valid signature attributes an operation to a registered key. A stolen key or unlocked device can act for its holder, and a request record alone does not establish completed deletion. |
-| AT-05 — use stale session authority or induce an unauthorised action | A party with stolen session state, obsolete proof or a different web origin targets authenticated operations. The asset is the user's active authority. Replay and an unsolicited cross-origin mutation are separate failure paths. | SR-05/SR-06/SR-22/SR-25. M-06 combines Secure, HttpOnly and SameSite cookies, server-side invalidation, one-time proofs and CSRF/Origin verification. T07/T11/T12/T18 include expiry, logout and denied missing/incorrect context. | A valid stolen session can retain authority until invalidation. In-origin code can act through a session even when HttpOnly protects the cookie from direct script reads. |
-
-**AT-11 storage subcase.** A MinIO operator who can read persisted objects targets plaintext without going through the API. M-01 and M-03 make an S3 read of application objects insufficient to recover the file or plaintext DEK. Operation identifiers, object sizes and timing may remain visible. M-05 limits recovery after deletion only within the controlled-copy/KMS boundary. T01/T17 compare authorised browser recovery with inspection of synthetic object bytes and denied out-of-scope service reads. This differs from the external checkpoint administrator who can affect the availability of audit evidence.
-
-The [attack-to-control and test matrix](../04-validation-plan/REPORT.md#42-threat-to-control-and-negative-test-cross-reference) maps all AT identifiers to requirements, mechanisms and tests.
-
-## 6. Design constraints and unresolved items
-
-The accepted primitive choices are AES-256-GCM, RSA-OAEP/SHA-256, ECDSA P-256/SHA-256, SHA-256 and Shamir. Technologies not explicitly covered in lectures require technical justification; selecting a product does not establish course alignment or correctness.
-
-**Limits of revocation and deletion.** Revocation cannot recall plaintext or decryption keys already copied by an authorised user. Revocation and deletion guarantees apply only within the stated system-controlled boundary, and revocation and rollback protections apply only to future revisions.
-
+Three kinds of constraint limit what this report can claim: interpretation choices we made, boundaries of the guarantees, and decisions that are still open.
+ 
+**Interpretation choices.**
+ 
+- **Threshold.** The assignment says "less than or equal to", which would let fewer than `k` users open a file. We follow the lecturer's clarification (M04) and require r >= k distinct valid contributions, which is what Shamir's scheme provides.
+- **Pseudonymity.** "Anonymity with traceability" is implemented as a persistent pseudonymous credential. Every action is linked to the pseudonym. The system does not hide the user from the network, and it cannot reveal who the person is.
+- **Primitives.** We use AES-256-GCM, RSA-OAEP/SHA-256, ECDSA P-256/SHA-256, SHA-256 and Shamir. Products not covered in the lectures (Authentik, OpenBao, Supabase, JCS) are justified individually in Deliverable 3. Choosing a product does not by itself show that it is correct or aligned with the course.
+ 
+**Boundaries of the guarantees.** Each guarantee holds only inside a stated boundary:
+ 
+- **Revocation** cannot recall plaintext or keys an authorised user already copied. It protects future revisions only.
+- **Deletion** covers copies the system controls: database, object storage and backups without the KE. It excludes plaintext, DEKs and wrappers released before deletion (AT-22), and any restorable KMS snapshot (AT-07).
+- **Audit** gives tamper evidence relative to a trusted checkpoint, not immutability. The segment after the last confirmed checkpoint, and events never emitted, can be lost (AT-08).
+- **Client trust.** All confidentiality assumes an intact browser that received honest JavaScript (AT-13).
+ 
 **Identity escrow decision (R-D).** The final architecture keeps persistent, traceable pseudonymity and does **not** introduce civil-identity escrow, including threshold-controlled escrow. The application can establish that the same pseudonymous credential performed a set of operations, but it does not hold a mapping that can unmask the person. Benedita confirmed this interpretation on 2026-12-05 because escrow would create an additional high-value identity repository, add custodians and collusion/failure modes, and exceed the traceability mechanism selected in DEC-05. If the lecturer instead requires later civil identification, R-D and the architecture must be explicitly revised rather than presenting pseudonymity as that stronger property.
 
-**Open items.** The following points are not yet decided or verified, and the corresponding guarantees are stated as limits:
+**Open decisions.** Until each one is closed, the corresponding guarantee is stated as a limit.
+ 
 
-- key revocation, rotation and device-migration policy for users' private keys (AT-18);
-- custody of the OpenBao unseal shares and KMS backup policy, on which SR-09 depends (AT-07);
-- independent administration of the Supabase checkpoint store and automatic checkpoint publication (AT-08);
-- complete producer-by-producer audit coverage for the in-scope operations in SR-23 and stored-field minimisation;
-- MFA policy at the identity provider (AT-17).
+| Open item | Why it matters | Position until closed |
+| --- | --- | --- |
 
+| Authenticity of public keys (AT-20) | The server supplies recipients' keys. There is no fingerprint check or key-change warning, so a malicious server could substitute a recipient's key or, in a collective opening, the requester's ephemeral key and so bypass the threshold. | Residual risk is high. Closing it needs fingerprint display and pinning, browser-side verification of the opening-request signature, and a test with a swapped ephemeral key. |
+| Authorisation of owner-only deletion (AT-21) | KE destruction is irreversible. We still have to confirm that the worker verifies the owner's signature, not just that a request row exists. | Protection rests on role separation (the web role can only insert requests). |
+| KMS custody and backups (AT-07) | SR-09 depends on no recoverable KE copy existing. The unseal shares are all on one host and no backup-restore test (T10) has been run. | The deletion guarantee is conditional, as stated above. |
+| Audit anchoring and outage (AT-08, AT-15) | Insert-only Supabase permissions were tested, but checkpoint publication is not automatic and the outage contingency (SR-17) exists only as a design. | The unanchored tail grows with time, and operations are not suspended when audit is unavailable. |
+| Private-key lifecycle (AT-18) | There is no recovery, rotation or device migration. | Loss of the vault means permanent loss of owner-only files. |
+| MFA at the IdP (AT-17) | The policy depends on the Authentik configuration. | A phished institutional account obtains a session, but no plaintext without the vault password. |
+ 
 Pseudonymous challenge consumption and the collective request format, open in earlier versions, are now fixed by the implementation and described in Deliverable 3 §5 and §7.3.
 
 ## 7. Conclusion
 
-The requirements translate the five assignment requirements into 10 functional and 24 security requirements, each traceable to its origin and to at least one test in Deliverable 4. The threat model covers every STRIDE category across the trust boundaries of Deliverable 1 through 19 attack scenarios and four attack trees. The residual risks that cannot be removed in this design are a malicious server altering the browser client (AT-13), privileged administrators retaining KMS material (AT-07), collusion of `k` participants (AT-06), metadata correlation of pseudonyms (AT-14) and the unanchored tail of the audit log (AT-08).
-
-**Review.** Matilde validates requirement feasibility and authentication/API behaviour; Alessandra checks cryptographic and threshold assumptions; Daniel reviews adversarial cases and residual risks; Benedita checks coverage against the assignment; Fábio and Chloe verify infrastructure and browser boundaries.
+We translated the five assignment requirements into 10 functional and 24 security requirements, each traceable to its origin and to at least one test in Deliverable 4. The threat model covers every STRIDE category across the trust boundaries of Deliverable 1, through 23 attack scenarios and four attack trees.
+ 
+Our main finding is that the cryptographic mechanisms withstand the adversaries who work on storage and the network (ADV-1, 2, 3 and 5). A storage operator sees only ciphertext, another user gets 404, fewer than `k` shares never rebuild the key (checked exhaustively for 3-of-5), tampered content is refused before any plaintext is released, and replayed logins and approvals are rejected. The serious remaining risks do not break the cryptography. They go around it through trust: in the code the browser runs (AT-13), in the public keys it is given (AT-20), and in whoever administers the KMS and the audit store (AT-07, AT-08).
+ 
+| Outcome | Attacks | Basis |
+| --- | --- | --- |
+| Mitigated; executed tests passed | AT-01, 03, 05, 06, 10, 16 | Probes, browser runs and fault injection in Deliverable 4 |
+| Mitigated; evidence partial | AT-02, 04, 08, 09, 11, 12, 14, 17, 19, 21 | Control implemented, some tests or reviews outstanding |
+| Designed, not yet demonstrated | AT-07, 15, 20 | Backup-restore test, audit outage contingency, key-authenticity checks |
+| Accepted limit | AT-13, 18, 22, 23 | Outside what this design can prevent |
+ 
+The residual risks that the design cannot remove are:
+ 
+- **A malicious server altering the browser client (AT-13).** The frontend and API share one origin, so whoever controls the backend controls the code that does the encryption. CSP, SRI and a separate code origin would reduce it but not eliminate it.
+- **Public-key substitution (AT-20).** Without an independent channel for keys, an actively malicious server can serve its own. Fingerprint pinning narrows it to the first use.
+- **Administrators retaining KMS material (AT-07).** Deletion is only as strong as the custody of the KE and its backups.
+- **Collusion of `k` participants (AT-06).** Shamir cannot stop a qualified coalition from keeping a reconstructed key.
+- **Correlation of pseudonyms (AT-14).** Pseudonymity is at credential level. IP, timing, invitations and the sharing graph still allow linking.
+- **The unanchored tail of the audit log (AT-08).** Tampering after the last confirmed checkpoint, or events never emitted, may go undetected.
+ 
+We therefore claim security against curious storage operators, network attackers, malicious users and sub-threshold coalitions, with detectable, but not impossible, tampering of the audit log. We do not claim protection against a malicious delivery of the client, against a host administrator controlling every component, or against material a user already copied.
 
 ## References
 

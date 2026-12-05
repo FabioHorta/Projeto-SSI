@@ -43,7 +43,7 @@ FR /\allowbreak{} SR /\allowbreak{} AT /\allowbreak{} T /\allowbreak{} M & Funct
 \end{longtable}}
 
 
-\section{Mechanism selection and traceability}
+\section{Mechanism selection and traceability}\label{1-mechanism-selection-and-traceability}
 
 
 Each mechanism (M-01 to M-11) is listed with the security requirements of Deliverable 2 it satisfies and the section that specifies it.
@@ -70,7 +70,7 @@ M-11 & SR-06/\allowbreak{}SR-07/\allowbreak{}SR-11/\allowbreak{}SR-12/\allowbrea
 \end{longtable}}
 
 
-\subsection{Cryptographic parameters}
+\subsection{Cryptographic parameters}\label{11-cryptographic-parameters}
 
 
 {\footnotesize
@@ -91,7 +91,7 @@ Transport & TLS with hostname verification & Nginx, MinIO, OpenBao & Authenticat
 \end{longtable}}
 
 
-\section{Content encryption and authenticated context}
+\section{Content encryption and authenticated context}\label{2-content-encryption-and-authenticated-context}
 
 
 Each file receives a fresh random 256-bit DEK. Content and filename/\allowbreak{}MIME metadata use AES-GCM with separate 96-bit nonces and 128-bit tags. Nonces and tags are stored with ciphertext and are not secret. A nonce must never repeat under the same key. The implementation must enforce context separation, not assume two random values always differ.
@@ -115,7 +115,7 @@ Ciphertext carries its 16-byte tag appended. The initial 10 MiB plaintext ceilin
 \end{center}
 
 
-\section{Representation, hashes and signatures}
+\section{Representation, hashes and signatures}\label{3-representation-hashes-and-signatures}
 
 
 JavaScript and Python must operate on the same bytes. The design uses RFC 8785 JCS for JSON signed/\allowbreak{}hashed structures, canonical unpadded base64url for binary JSON values and lowercase hexadecimal SHA-256 digests. Duplicate JSON keys, invalid Unicode, unknown fields and unsupported versions are rejected. Plain object sorting is not a full JCS implementation. \href{https://www.rfc-editor.org/rfc/rfc8785.html}{RFC 8785}
@@ -127,7 +127,7 @@ The manifest includes owner, file/\allowbreak{}revision, sharing mode, algorithm
 Verification resolves a trusted signing-key version for the authenticated owner; accepting a public key submitted with an upload would allow an attacker to sign their own false identity. On download the browser checks the expected context and signature before accepting wrappers/\allowbreak{}content. The existing synthetic vector\footnote{Repository file: \texttt{docs/\allowbreak{}architecture/\allowbreak{}OWNER-\allowbreak{}ONLY-\allowbreak{}CONTRACT.\allowbreak{}md}} is reference input, not evidence that incomplete browser/\allowbreak{}verifier modules are interoperable.
 
 
-\section{DEK protection and private-key storage}
+\section{DEK protection and private-key storage}\label{4-dek-protection-and-private-key-storage}
 
 
 The accepted wrapping scheme is RSA-OAEP with a 3072-bit modulus, SHA-256 and MGF1-SHA-256. A 32-byte DEK fits within its input limit; the 384-byte RSA ciphertext is represented as 512 unpadded base64url characters. The owner-only contract specifies an empty OAEP label as a reviewable convention. Authentic recipient-key registration is essential; encryption to a substituted public key protects the attacker's access instead.
@@ -139,7 +139,7 @@ RSA and ECDSA serve different purposes and use separate key pairs. Private-key b
 Argon2id via WebAssembly is a memory-hard alternative. Native PBKDF2 was selected to limit dependencies and simplify browser integration, not because it is stronger against offline cracking. Automatic private-key recovery is not part of the accepted initial prototype; loss and device migration need explicit user-facing policy. JavaScript memory management prevents a claim of reliable secure erasure of every copied secret. Web Crypto defines the browser primitive interfaces; target browser support still requires tests. \href{https://www.w3.org/TR/webcrypto/}{Web Cryptography}
 
 
-\section{Sharing with a minimum coalition}
+\section{Sharing with a minimum coalition}\label{5-sharing-with-a-minimum-coalition}
 
 
 For direct sharing, the DEK is protected for the authorised recipient's registered RSA key. For threshold sharing, the DEK is divided into n shares using Shamir, with reconstruction threshold k. The accepted application range is 2 ≤ k ≤ n ≤ 10; 3-of-5 is an example, not the only configuration.
@@ -175,7 +175,7 @@ The collective opening protocol is shown below for a 2-of-3 file.
 \end{center}
 
 
-\section{KMS layer and cryptographic deletion}
+\section{KMS layer and cryptographic deletion}\label{6-kms-layer-and-cryptographic-deletion}
 
 
 OpenBao Transit applies a second encryption layer with a per-file KE to RSA ciphertext wrappers or protected shares. The normal backend can request approved wrap/\allowbreak{}unwrap operations but has no key-export or key-deletion capability. The backend receives only RSA ciphertext after removing this layer; it does not receive the DEK through this design. Transit performs cryptographic operations while application storage retains the protected payload. \href{https://openbao.org/docs/secrets/transit/}{OpenBao Transit}
@@ -232,13 +232,13 @@ The guarantee fails for material already copied outside that boundary: plaintext
 OpenBao's operator unseal/\allowbreak{}recovery quorum is \textbf{2-of-3} in the current setup. It is unrelated to application Shamir file thresholds. Independent custody is still pending: all staged shares being on one PC does not establish separation of custodians. Bootstrap-root retirement was recorded after authorised recovery tests; these are historical results, not a fresh live-state check.
 
 
-\section{Identity mechanisms: OIDC, sessions and pseudonymous login}
+\section{Identity mechanisms: OIDC, sessions and pseudonymous login}\label{7-identity-mechanisms-oidc-sessions-and-pseudonymous-login}
 
 
 This section covers M-06 and supports SR-03, SR-06, SR-19, SR-21, SR-22 and SR-25.
 
 
-\subsection{Institutional login: OIDC with PKCE}
+\subsection{Institutional login: OIDC with PKCE}\label{71-institutional-login-oidc-with-pkce}
 
 
 Authentication is delegated to an identity provider that supports OpenID Connect (the selected Authentik instance). The application starts the Authorization Code flow with PKCE: it generates a random \texttt{code\_\allowbreak{}verifier} and derives the \texttt{code\_\allowbreak{}challenge} from it. When the provider redirects back to \texttt{/\allowbreak{}auth/\allowbreak{}callback}, the backend validates the response and exchanges the authorisation code for tokens over a direct channel to the provider. The \texttt{state} parameter prevents forged authentication requests, and the \texttt{nonce} binds the ID Token to the request that was sent. The backend verifies the ID Token signature and its issuer, audience, permitted algorithms and validity, using maintained libraries. Only then does it create a local session. A failed check issues no session (FR-01, SR-22). \href{https://openid.net/specs/openid-connect-core-1_0.html}{OpenID Connect Core}
@@ -247,7 +247,7 @@ Authentication is delegated to an identity provider that supports OpenID Connect
 Allowed complete redirect URIs, IdP reachability and the MFA policy must be stated from the real Authentik integration, not assumed. A prototype password/\allowbreak{}JWT route in a branch must be removed or isolated before the OIDC design is presented as final.
 
 
-\subsection{Sessions and CSRF}
+\subsection{Sessions and CSRF}\label{72-sessions-and-csrf}
 
 
 Local sessions use random, unpredictable identifiers that carry no personal data. The identifier is stored in a cookie with the \texttt{Secure}, \texttt{HttpOnly} and \texttt{SameSite=Lax} attributes. A session expires after 15 minutes of inactivity or 8 hours in total; pre-authentication state expires after 5 minutes. The identifier is regenerated after authentication and after relevant privilege changes. On logout the session is invalidated on the server and the cookie is deleted on the client. The final browser run\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}final-\allowbreak{}demo/\allowbreak{}results.\allowbreak{}json}} confirmed that an old cookie is rejected after logout (Deliverable 4, SR-22).
@@ -259,7 +259,7 @@ Every state-changing request must be protected against CSRF: the backend checks 
 An institutional session for a user without registered keys is limited to key generation and association; file routes reject it (SR-19, T27).
 
 
-\subsection{Pseudonymous login}
+\subsection{Pseudonymous login}\label{73-pseudonymous-login}
 
 
 Invited pseudonymous users hold a persistent ECDSA P-256 key pair whose public key was registered through an invitation-limited enrolment (FR-02). Login proves possession of the private key and does not disclose a real name:
@@ -282,36 +282,36 @@ Binding purpose, key ID and origin into the signed context prevents a signature 
 Invitations limit enrolment but do not prevent one person from holding several credentials. A stolen, unlocked key acts as its holder. Credential pseudonymity does not make the user anonymous: IP address, timing and the sharing graph can still allow correlation (AT-14), so access to any mapping between external identity and credential must be restricted and audited (SR-14, SR-21, SR-24).
 
 
-\subsection{File authorisation after authentication}
+\subsection{File authorisation after authentication}\label{74-file-authorisation-after-authentication}
 
 
 Identity is always derived from the validated session, never from a client-supplied field. Every lookup checks ownership or recipient policy and active state. For owner-only files the signed \texttt{owner\_\allowbreak{}id} must match the session. Missing and inaccessible resources return the same generic response to limit enumeration (SR-03, AT-01).
 
 
-\section{Audit integrity and independent verification}
+\section{Audit integrity and independent verification}\label{8-audit-integrity-and-independent-verification}
 
 \sectionauthors{Daniel (analysis), text written by Fábio with Codex}{pending}
 
 
-\subsection{Hash chain (FR-08, SR-10)}
+\subsection{Hash chain (FR-08, SR-10)}\label{81-hash-chain-fr-08-sr-10}
 
 
 The event writer serialises appends in PostgreSQL and computes SHA-256 over the preceding 32-byte digest followed by the UTF-8 bytes of a deterministically serialised event, starting at an all-zero digest. Local consistency is checked using the same serialiser. \textbf{Implemented formula:} H\_i = SHA-256(H\_(i−1) || R\_i), with H\_0 = 32 zero bytes and R\_i the event serialised as JSON with sorted keys. The order of events is bound by the chain itself. \textbf{Design formula (DEC-06):} H\_i = SHA-256(i || H\_(i−1) || R\_i), with \texttt{i} an unsigned 64-bit big-endian sequence and R\_i in RFC 8785 canonical form; this adds an explicit sequence number and portable canonicalisation and is the target for an independent verifier written in another language. Audit may store labels and IPs. The role-limited view drops raw IPs, actor IDs and event metadata, and hides email-shaped institutional usernames. Validate the wider event producers and retention before making an anonymity or minimisation claim. Writer\footnote{Repository file: \texttt{backend/\allowbreak{}app/\allowbreak{}auth/\allowbreak{}audit.\allowbreak{}py}} · Verifier\footnote{Repository file: \texttt{backend/\allowbreak{}app/\allowbreak{}audit\_\allowbreak{}verify.\allowbreak{}py}}
 
 
-\subsection{Signed checkpoints and alternatives}
+\subsection{Signed checkpoints and alternatives}\label{82-signed-checkpoints-and-alternatives}
 
 
 The CLI signs a commitment to chain ID, checkpoint sequence, last event ID/\allowbreak{}hash and count with ECDSA P-256/\allowbreak{}SHA-256. A recomputed chain can look internally valid after a local rewrite. Per-row hashes alone leave order and deletion unbound. A signed local-only checkpoint can disappear with the database, and sharing an HMAC signing secret with verifiers would let them issue commitments. The public verification key allows separate read-only verification, with independent custody of the private key and last observed state. A distributed consensus ledger would introduce operational and governance dependencies beyond this design's trust model. The observed local result is real and the external boundary remains a separate test. Checkpoint verification guide\footnote{Repository file: \texttt{backend/\allowbreak{}docs/\allowbreak{}AUDIT-\allowbreak{}VERIFY.\allowbreak{}md}}
 
 
-\subsection{External store (Supabase)}
+\subsection{External store (Supabase)}\label{83-external-store-supabase}
 
 
 The independently administered Free project ssi-audit has a private bucket. Its permission test demonstrated insert-only upload, separate read access and intact signed fixture bytes after denied mutation. Production scheduling and freshness remain integration work. Hosted permission evidence\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}supabase-\allowbreak{}checkpoints.\allowbreak{}md}}. The first of 20 confirmed events or one minute triggers the proposed cadence. Volume-based checkpoints limit the number of unanchored events during bursts. The time bound limits the delay when events are sparse. Both bounds depend on successful external confirmation. Retention until assessment plus 30 days is a proposed operational baseline. Supabase Storage uses RLS to restrict insertion, updates and deletion. This does not confer native WORM retention and an external administrator can change the policies or remove the history. \href{https://supabase.com/docs/guides/storage/security/access-control}{Supabase Storage access control}
 
 
-\subsection{Write-once bucket (MinIO Object Lock)}
+\subsection{Write-once bucket (MinIO Object Lock)}\label{84-write-once-bucket-minio-object-lock}
 
 
 As an alternative or complement to Supabase, checkpoints can be written to a MinIO bucket with Object Lock in COMPLIANCE mode. The anchor writer can only put objects, named \texttt{chain/\allowbreak{}sequence-\allowbreak{}sha256.\allowbreak{}json}. In the demonstration, rewriting the checkpoint, deleting the locked version (also with the governance bypass) and shortening the retention were all refused, including for the MinIO administrator, and the original bytes stayed intact (evidence \texttt{demo-\allowbreak{}worm.\allowbreak{}txt}). This protects against the storage administrator, not against someone who controls the host disks. A later demo verifies separately generated signed checkpoints. The two records do not establish an integrated independently administered writer, cadence or full DEC6 recovery. Retention evidence\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}85-\allowbreak{}kms-\allowbreak{}envelopes-\allowbreak{}worm.\allowbreak{}txt}} · Signature evidence\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}evidence/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}01-\allowbreak{}complete-\allowbreak{}demo/\allowbreak{}86-\allowbreak{}live-\allowbreak{}audit-\allowbreak{}chain.\allowbreak{}txt}}
@@ -323,13 +323,13 @@ As an alternative or complement to Supabase, checkpoints can be written to a Min
 \end{center}
 
 
-\subsection{Verification}
+\subsection{Verification}\label{85-verification}
 
 
 M-09's verifier checks the expected chain ID, event linkage and covered count, signature under a trusted key version, monotonic checkpoint sequence and the hash at a previously observed sequence. Missing, stale, unexpected-key or conflicting checkpoints are reported as such. Availability may still be lost under an external administrator. If the signer is compromised, an attacker can issue new authentic-looking statements. Separately retained pre-compromise observations remain useful detection references, subject to the verifier's key history and custody. Recovery requires key replacement and an explicit trusted continuity reference. This scheme is tamper-evident relative to observed state. In a fully rewritten but locally consistent log, the trust difference comes from the independently retained commitment. Events after that commitment and events never emitted may be impossible to reconstruct or detect.
 
 
-\subsection{Behaviour when the audit service fails}
+\subsection{Behaviour when the audit service fails}\label{86-behaviour-when-the-audit-service-fails}
 
 
 Audit availability is handled fail-closed:
@@ -350,7 +350,7 @@ For M-10, transient retry alone can discard required evidence on restart, and fa
 This is the SR-17 acceptance contract. The source and evidence show transaction-scoped audit on selected paths, a local verifier and checkpoint-store adapters. Durable contingency, suspension and verified resumption across the complete operation set, external freshness and monitoring are open acceptance cases T13/\allowbreak{}T15/\allowbreak{}T16/\allowbreak{}T25. Continuing without evidence would violate SR-17. Blocking without a durable contingency would satisfy only its suspension part. Validation plan\footnote{Repository file: \texttt{docs/\allowbreak{}deliverables/\allowbreak{}04-\allowbreak{}validation-\allowbreak{}plan/\allowbreak{}REPORT.\allowbreak{}md}}
 
 
-\section{Infrastructure and application safeguards}
+\section{Infrastructure and application safeguards}\label{9-infrastructure-and-application-safeguards}
 
 
 Use explicit database grants and separate migration/\allowbreak{}runtime identities. Audit tables permit necessary reads/\allowbreak{}appends, not runtime UPDATE/\allowbreak{}DELETE. S3 runtime is scoped to the ciphertext bucket; cleanup DeleteObject capability also permits deletion of active objects, a stated tradeoff requiring API checks. KMS runtime has no administrator/\allowbreak{}root fallback. Store credentials in protected ignored files, with independently generated values per deployment.
@@ -365,7 +365,7 @@ Use parameterised SQL/\allowbreak{}ORM operations, strict request schemas, safe 
 \textbf{Browser-side safeguards.} File content, filename and MIME type are encrypted with the Web Crypto API before any request is sent. Private keys are stored encrypted in IndexedDB and kept unlocked in memory only while needed; they are cleared on logout or session expiry. Externally supplied text (filenames, pseudonyms, audit entries) is rendered with \texttt{textContent}, never \texttt{innerHTML}, and \texttt{/\allowbreak{}} and \texttt{\textbackslash{}} are removed from downloaded filenames. Every state-changing request carries the session-bound \texttt{X-\allowbreak{}CSRF-\allowbreak{}Token} header and is sent same-origin.
 
 
-\section{Course alignment and review}
+\section{Course alignment and review}\label{10-course-alignment-and-review}
 
 
 The assignment requires alignment with taught cryptographic mechanisms and justified use of additional technologies. The design applies confidentiality/\allowbreak{}integrity, hybrid encryption, hashes/\allowbreak{}signatures, threshold sharing, authentication, access control and least privilege. Product choices such as Authentik, OpenBao, Supabase and JCS are implementation decisions that require their own rationale.
@@ -391,7 +391,7 @@ Pedro R. M. Inácio, Lecture 9, PDF pages 1–2, 2026/\allowbreak{}27 & System/\
 These course files remain in the user-supplied materials; they are not redistributed in the repository by this task. Exact further lecture/\allowbreak{}laboratory references for AES-GCM, password derivation and transport mechanisms still need verification rather than assumed coverage. Alessandra reviews parameters/\allowbreak{}library choices, Matilde auth/\allowbreak{}key registration, Daniel audit/\allowbreak{}adversarial properties and Fábio operational assumptions. Consult the course materials alongside the technical sources above and the consolidated decisions\footnote{Repository file: \texttt{docs/\allowbreak{}history/\allowbreak{}architecture/\allowbreak{}Decisoes\_\allowbreak{}Consolidadas.\allowbreak{}docx}}.
 
 
-\section{Conclusion}
+\section{Conclusion}\label{11-conclusion}
 
 
 Every security requirement of Deliverable 2 is covered by at least one mechanism (M-01 to M-11). Confidentiality rests on browser-side AES-256-GCM with RSA-OAEP key wrapping; the threshold rests on Shamir shares that are never combined on the server; deletion rests on destroying the per-file KE in OpenBao; identity rests on OIDC with PKCE and on ECDSA proof of possession; auditability rests on a SHA-256 chain with signed checkpoints stored outside the application. All primitives come from the Web Crypto API, maintained Python libraries or a reviewed Shamir library; the team wrote no cryptographic primitive for the production path. The weakest points are PBKDF2 against offline guessing of weak vault passwords, trust in the delivered JavaScript, and custody of KMS backups.

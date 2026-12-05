@@ -63,12 +63,18 @@ def inline(text, source):
     return "".join(parts)
 
 
+def slug(heading):
+    """GitHub-style anchor of a heading, kept ASCII so it is also a safe LaTeX label."""
+    text = re.sub(r"[^a-z0-9 _-]", "", heading.strip().lower().encode("ascii", "ignore").decode())
+    return text.replace(" ", "-")
+
+
 def link(label, target, source):
     text = inline(label, source)
     if re.match(r"https?://", target):
         return r"\href{" + target.replace("%", r"\%").replace("#", r"\#") + "}{" + text + "}"
-    if target.startswith("#"):
-        return text
+    if target.startswith("#"):  # a heading of the same report
+        return r"\hyperref[" + re.sub(r"[^a-z0-9_-]", "", target[1:]) + "]{" + text + "}"
     path = (source.parent / target.split("#")[0]).resolve()
     try:
         shown = path.relative_to(ROOT).as_posix()
@@ -124,7 +130,11 @@ def table(lines, source):
     scale = usable / sum(widths)
     spec = "".join(r">{\raggedright\arraybackslash}p{%.3f\linewidth}" % (w * scale) for w in widths)
     head = " & ".join(r"\tableheader{" + inline(cell, source) + "}" for cell in header)
-    out = [r"{\footnotesize", r"\begin{longtable}{" + spec + "}", r"\tablestart", head + r" \\", r"\tablemid", r"\endhead"]
+    out = [r"{\footnotesize", r"\begin{longtable}{" + spec + "}"]
+    if any(cell.strip() for cell in header):
+        out += [r"\tablestart", head + r" \\", r"\tablemid", r"\endhead"]
+    else:  # header-less key/value sheet, such as the scenario sheets of Deliverable 2
+        out.append(r"\toprule")
     out += [" & ".join(inline(cell, source) for cell in row) + r" \\" for row in rows]
     return out + [r"\tableend", r"\end{longtable}}"]
 
@@ -218,7 +228,8 @@ def convert(markdown, source, stem):
                 body.append(r"\section*{" + heading + r"}\addcontentsline{toc}{section}{" + heading + "}")
                 i += 1
                 continue
-            body.append("\\" + command + "{" + inline(NUMBERING.sub("", m.group(2)), source) + "}")
+            body.append("\\" + command + "{" + inline(NUMBERING.sub("", m.group(2)), source) + r"}\label{"
+                        + slug(m.group(2)) + "}")
             i += 1
         elif m := AUTHORS.match(stripped):
             body.append(r"\sectionauthors{" + escape(m.group(1)) + "}{" + escape(m.group(2)) + "}")
