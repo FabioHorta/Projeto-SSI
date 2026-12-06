@@ -156,6 +156,10 @@ The following table starts from the first attack scenario introduced in the tabl
 | AT-21 KE destruction without verifiable authorisation | SR-08, SR-09, SR-18 | M-05, M-08 | The worker does not re-verify the owner's signature (section 6). |
 | AT-22 Capturing a download and decrypting after deletion | SR-09 | M-05 | Accepted limit: material released before deletion is outside the guarantee. |
 | AT-23 Unlocked vault as an oracle; offline attack on the password | SR-04, SR-06 | M-03, M-11 | PBKDF2 cost on real devices is not measured. |
+| AT-24 Session fixation or theft before login | SR-06, SR-22, SR-26 | M-06 | New random token at every login, never client-supplied; the previous cookie session is revoked on institutional login (section 7.2). OIDC-route tests confirm rotation, revocation and refusal of an attacker-chosen pre-login cookie. A valid stolen session keeps its authority until it expires, and key-association rotation and timed browser expiry are not yet covered by executed tests (T11-b). |
+| AT-25 Invitation abuse | SR-21 | M-06 | Invitations are single-use, stored as hashes and expire after 24 hours (section 7.3). They cannot prevent one person from holding several credentials, nor someone who receives an invitation first from enrolling first. |
+| AT-26 KMS unavailable or recovery material lost | SR-09 | M-05, M-07 | Bounded only by the 2-of-3 unseal/recovery quorum (section 6). Losing two shares makes every file unrecoverable. Independent custody is not in place and the restore test (T10) has not been run. Accepted as high residual risk. |
+| AT-27 Identity-provider compromise | SR-22 | M-06 | Token validation (state, nonce, PKCE, claims) detects invalid tokens but not a compromised issuer (section 7.1). Accepted as a trust assumption. A session alone gives no plaintext, because the vault password is separate and the private keys stay in the browser (AT-17). |
 
 ## 2. Content encryption and authenticated context
 
