@@ -1,0 +1,22 @@
+PASS vault created in IndexedDB and the browser closed
+PASS after the restart the vault record is still in IndexedDB
+PASS stored record has no plaintext private key: no JWK 'd'/'p'/'q' members and no PKCS#8 prefix
+PASS private keys are stored only as AES-GCM blobs with salt and nonce
+PASS correct password unlocks both keys and they work (sign/verify)
+PASS unlocked private keys are non-extractable
+PASS lock() drops the private key references
+PASS wrong password is refused (AuthenticationError)
+PASS tampered salt is refused: refused
+PASS tampered nonce is refused: refused
+PASS tampered ciphertext is refused: refused
+PASS tampered key_type_swap is refused: refused
+PASS tampered version is refused: refused
+PASS tampered truncated is refused: refused
+PASS tampered public_key_swap is refused: refused
+PASS the original record still unlocks after the tamper cases
+
+PBKDF2-HMAC-SHA-256, 600,000 iterations (median of 3), Edge on Windows AMD64, Intel64 Family 6 Model 170 Stepping 4, GenuineIntel:
+  native:                   78 ms per derivation (unlock derives twice: RSA and signing blob)
+PASS PBKDF2 cost measured; a native unlock stays under 2 s
+
+T03 RESULT: 17/17 checks passed

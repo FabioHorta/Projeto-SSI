@@ -19,7 +19,7 @@
 
 | Level | Result |
 | --- | --- |
-| Tests | 23 PASS, 3 PARTIAL (T03, T17, T22), 1 not applicable (T08), 0 not executed |
+| Tests | 24 PASS, 2 PARTIAL (T17, T22), 1 not applicable (T08), 0 not executed |
 | Attacks | 18 passed in the executed scenario, 0 partial, 7 accepted limits, 2 external dependencies |
 
 **Main evidence (6 December 2026).**
@@ -38,7 +38,7 @@
 
 **What the tests show.** Storage and network adversaries obtain only ciphertext. Tampering, replay and below-threshold opening are refused. Deletion leaves no key, object or readable envelope, even under concurrent retries. Audit failures, including a failure at commit, stop operations until an explicit recovery.
 
-**What is still open.** Custody of the audit journal on a separate host. T08 cannot run because revisions are fixed at 1. The remaining variants of the 3 PARTIAL tests are listed per requirement in section 4.2.
+**What is still open.** Custody of the audit journal on a separate host. T08 cannot run because revisions are fixed at 1. The remaining variants of the 2 PARTIAL tests are listed per requirement in section 4.2.
 
 ## Latest implementation and evidence update, 6 December 2026
 
@@ -69,10 +69,11 @@ No result extends to scenarios explicitly listed as pending.
 The dual checkpoint follow-up adds 17 focused passing tests for the adapters,
 publisher, monitor and mismatch/retry cases. The local MinIO WORM scenario also
 passed with separate writer, confirmation and verifier permissions, immutable
-retention and byte-preservation checks. This is evidence for the isolated local
-MinIO boundary only: a live Supabase+MinIO job, the additional hosted confirmation
-identity, scheduled execution, independent deployment of monitor state and alert
-delivery remain unvalidated.
+retention and byte-preservation checks. On 2026-12-06 the live Supabase+MinIO jobs ran with the hosted confirmation identity
+(19/19), and both jobs ran in their 30-second loop mode: the monitor raised a
+freshness alert to Discord when the publisher stopped and a recovery message when it
+restarted (9/9, [schedule run](evidence/2026-12-06-checkpoint-schedule.txt)). Deployment of the monitor state on an
+independently administered host remains open.
 
 ## List of Abbreviations
 
@@ -153,8 +154,8 @@ The T01–T18 identifiers follow the consolidated decisions. T19–T24 cover rec
 
 | Status | Tests |
 | --- | --- |
-| PASS (executed cases) — 22 | T01, T02, T04, T05, T06, T07, T09, T10, T11, T12, T13, T14, T15, T16, T18, T19, T20, T21, T23, T24, T25, T26, T27 |
-| PARTIAL — 3 | T03, T17, T22 |
+| PASS (executed cases) — 24 | T01, T02, T03, T04, T05, T06, T07, T09, T10, T11, T12, T13, T14, T15, T16, T18, T19, T20, T21, T23, T24, T25, T26, T27 |
+| PARTIAL — 2 | T17, T22 |
 | NOT APPLICABLE — 1 | T08 (the server accepts only revision 1, so no new revision can be published) |
 
 ### 3.1 Identity and access-control tests
@@ -286,7 +287,7 @@ For assumptions, objectives and residual risks, see Deliverable 2 section 5. For
 | AT-20 | SR-02/SR-04/SR-20 | M-02/M-03/M-04 · T05/T07/T21 | Signed-request verification now combines with mandatory independent first-contact confirmation of both key fingerprints in the UI. Unverified contacts are refused before encryption/upload; correctness of the independent human exchange remains a trust assumption. |
 | AT-21 | SR-08/SR-09/SR-18 | M-05/M-08 · T09/T17/T26 | Web role cannot advance deletion; worker re-verifies persisted owner signature, owner/file/revision, manifest and acceptance-time validity. Missing or altered proofs keep KE and ciphertext intact (2026-12-06 hardening). |
 | AT-22 | SR-09 | M-05 · T09/T10 | Accepted limit: material released before deletion is outside the guarantee; no response bodies logged. |
-| AT-23 | SR-04/SR-06 | M-03/M-11 · T03/T18 | Vault encrypted at rest, keys cleared on logout/expiry; PBKDF2 cost on real devices not yet measured. |
+| AT-23 | SR-04/SR-06 | M-03/M-11 · T03/T18 | Vault encrypted at rest, keys cleared on logout/expiry; PBKDF2 (600,000 iterations) measured at 78 ms per derivation on the test PC; phones not measured ([t03](evidence/2026-12-06-t03-vault-browser.txt)). |
 | AT-24 | SR-06/SR-22/SR-26 | M-06 · T11/T11-b | OIDC-route tests now confirm cookie rotation, revocation of the previous server session, and refusal to promote an attacker-chosen pre-login cookie. Session-expiry tests also run in the backend suite, and the E2E confirms rotation at key association; a full timed browser matrix remains open. |
 | AT-25 | SR-21 | M-06 · T12 | Single-use, 24-hour invitations limit enrolment abuse; one person can still hold several credentials. |
 | AT-26 | SR-09 | M-05/M-07 · T10/T17 | KMS unavailability and recovery-material loss are bounded by the 2-of-3 recovery design; a full rebuild from snapshot with two original shares passed; the shares are held by three custodians since 2026-12-06. |
@@ -370,7 +371,7 @@ The linked files are archived observations. Where a single requirement relies on
 
 **Criteria.** Pass if only correct recovery and authorised binding succeed and private keys never persist in plaintext. Fail if invalid material unlocks, registers or persists in clear.
 
-**Observation.** PARTIAL. Wrong-password and wrong-key/version cases recorded. T21 refused unknown RSA and signing key versions (422) and a manifest claiming another owner (403) on real services ([e2e](evidence/2026-12-06-at09-at15-e2e.txt)). Full vault inspection and device migration need targeted evidence. [results.json](evidence/2026-12-01-complete-demo/results.json) · [87-adversarial-crypto.txt](evidence/2026-12-01-complete-demo/87-adversarial-crypto.txt)
+**Observation.** PARTIAL. Wrong-password and wrong-key/version cases recorded. T21 refused unknown RSA and signing key versions (422) and a manifest claiming another owner (403) on real services ([e2e](evidence/2026-12-06-at09-at15-e2e.txt)). T03 on 2026-12-06 in Edge with the real frontend code, across a browser restart: the IndexedDB record holds only AES-GCM blobs (no JWK private members, no PKCS#8 bytes); the correct password unlocks non-extractable working keys; a wrong password and tampered salt, nonce, ciphertext, version, truncated blob, swapped key types or a swapped public key are refused; lock() drops the key references; PBKDF2 costs 78 ms per derivation on the test PC (17/17, [t03](evidence/2026-12-06-t03-vault-browser.txt)). Device migration is not implemented (AT-18). [results.json](evidence/2026-12-01-complete-demo/results.json) · [87-adversarial-crypto.txt](evidence/2026-12-01-complete-demo/87-adversarial-crypto.txt)
 
 ### SR-05 Fresh and single-use collective approvals
 

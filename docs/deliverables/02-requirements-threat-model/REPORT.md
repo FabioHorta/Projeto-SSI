@@ -379,7 +379,34 @@ The [attack-to-control and test matrix](../04-validation-plan/REPORT.md#43-threa
  
 **Attack and impact.** There are two paths. **(a) The log:** the attacker edits a record, deletes an event in the middle, reorders, truncates the end, or rewrites the whole chain in an internally consistent way (and, if they control the local key, re-signs it). A later inconsistency, gap or reordering breaks the local chain, but a complete replacement or a truncated prefix can still verify locally. **(b) The checkpoints:** a privileged store administrator removes or withholds the reference, or a compromised signer issues apparently valid but conflicting commitments, which forms a fork when different verifiers are shown different histories. The result is operations with no trace, or with a false one.
  
-**Status and mitigation.** The mitigation is a SHA-256 chain, signed ECDSA checkpoints, an insert-only writer, and an independent verifier with the last observation kept outside the application's domain. In a throwaway environment, editing record 2 and deleting record 3 were detected, with the record identified by name, and reordering and a fork diverging after the anchor were rejected against the signed checkpoint. Insert-only Supabase permissions and MinIO Object Lock were tested separately. T15 separates a gap in the middle, a missing anchored tail, reordering and a full rewrite. On 2026-12-06 the real publisher and monitor ran against hosted Supabase and MinIO Object Lock with separate uploader, confirmation and independent verifier identities; tampered, truncated and replayed history was reported (Deliverable 4, T15). **Missing:** scheduled deployment of the jobs; events after the last checkpoint stay unanchored until the next publication. The implemented formula (`H_i = SHA-256(H_{i-1} || R_i)`) also differs from the DEC-06 design formula, which adds the sequence number and RFC 8785 canonicalisation.
+**Status and mitigation.** The mitigation is a SHA-256 chain, signed ECDSA checkpoints, an insert-only writer, and an independent verifier with the last observation kept outside the application's domain. In a throwaway environment, editing record 2 and deleting record 3 were detected, with the record identified by name, and reordering and a fork diverging after the anchor were rejected against the signed checkpoint. Insert-only Supabase permissions and MinIO Object Lock were tested separately. T15 separates a gap in the middle, a missing anchored tail, reordering and a full rewrite. On 2026-12-06 the real publisher and monitor ran against hosted Supabase and MinIO Object Lock with separate uploader, confirmation and independent verifier identities; tampered, truncated and replayed history was reported (Deliverable 4, T15). Both jobs also ran in their 30-second loop with a Discord freshness alert and recovery. **Missing:** deployment of the monitor on an independently administered host; events after the last checkpoint stay unanchored until the next publication. The implemented formula (`H_i = SHA-256(H_{i-1} || R_i)`) also differs from the DEC-06 design formula, which adds the sequence number and RFC 8785 canonicalisation.
+
+```mermaid
+flowchart TB
+    %% caption: AT-08, three ways to tamper with the audit chain and where each one is detected or not.
+    subgraph LOG[Audit log in the database]
+        direction LR
+        E1[Event 1] --> E2[Event 2] --> E3[Event 3] --> E4[Event 4] --> E5[Event 5]
+    end
+    E3 -.->|covered by| CP[Signed checkpoint N, last event 3, hash of event 3, count 3]
+    CP --> EXT[(External stores, Supabase and MinIO Object Lock)]
+    V[Independent verifier] -->|reads| EXT
+    V -->|recomputes the chain| LOG
+    A1[Attack 1, edit, delete or reorder a record] -.-> E2
+    A1 --> D1[Detected, the hash links no longer match]
+    A2[Attack 2, rewrite the whole chain consistently] -.-> LOG
+    A2 --> D2[Detected, the history diverges from the signed checkpoint]
+    A3[Attack 3, drop events 4 and 5 after the last checkpoint] -.-> E5
+    A3 --> R3[Residual risk, a valid prefix cannot show that later events existed]
+    A4[Attack 4, replay an older checkpoint] -.-> EXT
+    A4 --> D4[Detected, sequence older than the verifier reference]
+    classDef attack fill:#fdecec,stroke:#b94a48,color:#5a1a1a
+    classDef ok fill:#e8f5ec,stroke:#3c8a55,color:#173d26
+    classDef risk fill:#fff4dc,stroke:#c28a00,color:#5a4000
+    class A1,A2,A3,A4 attack
+    class D1,D2,D4 ok
+    class R3 risk
+```
  
 **Residual risk.** The stretch after the last confirmed checkpoint can be truncated, and events that were never emitted leave no trace. External administrators can impair availability. Verification with only a newly supplied key or history has weaker assurance, and if every known reference is lost, or verifiers never exchange observations, forgery or equivocation can go undetected. Compromising both domains together weakens verification. The guarantee is evidence of tampering, not absolute immutability.
  
@@ -572,6 +599,24 @@ The [attack-to-control and test matrix](../04-validation-plan/REPORT.md#43-threa
 **Attack and impact.** There are three variants. **(a) Directory:** when A shares with B, the server returns B's public key; if it returns the attacker's instead, A encrypts the DEK for the attacker. **(b) Registration:** the attacker registers a key under the victim's ID, or wrongly associates the RSA and ECDSA keys. **(c) Collective opening:** the opening request includes the requester's ephemeral key. If a participant re-encrypts their share to an ephemeral key that the server has swapped, the server receives `k` shares encrypted for itself, reconstructs the DEK and, since it already has the ciphertext, decrypts the file. In all three cases confidentiality is lost without touching the cryptography: the attacker gets in through trust in the keys. In (c) it also bypasses the threshold.
  
 **Status and mitigation.** Registered key versions, signed policies and verification of the signed opening request protect registration and ephemeral-key binding. The latest 2026-12-06 hardening additionally requires first-contact confirmation in the UI: both RSA and signing-key SHA-256 SPKI fingerprints are computed locally and must match full values exchanged over an independently authenticated channel. The local confirmed pair is tied to the account ID and checked before sharing, opening or forwarding a share; own directory keys must match the unlocked vault. Previously stored TOFU pins do not count as independent confirmation. Tests refuse an unverified contact, incorrect fingerprints, a substituted signing key and changed account ID. The UI shows fingerprints obtained from each user's local vault. This mitigation still assumes that the contact exchange and client code are trustworthy.
+
+```mermaid
+sequenceDiagram
+    %% caption: AT-20 variant (c), a backend that swaps the requester's ephemeral key in a collective opening, and the browser check that stops it.
+    participant R as Requester browser
+    participant S as Compromised backend
+    participant P as Participant browser
+    R->>S: Open request, signed by the initiator (file, revision, policy, ephemeral key E, expiry)
+    S->>P: Forward the request, but with E replaced by the attacker key X
+    alt Without request verification (attack succeeds)
+        P->>S: Approval, share re-encrypted for X
+        S->>S: Collect k shares, rebuild the DEK, decrypt the stored ciphertext
+    else With request verification (since 2026-12-06)
+        P->>P: Check the initiator signature and the manifest binding
+        P-->>S: Signature does not match the altered request, no approval and no share are sent
+    end
+    Note over R,P: Residual risk, a wrong public key at first contact. Both fingerprints must be confirmed through an independent channel.
+```
  
 **Residual risk.** An incorrectly authenticated fingerprint exchange or compromised client/local trust state can defeat the confirmation. The directory cannot create an independent human identity binding by itself. Tied to AT-13.
  
@@ -606,6 +651,25 @@ One asymmetry needs explaining. An owner-only or directly shared file is deleted
 **Attack and impact.** To deliver the wrapper, the backend asks OpenBao to remove the KE layer, and what comes out is the RSA ciphertext. Whoever captures that response (ngrok in the demonstration, a proxy, the backend's memory or logs, a recipient) ends up with the wrapper. Combined with an old copy of the ciphertext and the holder's private key, they can decrypt after the KE has been destroyed, so the deleted file stays recoverable for whoever held the material outside the controlled boundary.
  
 **Status and mitigation.** This is a documented limit (Deliverable 1 §7.6, Deliverable 3 §6): the guarantee covers copies controlled by the system and excludes plaintext, DEKs and wrappers released before the deletion. T10, run on 2026-12-06, confirmed that only a pre-deletion KMS snapshot brings a deleted key back. The mitigation is to not log response bodies, to terminate TLS inside the trust domain, and to not use ngrok outside the demonstration.
+
+```mermaid
+flowchart TB
+    %% caption: AT-07 and AT-22, what a file deletion guarantees and the two ways material kept from before the deletion escapes that guarantee.
+    DEL[Deletion destroys the per-file KE in OpenBao] --> BAK[Backups of the database and MinIO hold only ciphertext and wrapped envelopes]
+    BAK --> OK[Blocked, without the KE nobody can unwrap the envelope]
+    subgraph OUT[Outside the guarantee]
+        direction TB
+        S7[AT-07, KMS snapshot taken before the deletion plus the unseal quorum] --> R7[The KE exists again after a restore]
+        R7 --> W7[The old envelope can be unwrapped again]
+        S22[AT-22, a recipient kept the released RSA wrapper, the ciphertext and a private key] --> W22[The DEK is recovered offline without the KMS]
+    end
+    DEL -.-> OUT
+    POST[A snapshot taken after the deletion] --> NO[The KE is not restored, T10 confirmed this]
+    classDef ok fill:#e8f5ec,stroke:#3c8a55,color:#173d26
+    classDef risk fill:#fff4dc,stroke:#c28a00,color:#5a4000
+    class OK,NO ok
+    class W7,W22 risk
+```
  
 **Residual risk.** Accepted and declared. It also requires the holder's private key, so the attack is weak for third parties and strong for a recipient who keeps everything.
  
@@ -621,7 +685,7 @@ One asymmetry needs explaining. An owner-only or directly shared file is deleted
  
 **Attack and impact.** There are two variants. **(a) Oracle:** with the vault unlocked, code in the page can ask Web Crypto to sign or decrypt without ever reading the key, which allows signing approvals or deletions and decrypting envelopes while the vault is open. **(b) Offline:** the attacker copies the encrypted bundle and tries passwords against PBKDF2 (600,000 iterations), recovering the private key if the password is weak.
  
-**Status and mitigation.** The keys are encrypted in IndexedDB (PBKDF2-HMAC-SHA-256 with 600,000 iterations and a 128-bit salt, AES-GCM), the vault password must be at least 12 characters, and in-memory keys are cleared on logout and when the session expires. The mitigation is PBKDF2 with a high iteration count, a password policy and automatic locking. Stronger alternatives, not adopted, are Argon2id in WebAssembly or a hardware key with WebAuthn PRF. T03 is partial; measuring the PBKDF2 cost on real devices and a full inspection of the vault are still missing. JavaScript cannot guarantee secure memory erasure.
+**Status and mitigation.** The keys are encrypted in IndexedDB (PBKDF2-HMAC-SHA-256 with 600,000 iterations and a 128-bit salt, AES-GCM), the vault password must be at least 12 characters, and in-memory keys are cleared on logout and when the session expires. The mitigation is PBKDF2 with a high iteration count, a password policy and automatic locking. Stronger alternatives, not adopted, are Argon2id in WebAssembly or a hardware key with WebAuthn PRF. T03 passed on 2026-12-06: across a browser restart IndexedDB held only encrypted blobs, wrong passwords and tampered blobs were refused, and PBKDF2 took 78 ms per derivation on the test PC (phones not measured). JavaScript cannot guarantee secure memory erasure.
  
 **Residual risk.** Open vault plus malicious code gives an oracle; a weak password plus a copy of the vault gives an offline attack.
  
