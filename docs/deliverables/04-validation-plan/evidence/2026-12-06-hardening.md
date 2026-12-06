@@ -23,8 +23,21 @@ claim that all 27 attack scenarios have been eliminated.
   OpenBao refuses. Full backup/restore and KMS snapshot custody are not covered.
 - **AT-15 subset:** the same isolated E2E revokes runtime audit INSERT, checks
   HTTP 503 with no content release, checks rollback of deletion intent, restores
-  privileges in `finally`, then confirms recovery. This is not the independent
-  durable contingency required by the complete design.
+  privileges in `finally`, then confirms recovery.
+- **AT-15 commit failure and journal custody:** a deferred constraint trigger
+  on `audit_log` makes the transaction fail at COMMIT, after the audit writer
+  has flushed its row. The read returns HTTP 503 with no content and the event
+  is retained in the durable journal. The original journal directory is then
+  deleted; a copy held in a separate directory is reopened, still blocks
+  operations, and explicit recovery records the event. Custody is simulated on
+  one machine; a deployment must place the journal on storage independent of
+  the backend host.
+- **AT-09 race:** five rounds on fresh files run, concurrently, three upload
+  retries with the same idempotency key, two signed deletion requests, two
+  provisioning workers and three deletion workers against real PostgreSQL,
+  MinIO and OpenBao. Every round ends `DELETED` with no KE, no object and no
+  released ciphertext, and a later retry never resurrects the file. Log:
+  [2026-12-06-at09-at15-e2e.txt](2026-12-06-at09-at15-e2e.txt).
 
 ## Observed results
 
@@ -33,7 +46,7 @@ claim that all 27 attack scenarios have been eliminated.
 | Backend `python -m pytest tests -q` | 451 passed; 25 subtests passed; 2 dependency deprecation warnings |
 | Frontend `npm test --prefix frontend` | 162 passed, 0 failed |
 | Infrastructure `python -m unittest discover -s infra -p 'test_*.py'` | 78 passed; test TLS server emitted a connection-abort traceback; runner exited successfully |
-| Real disposable PostgreSQL/MinIO/OpenBao `infra/e2e-owner-flow.py` | 31/31 checks passed |
+| Real disposable PostgreSQL/MinIO/OpenBao `infra/e2e-owner-flow.py` | 43/43 checks passed (AT-09 race and AT-15 commit-failure cases added) |
 | Updated local-stack browser `integration/demo-ui/e2e-complete.cjs` with new synthetic profiles | 26/26 checks passed; no page errors |
 | Empty PostgreSQL `alembic upgrade head` followed by `alembic check` | Upgrade succeeded; no model/schema differences |
 | Ruff and ESLint | Passed |
@@ -77,8 +90,33 @@ are still trust assumptions.
 ## Remaining boundaries
 
 Independent KMS custody, complete restore, automatic externally fresh audit
-anchoring, durable audit contingency, independent first-contact key verification,
-device recovery and IdP/MFA administration remain open. Previously released
-plaintext or wrappers cannot be recalled by deleting the server key. A compromised
-trusted frontend can use an unlocked vault. These are not reported as passing
+anchoring, coverage of outer-transaction failures and cross-host journal custody,
+device recovery and IdP/MFA administration remain open. The application requires
+an authentic human exchange of first-contact fingerprints; the UI cannot guarantee
+that the out-of-band channel itself is trustworthy. Previously released plaintext
+or wrappers cannot be recalled by deleting the server key. A compromised trusted
+frontend can use an unlocked vault. These are not reported as passing
 attack-prevention tests.
+
+## Dual checkpoint follow-up
+
+The publisher and monitor now use `DualCheckpointStore`: the job fails closed
+unless Supabase and MinIO return identical signed bytes and the same one-object
+sequence inventory. Partial publication remains pending for retry. The publisher
+uses separate write and read-only confirmation identities; the monitor has its
+own read-only identities and state file. Synthetic tests cover retries, divergent
+bytes and inventory, forks and monitor checks.
+
+| Check | Result |
+| --- | --- |
+| From `backend/`: `python -m pytest tests/test_audit_checkpoints.py tests/test_checkpoint_jobs.py -q --tb=short` | 17 passed |
+| `python -m unittest discover -s infra -p 'test_*.py'` | 78 passed |
+| Local `infra/file-demo.py scenario worm` after reapplying demo storage policies | Passed: writer read/list denied; read-only identities cannot write/delete; duplicate write refused; Object Lock refused administrator delete, governance bypass and retention shortening; original bytes intact |
+
+The initial local WORM run exposed a stale `file-demo-anchor` policy still attached
+to the writer from an older demo configuration. The storage setup now detaches
+that legacy policy before attaching the split writer/reader policies; the
+re-run passed. This proves the isolated MinIO demo boundary, not independent
+production custody or the integrated live Supabase+MinIO path. The extra hosted
+Supabase confirmation identity, production bucket/policies, scheduled jobs and
+alert delivery remain pending.

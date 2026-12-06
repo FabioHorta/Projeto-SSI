@@ -1,0 +1,17 @@
+PASS ingress:18443 accepts the demo CA and name localhost (TLSv1.3)
+PASS ingress:18443 is refused under a wrong hostname
+PASS ingress:18443 is refused without the demo CA (system trust only)
+PASS openbao:18200 accepts the demo CA and name localhost (TLSv1.3)
+PASS openbao:18200 is refused under a wrong hostname
+PASS openbao:18200 is refused without the demo CA (system trust only)
+PASS minio:19090 accepts the demo CA and name localhost (TLSv1.3)
+PASS minio:19090 is refused under a wrong hostname
+PASS minio:19090 is refused without the demo CA (system trust only)
+PASS every published port of the project containers is bound to 127.0.0.1 only
+NOTE non-project container supabase_db_Projeto is exposed on all interfaces: 0.0.0.0:54322->5432/tcp, [::]:54322->5432/tcp
+
+T23 RESULT: 10/10 checks passed
+
+## Untrusted forwarding headers: 12 OIDC starts, each with a different spoofed X-Forwarded-For/X-Real-IP
+status codes: [302, 302, 302, 302, 302, 302, 302, 302, 302, 302, 429, 429]
+PASS spoofed forwarding headers do not bypass the per-IP OIDC start limit (10 per 300 s)

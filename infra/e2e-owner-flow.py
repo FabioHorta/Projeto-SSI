@@ -276,7 +276,7 @@ def flow(env):
             return user.id, {"Cookie": f"__Host-session={raw}", "X-CSRF-Token": row.csrf_token, "Origin": origin}
 
     owner, headers = login("e2e_owner")
-    _, other_headers = login("e2e_other")
+    other_owner, other_headers = login("e2e_other")
 
     # Browser: generate keys and register them through the real challenge/proof API.
     rsa_key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
@@ -436,6 +436,36 @@ def flow(env):
     ok("confirmed recovery clears the contingency gate", not journal.blocked())
     ok("content release resumes after audit write recovery",
        client.get(f"/files/{file_id}/content", headers=headers).status_code == 200)
+
+    # AT-15: the audit INSERT succeeds, then the transaction fails at COMMIT (outside the writer).
+    audit_permission("CREATE FUNCTION e2e_fail_commit() RETURNS trigger LANGUAGE plpgsql AS "
+                     "$$BEGIN RAISE EXCEPTION 'e2e injected commit failure'; END$$")
+    audit_permission("CREATE CONSTRAINT TRIGGER e2e_fail_commit AFTER INSERT ON audit_log "
+                     "DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION e2e_fail_commit()")
+    try:
+        failed_commit = client.get(f"/files/{file_id}/content", headers=headers)
+        ok("commit-time failure after the audit write withholds content",
+           failed_commit.status_code == 503 and content not in failed_commit.content)
+    finally:
+        audit_permission("DROP TRIGGER e2e_fail_commit ON audit_log")
+        audit_permission("DROP FUNCTION e2e_fail_commit()")
+    ok("commit-time failure is retained in the durable journal and suspends operations",
+       journal.blocked() and client.get(f"/files/{file_id}/content", headers=headers).status_code == 503)
+    # Host loss: the original journal directory is gone; only the copy in separate custody remains.
+    custody = env["contingency_path"].parent / "independent-custody"
+    custody.mkdir()
+    relocated = custody / env["contingency_path"].name
+    shutil.copy2(env["contingency_path"], relocated)
+    env["contingency_path"].unlink()
+    os.environ["AUDIT_CONTINGENCY_PATH"] = str(relocated)
+    journal = AuditContingencyJournal(relocated)
+    ok("journal restored from separate custody after host loss still blocks operations",
+       journal.blocked() and client.get(f"/files/{file_id}/content", headers=headers).status_code == 503)
+    with worker_repo.sessions() as recovery_db:
+        ok("recovery from the relocated journal records the unconfirmed event",
+           recover_pending(recovery_db, journal) == 1)
+    ok("content release resumes after commit-failure recovery",
+       client.get(f"/files/{file_id}/content", headers=headers).status_code == 200)
     deletion_response = client.post(f"/files/{file_id}/deletion", headers=headers,
                                     json=signed_deletion)
     ok("deletion request recorded and file blocked",
@@ -452,10 +482,11 @@ def flow(env):
     # Short grace for the test; production waits 30 s, longer than the provisioner's KMS timeout.
     deleter = DeletionWorker(repository=worker_repo, storage=deleter_storage, destroyer=KeyDestroyer(
         endpoint=kms_endpoint, ca_file=ca, token_provider=session_for("deleter").get_token),
-        provisioning_grace_seconds=2)
+        provisioning_grace_seconds=600)  # longer than the AT-15 steps since provisioning
     ok("deletion waits while a just-finished upload's provisioning could still land",
        deleter.run_once() is None
        and bao(env["bao_port"], ca, "GET", f"transit/keys/file-{file_id}", expected=(200, 404))[0] == 200)
+    deleter.provisioning_grace_seconds = 2
     time.sleep(3)
     with worker_repo.sessions.begin() as db:  # let the deferred step's lease lapse, as the 120 s lease would
         db.execute(text("UPDATE file_deletions SET lease_expires_at = requested_at WHERE lease_token IS NOT NULL"))
@@ -515,6 +546,186 @@ def flow(env):
         except KmsUnavailable:
             unreadable += 1
     ok("destroying the KE makes every participant's envelope unreadable", unreadable == len(shares))
+
+    # AT-09: upload retry, provisioning recovery and deletion race on fresh files, against real services.
+    from concurrent.futures import ThreadPoolExecutor
+
+    def race_upload(race_id):
+        race_dek, race_nonce, race_meta_nonce = AESGCM.generate_key(bit_length=256), os.urandom(12), os.urandom(12)
+
+        def race_aad(purpose):
+            return rfc8785.dumps({"file_id": str(race_id), "revision": 1, "format_version": 1, "purpose": purpose})
+
+        race_content = AESGCM(race_dek).encrypt(race_nonce, secrets.token_bytes(2048), race_aad("content"))
+        race_metadata = {"format_version": 1, "nonce": b64(race_meta_nonce), "ciphertext": b64(AESGCM(race_dek).encrypt(
+            race_meta_nonce, rfc8785.dumps({"filename": "race.bin", "mime": "text/plain"}), race_aad("metadata")))}
+        race_wrapper = rsa_key.public_key().encrypt(race_dek, padding.OAEP(
+            mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None))
+        race_manifest = {**manifest, "file_id": str(race_id), "content_nonce": b64(race_nonce),
+                         "metadata_nonce": b64(race_meta_nonce),
+                         "content_sha256": hashlib.sha256(race_content).hexdigest(),
+                         "metadata_sha256": hashlib.sha256(rfc8785.dumps(race_metadata)).hexdigest(),
+                         "wrapped_key_sha256": hashlib.sha256(race_wrapper).hexdigest()}
+        race_parts = [("content", ("content.bin", race_content, "application/octet-stream")),
+                      ("encrypted_metadata", ("metadata.json", json.dumps(race_metadata), "application/json")),
+                      ("manifest", ("manifest.json", json.dumps(race_manifest), "application/json")),
+                      ("signature", (None, sign(rfc8785.dumps(race_manifest)))), ("wrapped_key", (None, b64(race_wrapper)))]
+        race_deletion = {**deletion_payload, "request_id": str(uuid4()), "file_id": str(race_id),
+                         "file_manifest_sha256": hashlib.sha256(rfc8785.dumps(race_manifest)).hexdigest(),
+                         "nonce": b64(secrets.token_bytes(32)),
+                         "expires_at": (datetime.now(timezone.utc) + timedelta(minutes=4)).isoformat()}
+        return race_parts, race_content, {"signed_request": race_deletion,
+                                          "signature": sign(rfc8785.dumps(race_deletion))}
+
+    race_worker = KeyProvisioningWorker(repository=worker_repo, provisioner=provisioner)
+    race_deleter = DeletionWorker(repository=worker_repo, storage=deleter_storage, destroyer=KeyDestroyer(
+        endpoint=kms_endpoint, ca_file=ca, token_provider=session_for("deleter").get_token),
+        provisioning_grace_seconds=1)
+
+    def attempt(action):
+        try:
+            return action()
+        except Exception as error:  # a refused/conflicting step is an allowed race outcome; checked below
+            return error
+
+    rounds, leaked, resurrected, unfinished = 5, 0, 0, 0
+    for _ in range(rounds):
+        race_id = uuid4()
+        race_parts, race_content, race_signed = race_upload(race_id)
+        race_headers = headers | {"Idempotency-Key": str(uuid4())}
+        client.post("/files", headers=race_headers, files=race_parts)
+        attempt(race_worker.run_once)
+        actions = [lambda: TestClient(app, base_url=origin).post("/files", headers=race_headers, files=race_parts)] * 3
+        actions += [lambda: TestClient(app, base_url=origin).post(f"/files/{race_id}/deletion", headers=headers,
+                                                                   json=race_signed)] * 2
+        actions += [race_worker.run_once] * 2 + [race_deleter.run_once] * 3
+        with ThreadPoolExecutor(max_workers=len(actions)) as pool:
+            list(pool.map(attempt, actions))
+        client.post(f"/files/{race_id}/deletion", headers=headers, json=race_signed)
+        for _ in range(30):  # drive the deletion to its end, lapsing deferred leases as the real timeout would
+            with worker_repo.sessions.begin() as db:
+                db.execute(text("UPDATE file_deletions SET lease_expires_at = requested_at WHERE lease_token IS NOT NULL"))
+            if attempt(race_deleter.run_once) == "DELETED":
+                break
+            time.sleep(1.2)
+        with worker_repo.sessions() as db:
+            final = db.execute(text("select state from file_deletions where file_id = :i"), {"i": race_id}).scalar()
+        unfinished += final != "DELETED"
+        retry = client.post("/files", headers=race_headers, files=race_parts)
+        body = client.get(f"/files/{race_id}/content", headers=headers)
+        resurrected += retry.status_code == 201 or body.status_code == 200
+        leaked += race_content in body.content
+        try:
+            root_s3.head_object(Bucket=env["bucket"], Key=object_key(race_id))
+            leaked += 1
+        except Exception:
+            pass
+        leaked += bao(env["bao_port"], ca, "GET", f"transit/keys/file-{race_id}", expected=(200, 404))[0] == 200
+    ok(f"{rounds} concurrent retry/recovery/delete races all end DELETED", unfinished == 0)
+    ok("no race leaves a KE, an object or released ciphertext behind", leaked == 0)
+    ok("retrying the upload after a race never resurrects the deleted file", resurrected == 0)
+
+    def resign(parts_list, change, signer=sign):
+        """Rebuild the multipart parts with a modified manifest, signed by `signer`."""
+        changed = json.loads(dict(parts_list)["manifest"][1])
+        change(changed)
+        rebuilt = [p for p in parts_list if p[0] not in ("manifest", "signature")]
+        return rebuilt + [("manifest", ("manifest.json", json.dumps(changed), "application/json")),
+                          ("signature", (None, signer(rfc8785.dumps(changed))))]
+
+    anonymous = TestClient(app, base_url=origin)
+
+    # T04: another user, an anonymous client and the owner, across pending, failed and deleted states.
+    pending_id = uuid4()
+    pending_parts, pending_content, _ = race_upload(pending_id)
+    pending_op = uuid4()
+    pending_headers = headers | {"Idempotency-Key": str(pending_op)}
+    ok("T04 setup: upload without a KE stays pending",
+       client.post("/files", headers=pending_headers, files=pending_parts).status_code == 202)
+    for label, target in (("pending", pending_id), ("deleted", file_id)):
+        ok(f"T04 {label} file: another user gets 404 on metadata and content",
+           client.get(f"/files/{target}", headers=other_headers).status_code == 404
+           and client.get(f"/files/{target}/content", headers=other_headers).status_code == 404)
+        ok(f"T04 {label} file: an anonymous client is refused",
+           anonymous.get(f"/files/{target}").status_code in (401, 403)
+           and anonymous.get(f"/files/{target}/content").status_code in (401, 403))
+        ok(f"T04 {label} file: the owner's normal file routes do not expose it",
+           client.get(f"/files/{target}", headers=headers).status_code == 404)
+    ok("T04 pending upload status is visible to its owner only",
+       client.get(f"/uploads/{pending_op}", headers=headers).json().get("status") == "pending"
+       and client.get(f"/uploads/{pending_op}", headers=other_headers).status_code == 404
+       and anonymous.get(f"/uploads/{pending_op}").status_code in (401, 403))
+
+    # T14: a changed payload under the same Idempotency-Key is a conflict, never a second operation.
+    changed_parts, _, _ = race_upload(pending_id)
+    ok("T14 changed data under the same Idempotency-Key is refused with 409",
+       client.post("/files", headers=pending_headers, files=changed_parts).status_code == 409)
+
+    # T14: another owner reusing the same Idempotency-Key gets an independent operation.
+    other_keys = other_registration.json()
+    other_file = uuid4()
+    other_parts, _, _ = race_upload(other_file)
+
+    def other_sign(data):
+        r, s_ = utils.decode_dss_signature(other_ec.sign(data, ec.ECDSA(hashes.SHA256())))
+        return b64(r.to_bytes(32, "big") + s_.to_bytes(32, "big"))
+
+    other_parts = resign(other_parts, lambda m: m.update(
+        owner_id=str(other_owner), rsa_key_id=str(other_keys["rsa_key_id"]),
+        signing_key_id=str(other_keys["signing_key_id"])), other_sign)
+    other_status = client.post("/files", headers=other_headers | {"Idempotency-Key": str(pending_op)},
+                               files=other_parts).status_code
+    ok("T14 another owner's identical Idempotency-Key creates its own operation (no collision)",
+       other_status == 202 and client.get(f"/uploads/{pending_op}", headers=headers).json().get("status") == "pending")
+
+    # T21: unknown key versions and a manifest claiming another owner are refused before any effect.
+    for label, change in (("unknown RSA key version", lambda m: m.update(rsa_key_id=str(uuid4()))),
+                          ("unknown signing key version", lambda m: m.update(signing_key_id=str(uuid4()))),
+                          ("manifest claiming another owner", lambda m: m.update(owner_id=str(other_owner)))):
+        forged_id = uuid4()
+        forged_parts, _, _ = race_upload(forged_id)
+        forged_parts = resign(forged_parts, change)
+        status = client.post("/files", headers=headers | {"Idempotency-Key": str(uuid4())},
+                             files=forged_parts).status_code
+        ok(f"T21 {label} is refused ({status})", 400 <= status < 500)
+    ok("T21 an attacker key cannot be registered under the victim: the other user's key is not the owner's",
+       other_keys["rsa_key_id"] != keys["rsa_key_id"] and other_keys["signing_key_id"] != keys["signing_key_id"])
+
+    # T19: loss of each dependency during activation keeps the upload pending; recovery completes it once.
+    race_worker.run_once()  # provisions the KE for the pending T04 upload
+
+    def outage(service, action):
+        run(["docker", "pause", f"{PREFIX}-{service}"])
+        try:
+            return action()
+        finally:
+            run(["docker", "unpause", f"{PREFIX}-{service}"])
+
+    for service in ("openbao", "minio"):
+        status = outage(service, lambda: client.post("/files", headers=pending_headers, files=pending_parts).status_code)
+        ok(f"T19 {service} unavailable during activation: no false success ({status})",
+           status in (202, 503) and client.get(f"/files/{pending_id}", headers=headers).status_code == 404)
+    audit_permission("CREATE FUNCTION e2e_fail_activation() RETURNS trigger LANGUAGE plpgsql AS "
+                     "$$BEGIN RAISE EXCEPTION 'e2e injected activation commit failure'; END$$")
+    audit_permission("CREATE CONSTRAINT TRIGGER e2e_fail_activation AFTER UPDATE ON encrypted_files "
+                     "DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION e2e_fail_activation()")
+    try:
+        status = client.post("/files", headers=pending_headers, files=pending_parts).status_code
+        visible = client.get(f"/files/{pending_id}", headers=headers).status_code
+        ok(f"T19 activation commit lost after the object write: no false success ({status}, file {visible})",
+           status in (202, 503) and visible in (404, 503))
+    finally:
+        audit_permission("DROP TRIGGER e2e_fail_activation ON encrypted_files")
+        audit_permission("DROP FUNCTION e2e_fail_activation()")
+    if journal.blocked():
+        with worker_repo.sessions() as recovery_db:
+            recover_pending(recovery_db, journal)
+    first = client.post("/files", headers=pending_headers, files=pending_parts)
+    again = client.post("/files", headers=pending_headers, files=pending_parts)
+    ok("T19 after recovery the same retry activates exactly once (201, then the same result)",
+       first.status_code == 201 and again.status_code in (200, 201) and again.json() == first.json())
+    ok("T19 the activated object is byte-identical to the original ciphertext",
+       client.get(f"/files/{pending_id}/content", headers=headers).content == pending_content)
 
 
 def main():

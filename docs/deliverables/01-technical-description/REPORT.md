@@ -8,6 +8,26 @@
 
 **AI usage declaration:** Benedita used ChatGPT and OpenAI Codex to develop and critically review the architectural decisions and to prepare, translate and consolidate this revision. Fábio used Codex to consolidate the earlier draft from the assignment, team decisions and repository documentation. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document ([record](../05-ai-usage/fabio-interactions/2026-11-27-claude-code-session.md)). This document is not evidence of independent human review. The interactions, limitations and remaining reviews are described in [Deliverable 5](../05-ai-usage/REPORT.md).
 
+## Executive summary
+
+**What the system is.** Perdeu-se na Cloud is a file-storage and sharing service for a fictional intelligence agency. Files are encrypted and decrypted only in the browser; the server, the database and the object store hold ciphertext, opaque references and protected key envelopes, never plaintext or a usable file key.
+
+**How the five assignment requirements are met.**
+
+| Requirement | Design answer |
+| --- | --- |
+| R-A Secure by default | AES-256-GCM in the browser with AAD bound to file, revision and purpose; the DEK is wrapped with RSA-OAEP-3072 per participant; every request passes a server-side authorisation check. |
+| R-B Secure deletion | Each file has its own key (KE) in OpenBao Transit. Destroying it makes every stored envelope of that file unreadable (crypto-shredding), through a separate deletion worker and an explicit state machine. |
+| R-C Collective opening | Shamir k-of-n over the DEK. Opening needs signed approvals from at least `k` distinct participants; there is no owner or administrator bypass. |
+| R-D Unified authentication | Institutional login through Authentik (OIDC with PKCE) and pseudonymous login through a key-bound challenge. Both identities are traceable without exposing civil identity in the audit trail. |
+| R-E Traceability | A serialised SHA-256 audit chain, signed checkpoints published to Supabase and a MinIO Object Lock bucket, and an independent monitor. |
+
+**Architecture.** A FastAPI backend sits behind an Nginx ingress. PostgreSQL stores identities, policies, states and the audit chain; MinIO stores ciphertext; OpenBao stores per-file keys. The runtime, the key-provisioning worker and the deletion worker each use a separate least-privilege identity in every service. Seven architectural decisions (DEC-01 to DEC-07, section 3) justify these choices and the alternatives rejected.
+
+**What was built and shown.** The proof of concept runs end to end on one machine: owner-only upload and download, direct and collective sharing, signed deletion and audit verification. Browser runs and disposable-service tests with real PostgreSQL, MinIO and OpenBao back each claim (Deliverable 4).
+
+**Main limits.** All confidentiality assumes honest JavaScript delivered to the browser. Deletion is final only once every earlier KMS snapshot has expired. Custody of the OpenBao unseal shares and of the audit journal is not yet split across people or hosts. The live publication of audit checkpoints to Supabase is still pending. Section 6 lists these and the remaining open points.
+
 ## Implementation update, 6 December 2026
 
 The current UI adds **Contact key verification** before cross-user cryptographic
@@ -23,9 +43,11 @@ also checks record ordering and actual event content. When configured, a separat
 persistent contingency journal retains unconfirmed audit-write failures and blocks
 new auditable operations pending explicit recovery. The local demo mounts this
 journal in `file_demo_audit_contingency`; it is sensitive operational data, not a
-public artifact. Later commit failures outside the writer and independent
-checkpoint scheduling/monitoring remain open. Details and tests are in Deliverables
-3 and 4; older design discussions below must be read with this dated update.
+public artifact. A commit failure after the audit write is also journaled, and the
+freshness alerts fire at their thresholds (Deliverable 4, T16). Deployment of the
+independent checkpoint jobs, live dual-destination validation and delivery of
+alerts to a human channel remain open. Details and tests are in Deliverables 3 and 4; older design
+discussions below must be read with this dated update.
 
 ## List of Abbreviations
 
@@ -173,7 +195,7 @@ This section justifies the choices at architectural level. Deliverable 2 develop
 
 **Problem and origin (R-E).** The agency must trace document operations, including actions by pseudonymous identities. A conventional log table permits queries, but a database administrator could edit or delete records to conceal actions.
 
-**Decision and rationale.** Security events use minimised actor and resource identifiers. SHA-256 chains the events, and a dedicated audit key periodically signs checkpoints of the chain state. The architecture anchors checkpoints in an externally administered destination so that a verifier can compare application history with references preserved outside the application's domain. Supabase is the baseline destination. The demonstration's MinIO Object Lock adapter is a retention control and does not, by itself, prove administrative independence.
+**Decision and rationale.** Security events use minimised actor and resource identifiers. SHA-256 chains the events, and a dedicated audit key periodically signs checkpoints of the chain state. The checkpoint job is implemented to publish to both the external Supabase bucket and a separate MinIO Object Lock destination. A checkpoint is confirmed only after read-only views return identical signed bytes and the same single-object sequence inventory. Neither the local MinIO demonstration nor the Supabase project alone proves independent custody of the complete production workflow.
 
 **Alternatives and trade-offs.** Conventional logs or a local chain without an external anchor cannot resist complete rewriting by a storage controller. A blockchain was not selected because the architecture does not require consensus among mutually distrustful writers. A chain with external checkpoints detects changes with lower operational complexity, but depends on an external service, protection of the signing key and a verifier obtaining trusted references. Anchor failure must remain visible rather than being reported as success.
 
@@ -228,15 +250,21 @@ flowchart LR
     S[(MinIO: ciphertext objects)]
     K[OpenBao Transit: per-file KE protection]
     X[Supabase: signed audit checkpoints]
-    V[Independent verifier]
+    L[MinIO Object Lock: signed audit checkpoints]
+    V[Independent checkpoint monitor]
+    W[Provisioning and deletion workers]
     U -->|HTTPS| P --> A
     U <-->|OIDC browser redirects| I
     A <-->|Code exchange / validation| I
     A --> D
     A -->|Authenticated TLS| S
     A -->|Authenticated TLS| K
-    A -.->|Restricted uploader| X
+    A -.->|Restricted publisher| X
+    A -.->|Restricted publisher| L
     V --> X
+    V --> L
+    W -->|Separate AppRoles| K
+    W --> D
 ```
 
 The presentation layer uses HTML, CSS and JavaScript with the Web Crypto API. The browser generates and protects private keys, encrypts files and verifies protected information before presenting plaintext. A DEK is generated locally for each file and is never sent in plaintext. Private keys are stored in an encrypted local vault protected with PBKDF2-HMAC-SHA-256 (600,000 iterations in the prototype) and AES-GCM. The unlock password is separate from institutional authentication. While unlocked, required keys are available in the client context, so security depends on that environment's integrity.
@@ -339,11 +367,16 @@ sequenceDiagram
     B->>B: RSA-wrap DEK, hash parts, sign canonical manifest
     B->>A: POST /files + session + CSRF + Idempotency-Key
     A->>A: Validate identity, policy, registered keys, signature, hashes and limits
+    participant W as KE provisioner worker
     A->>D: Reserve operation/file revision in pending state
-    A->>K: Apply per-file KE layer to RSA wrapper
+    A-->>B: 202 pending while the per-file KE does not exist (no storage effect)
+    W->>D: Claim pending operation (lease and fence)
+    W->>K: Create per-file KE with the provisioner identity
+    B->>A: Retry with the same Idempotency-Key
+    A->>K: Apply per-file KE layer to RSA wrapper (runtime identity)
     A->>S: Store ciphertext under opaque object reference
     A->>D: Persist references, required audit and activate transactionally
-    A-->>B: 201 only after completion, otherwise 202 pending or safe error
+    A-->>B: 201 only after completion; audit failure gives 503 and is journaled
 ```
 
 The database, KMS and object store are not a single transaction. Reservations, persistent operation state, fencing and reconciliation must prevent duplicate activation, stale workers and false success after partial failures. The backend completion adds the persistent repository, registered-key cryptographic verification and shared transactional audit binding. Disposable PostgreSQL concurrency/rollback tests passed; actual restricted storage/KMS and the separate KE provisioning handoff remain live integration gates. See [completion evidence](../../reviews/BACKEND-COMPLETION-VALIDATION-2026-11-27.md).
@@ -514,7 +547,14 @@ flowchart LR
     X -->|Get and Delete only| S
     P -->|worker DB role| D
     X -->|worker DB role| D
-    W[Checkpoint anchor writer] -->|put only| L[(Object Lock bucket, COMPLIANCE)]
+    C[Checkpoint publisher] -->|insert only| SB[(Supabase private bucket)]
+    C -->|put, COMPLIANCE retention| L[(MinIO Object Lock bucket)]
+    SB -->|scoped read/list confirmation| C
+    L -->|scoped read/list confirmation| C
+    SB -->|independent read/list| V[Checkpoint monitor]
+    L -->|independent read/list| V
+    V -->|retain monotonic observation| R[(Monitor state)]
+    V -->|stale over 180 s, divergence, intent over 300 s| H[Health file and healthcheck; human alert channel pending]
 ```
 
 Runtime database/storage/KMS identities have no infrastructure-administrator fallback. Migrations and key provisioning use separate reviewed contexts. Protected ignored local files supply credentials; examples and reports contain no operational secrets. TLS certificates require hostname validation, trusted CA handling and reviewed renewal; prepared candidates are not active merely because files were generated.
@@ -532,7 +572,7 @@ The application is a proof of concept. The table separates what is implemented a
 | Direct sharing and `k`-of-`n` collective opening | Implemented; exercised with 2-of-3, 3-of-3 and an exhaustive 3-of-5 run |
 | Owner-only and collective deletion (crypto-shredding) | Implemented; exercised, including fault injection with OpenBao and MinIO stopped |
 | Hash-chained audit, signed checkpoints, auditor view | Implemented; tampering, reordering and forks detected |
-| External checkpoint anchoring | Supabase insert-only permissions and MinIO Object Lock tested separately; scheduled publication not integrated |
+| External checkpoint anchoring | Dual publisher/monitor and adapters implemented with 17 focused tests; local MinIO WORM permissions and retention passed. Live dual Supabase+MinIO execution, hosted confirmation identity, production scheduling and alert delivery remain unvalidated |
 | Audit outage contingency (durable outbox and suspension) | Failed-write journal, suspension and idempotent explicit recovery implemented and tested; full producer/commit-boundary coverage remains partial |
 | Backup/restore test of crypto-shredding; independent custody of OpenBao unseal shares | Not executed |
 | Revocation with re-encryption of future revisions | Partially tested offline |

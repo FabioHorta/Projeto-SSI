@@ -8,6 +8,35 @@
 
 **AI usage declaration:** Fábio used Codex to consolidate planned validation and recorded test evidence. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document ([record](../05-ai-usage/fabio-interactions/2026-11-27-claude-code-session.md)). Procedures and expectations are plans; observations have a separate evidence reference. Fábio also used OpenAI Codex to write up Daniel's audit and validation analysis ([record](../05-ai-usage/2026-12-01-daniel-documentation-review.md)). See [Deliverable 5](../05-ai-usage/REPORT.md).
 
+## Executive summary
+
+**Scope.** This report defines 27 test scenarios (T01 to T27), maps each one to the security requirements and attacks it covers (section 4), and records what was executed with links to the stored evidence (section 5).
+
+**How to read the results.** Results are given at two levels:
+
+- **Tests (T01–T27).** A test bundles many cases. PASS means every planned case was executed. PARTIAL means the core cases ran and passed but some planned variants did not, for example the same denial repeated for every file state. PARTIAL does not mean the test failed. No executed test case failed in the final runs.
+- **Attacks (AT-01–AT-27, Deliverable 2).** These are judged on the attack scenario itself.
+
+| Level | Result |
+| --- | --- |
+| Tests | 9 PASS (T06, T07, T09, T10, T12, T16, T20, T26, T27), 18 PARTIAL, 0 not executed |
+| Attacks | 16 passed in the executed scenario, 2 partial (AT-08, AT-12), 7 accepted limits, 2 external dependencies |
+
+**Main evidence (6 December 2026).**
+
+| Suite | Result |
+| --- | --- |
+| Disposable PostgreSQL, MinIO and OpenBao end-to-end (owner flow, audit outage, commit failure, concurrent races) | 43/43 |
+| Disposable Raft OpenBao (2-of-3 unseal, rebuild from snapshot, pre/post-deletion restore, SecretID rotation) | 19/19 |
+| T16 freshness alerts with a controlled clock (180 s stale, 300 s orphan intent, 90 s absent monitor) | 7/7 |
+| Backend unit and integration tests, disposable PostgreSQL | 476 passed |
+| Frontend tests | 162 passed |
+| Browser regression on the full local stack | 26/26 |
+
+**What the tests show.** Storage and network adversaries obtain only ciphertext. Tampering, replay and below-threshold opening are refused. Deletion leaves no key, object or readable envelope, even under concurrent retries. Audit failures, including a failure at commit, stop operations until an explicit recovery.
+
+**What is still open.** Live dual publication of audit checkpoints with independent Supabase identities (AT-08, and through it AT-12). Custody of unseal shares and of the audit journal on separate hosts. Delivery of the T16 alert to a human channel. The remaining variants of the 18 PARTIAL tests are listed per requirement in section 4.2.
+
 ## Latest implementation and evidence update, 6 December 2026
 
 This dated update supersedes earlier implementation-status snapshots, which are
@@ -33,6 +62,14 @@ tests and all 26 browser checks, including independent contact-key confirmation.
 The latest disposable real-service run passed 34 checks, including enabled durable
 contingency, suspension after audit-write failure and explicit validated recovery.
 No result extends to scenarios explicitly listed as pending.
+
+The dual checkpoint follow-up adds 17 focused passing tests for the adapters,
+publisher, monitor and mismatch/retry cases. The local MinIO WORM scenario also
+passed with separate writer, confirmation and verifier permissions, immutable
+retention and byte-preservation checks. This is evidence for the isolated local
+MinIO boundary only: a live Supabase+MinIO job, the additional hosted confirmation
+identity, scheduled execution, independent deployment of monitor state and alert
+delivery remain unvalidated.
 
 ## List of Abbreviations
 
@@ -113,9 +150,8 @@ The T01–T18 identifiers follow the consolidated decisions. T19–T24 cover rec
 
 | Status | Tests |
 | --- | --- |
-| PASS (executed cases) — 7 | T06, T07, T09, T12, T20, T26, T27 |
-| PARTIAL — 19 | T01, T02, T03, T04, T05, T08, T10, T11, T13, T14, T15, T17, T18, T19, T21, T22, T23, T24, T25 |
-| NOT EXECUTED — 1 | T16 (complete timed monitoring alerts) |
+| PASS (executed cases) — 9 | T06, T07, T09, T10, T12, T16, T20, T26, T27 |
+| PARTIAL — 18 | T01, T02, T03, T04, T05, T08, T11, T13, T14, T15, T17, T18, T19, T21, T22, T23, T24, T25 |
 
 ### 3.1 Identity and access-control tests
 
@@ -209,8 +245,8 @@ Use isolated fixtures throughout. The verifier's signer key and last accepted ex
 | T15/T17 / SR-08, SR-10 / AT-08, AT-11 — use isolated writer, verifier and storage/admin fixtures. Verify scoped insertion, duplicate/upsert/delete denial and availability to the independent reader. Repeat with a missing reference and a conflicting reference from the administrative test fixture. | Pass if a legitimately signed commitment is independently visible and the uploader cannot update/delete/upsert it. Fail if the writer replaces/removes it or a conflicting observation is reported as current. | WORM retention demonstrated in MinIO. Hosted Supabase fixture tested with insert-only writer and independent reader. Bytes and signature preserved. External freshness and administrator-conflict cases remain open. [Supabase permissions](evidence/2026-12-01-supabase-checkpoints.md). [E4 WORM](evidence/2026-12-01-complete-demo/85-kms-envelopes-worm.txt). |
 | T15 / SR-10 / AT-08, AT-11 — verify a correctly signed synthetic checkpoint, then compare an invalid signature, an unexpected key, a same-sequence conflict and a test key-rotation/custody loss fixture against the external prior observation. | Pass if the trusted signature verifies, unknown/invalid signatures fail, and conflicting or unavailable prior state is identified. Fail if prior anchored state is silently replaced or an unverifiable run reports success. | The local positive is recorded and source tests specify a forged signature. Independent continuity and key-compromise fixtures remain unexecuted. |
 | T12/T15 / FR-02, SR-10, SR-14 / AT-14 — use the same synthetic pseudonymous credential in two fresh sessions, record allowed activities, compare the ledger's actor ID and scoped view, and use an unauthorised viewer as a negative control. | Pass if activities bind consistently to the credential, with no protected identity/content leak or unauthorised view. Fail on identity drift, disclosure or excess access. | Re-login continuity and audit-role controls recorded. Complete auditing/minimisation across all operations unverified. [Browser](evidence/2026-12-01-complete-demo/results.json) · [Controls](evidence/2026-12-01-complete-demo/controls-results.json). |
-| T13/T25 / SR-12, SR-17 / AT-15 — use controlled audit availability fixtures before and after a critical intent. Record operation state, durable contingency, resumption and matching/conflicting event-ID receipts. | Pass if no success is unaudited, the contingency survives restart and is validated before resumption, and conflicting IDs produce an incident. Fail on loss, silent conflict or premature success. | Transactional tests support a subset. Complete E2E case unexecuted. |
-| T16 / SR-10, SR-12 / AT-08, AT-15 — control verifier clock, phase completion, checkpoint visibility and monitor heartbeat. | Pass if the visible health state changes and alerts identify the stale checkpoint, unmatched intent and missing monitor within configured intervals. Fail if silence is reported as healthy. | Complete timed acceptance case unexecuted. |
+| T13/T25 / SR-12, SR-17 / AT-15 — use controlled audit availability fixtures before and after a critical intent. Record operation state, durable contingency, resumption and matching/conflicting event-ID receipts. | Pass if no success is unaudited, the contingency survives restart and is validated before resumption, and conflicting IDs produce an incident. Fail on loss, silent conflict or premature success. | INSERT failure, COMMIT-time failure, journal relocation after host loss and recovery passed in the disposable-service E2E. [Log](evidence/2026-12-06-at09-at15-e2e.txt). |
+| T16 / SR-10, SR-12 / AT-08, AT-15 — control verifier clock, phase completion, checkpoint visibility and monitor heartbeat. | Pass if the visible health state changes and alerts identify the stale checkpoint, unmatched intent and missing monitor within configured intervals. Fail if silence is reported as healthy. | PASS (executed cases) with a controlled clock: stale checkpoint at 179 s healthy and at 181 s alerted; unmatched deletion intent alerted after 300 s and cleared by its completion; the real `--healthcheck` CLI exits 1 for a heartbeat older than 90 s, a failing monitor or a missing heartbeat file. Live delivery to a human channel is not covered. [t16-freshness-alerts](evidence/2026-12-06-t16-freshness-alerts.txt). |
 
 [Evidence review](EVIDENCE-REVIEW.md) · [Threat scenarios](../02-requirements-threat-model/REPORT.md#52-scenario-sheets)
 
@@ -230,11 +266,11 @@ For assumptions, objectives and residual risks, see Deliverable 2 section 5. For
 | AT-04 | SR-02/SR-04 | M-01/M-02 · T01/T02/T21/T24 | Changed context, signature or recipient binding rejected. |
 | AT-05 | SR-05/SR-06/SR-22/SR-25 | M-02/M-04/M-06 · T07/T11/T12 | Invalid/reused proofs and stale session authority rejected. |
 | AT-06 | SR-15/SR-20 | M-04 · T06/T07 | Sub-threshold, duplicate or wrong-distribution shares rejected. |
-| AT-07 | SR-09 | M-05 · T09/T10 | Restored application-only copy stays unreadable after key destruction. |
+| AT-07 | SR-09 | M-05 · T09/T10 | Restored application-only copy stays unreadable after key destruction; a post-deletion KMS snapshot does not restore the KE, a pre-deletion one does (accepted limit). |
 | AT-08 | SR-08/SR-10/SR-23 | M-07/M-08/M-09/M-10 · T13/T15/T16/T17 | Invalid history, missing checkpoint, different signer or fork reported. |
 | AT-09 | SR-12/SR-18 | M-05/M-08/M-11 · T13/T14/T19/T26 | Stale work, changed retry and partial activation rejected. |
 | AT-10 | SR-11/SR-25 | M-06/M-11 · T12/T20 | Oversize input and expired or repeated challenges rejected. |
-| AT-11 | SR-01/SR-08/SR-10/SR-13/SR-14 | M-01/M-03/M-07/M-09 · T01/T15/T17/T22/T23 | Out-of-scope privileges denied; direct storage sample is ciphertext. |
+| AT-11 | SR-01/SR-08/SR-10/SR-13/SR-14 | M-01/M-03/M-07/M-09 · T01/T15/T17/T22/T23 | Out-of-scope privileges denied; direct storage sample is ciphertext; retired SecretID refused after rotation. |
 | AT-12 | SR-02/SR-10 | M-02/M-04/M-09 · T02/T08/T15/T21 | Historical revision or reference refused as current. |
 | AT-13 | SR-01/SR-04/SR-06/SR-13 | M-01/M-03/M-07/M-11 · T03/T18/T22/T23 | Untrusted delivery, UI sinks and dependency gates checked. |
 | AT-14 | SR-14/SR-21/SR-24 | M-06/M-07/M-11 · T12/T15/T17 | Unauthorised audit access and sensitive-field exposure checked. |
@@ -249,7 +285,7 @@ For assumptions, objectives and residual risks, see Deliverable 2 section 5. For
 | AT-23 | SR-04/SR-06 | M-03/M-11 · T03/T18 | Vault encrypted at rest, keys cleared on logout/expiry; PBKDF2 cost on real devices not yet measured. |
 | AT-24 | SR-06/SR-22/SR-26 | M-06 · T11/T11-b | OIDC-route tests now confirm cookie rotation, revocation of the previous server session, and refusal to promote an attacker-chosen pre-login cookie. Session-expiry tests also run in the backend suite; full timed browser and key-association rotation evidence remains open. |
 | AT-25 | SR-21 | M-06 · T12 | Single-use, 24-hour invitations limit enrolment abuse; one person can still hold several credentials. |
-| AT-26 | SR-09 | M-05/M-07 · T10/T17 | KMS unavailability and recovery-material loss are bounded by the 2-of-3 recovery design; independent custody and restore testing remain open. |
+| AT-26 | SR-09 | M-05/M-07 · T10/T17 | KMS unavailability and recovery-material loss are bounded by the 2-of-3 recovery design; a full rebuild from snapshot with two original shares passed; independent custody remains open. |
 | AT-27 | SR-22 | M-06 · T11 | Token validation detects malformed or invalid issuer responses, but a compromised trusted IdP remains outside application control. |
 
 ## 5. Available evidence
@@ -257,6 +293,9 @@ For assumptions, objectives and residual risks, see Deliverable 2 section 5. For
 The final evidence is listed below; Appendix B keeps the earlier collections for traceability.
 
 - [Clean collection on the merged code, 2026-12-03](evidence/2026-12-03/INDEX.md) and [2026-12-01](evidence/2026-12-01/INDEX.md): all 10 suites pass (backend, infrastructure, security, quality gate, frontend, crypto gate, owner-flow E2E, demo login, envelopes, WORM).
+- [Disposable-service E2E, 2026-12-06](evidence/2026-12-06-at09-at15-e2e.txt): 43/43, including the AT-09 race and the AT-15 commit-failure and journal-relocation cases.
+- [T16 freshness alerts, 2026-12-06](evidence/2026-12-06-t16-freshness-alerts.txt): 7/7 with a controlled clock and the real healthcheck CLI.
+- [KMS recovery E2E, 2026-12-06](evidence/2026-12-06-kms-recovery-e2e.txt): 19/19 for T10 (AT-07, AT-26) and SecretID rotation (AT-11).
 - [Final browser run](evidence/2026-12-01-final-demo/results.json): 26/26 checks with screenshots in the [same folder](evidence/2026-12-01-final-demo/).
 - [Final controls run](evidence/2026-12-01-final-demo/controls-results.json): 17/17, including SR-18 and KMS/storage fault injection.
 - [Security probes](evidence/2026-12-01-complete-demo/89-security-probes.txt), [3-of-5](evidence/2026-12-01-complete-demo/90-shamir-3of5-exhaustive.txt), [audit reorder/fork](evidence/2026-12-01-complete-demo/91-audit-reorder-fork.txt) and [Supabase permissions](evidence/2026-12-01-supabase-checkpoints.md).
@@ -267,8 +306,8 @@ The plan defines 27 test scenarios that cover every functional requirement, ever
 
 The remaining work, in order of priority:
 
-1. **T10** — restore an application backup after deletion, and document the effect of a KMS snapshot (SR-09).
-2. **T25 / T16** — extend the implemented failed-write contingency to every producer/outer-transaction commit boundary and complete independent freshness alerts (SR-17, SR-10).
+1. Extend the commit-failure E2E from the file routes to every audit producer, and route the T16 `--healthcheck` alert to a human channel (SR-10, SR-17).
+2. Independent custody of the OpenBao unseal shares and of the audit contingency journal on separate hosts (SR-09, SR-17).
 3. Automatic publication of checkpoints to Supabase and a test with an independently held latest commitment (SR-10).
 4. Full CSP and rendering-sink review (SR-06), and producer-by-producer audit field review (SR-14, SR-24).
 5. Live revocation with re-encryption of a new revision (T08).
@@ -365,7 +404,7 @@ The linked files are archived observations. Where a single requirement relies on
 
 **Criteria.** Pass if intended operations succeed, ordinary runtime cannot administer or rewrite, and writer replacement is refused. Fail on excess privilege or admin fallback.
 
-**Observation.** PARTIAL. Restricted E2E and WORM checks observed. The hosted insert-only policy was verified over the real Storage API with scoped test identities. Application-host isolation remains unverified. [Supabase permissions](evidence/2026-12-01-supabase-checkpoints.md). [e2e.txt](evidence/2026-11-30/e2e.txt) · [85-kms-envelopes-worm.txt](evidence/2026-12-01-complete-demo/85-kms-envelopes-worm.txt)
+**Observation.** PARTIAL. Restricted E2E and WORM checks observed. The hosted insert-only policy was verified over the real Storage API with scoped test identities. SecretID rotation and runtime-token denials passed on a disposable OpenBao ([kms-recovery-e2e](evidence/2026-12-06-kms-recovery-e2e.txt)). Application-host isolation remains unverified. [Supabase permissions](evidence/2026-12-01-supabase-checkpoints.md). [e2e.txt](evidence/2026-11-30/e2e.txt) · [85-kms-envelopes-worm.txt](evidence/2026-12-01-complete-demo/85-kms-envelopes-worm.txt)
 
 ### SR-09 Crypto-shredding and backup boundary
 
@@ -375,7 +414,7 @@ The linked files are archived observations. Where a single requirement relies on
 
 **Criteria.** Pass if controlled application backups remain unreadable and KE custody is recorded. Fail if an in-scope backup restores access. Existing external copies are a stated limit.
 
-**Observation.** PARTIAL. Destruction, unreadable envelopes and cleanup observed. No full backup/restore or independent recovery-custody proof. [demo-envelopes.txt](evidence/2026-11-30/demo-envelopes.txt) · [88-shared-deletion-completed.txt](evidence/2026-12-01-complete-demo/88-shared-deletion-completed.txt)
+**Observation.** PARTIAL. Destruction, unreadable envelopes and cleanup observed. T10 passed on a disposable Raft OpenBao: a post-deletion snapshot does not restore the KE, a pre-deletion one does (accepted limit), and a rebuild needs 2 of the 3 original shares ([kms-recovery-e2e](evidence/2026-12-06-kms-recovery-e2e.txt)). Independent recovery custody is not demonstrated. [demo-envelopes.txt](evidence/2026-11-30/demo-envelopes.txt) · [88-shared-deletion-completed.txt](evidence/2026-12-01-complete-demo/88-shared-deletion-completed.txt)
 
 ### SR-10 Audit integrity and freshness
 
@@ -385,7 +424,7 @@ The linked files are archived observations. Where a single requirement relies on
 
 **Criteria.** Pass if valid anchored history verifies and bad, absent, stale or divergent evidence is distinguishable. Fail on false valid status or missing required alert.
 
-**Observation.** PARTIAL. Live local chain/checkpoint and disposable altered, missing and reordered events were checked. A fork that diverges after the anchor was rejected against the signed checkpoint in verifier tests ([91-audit-reorder-fork.txt](evidence/2026-12-01-complete-demo/91-audit-reorder-fork.txt)). An independently held latest state and freshness alerts remain unverified. [84-audit-tamper-disposable.txt](evidence/2026-12-01-complete-demo/84-audit-tamper-disposable.txt) · [86-live-audit-chain.txt](evidence/2026-12-01-complete-demo/86-live-audit-chain.txt)
+**Observation.** PARTIAL. Live local chain/checkpoint and disposable altered, missing and reordered events were checked. A fork that diverges after the anchor was rejected against the signed checkpoint in verifier tests ([91-audit-reorder-fork.txt](evidence/2026-12-01-complete-demo/91-audit-reorder-fork.txt)). The dual publisher/monitor passed 17 focused tests, including mismatch and retry cases; the local MinIO WORM scenario verified separate permissions, duplicate refusal and retention enforcement. The live dual Supabase+MinIO path, hosted confirmation identity, independent deployment of the monitor reference, scheduled freshness checks and alert delivery remain unverified. [84-audit-tamper-disposable.txt](evidence/2026-12-01-complete-demo/84-audit-tamper-disposable.txt) · [86-live-audit-chain.txt](evidence/2026-12-01-complete-demo/86-live-audit-chain.txt)
 
 ### SR-11 Streaming bounds and inactive object safety
 
@@ -405,7 +444,7 @@ The linked files are archived observations. Where a single requirement relies on
 
 **Criteria.** Pass with one scoped success, rejected conflict and no stale or unaudited activation. Fail on duplicates, lost required audit or reported success after failure.
 
-**Observation.** PARTIAL. Direct upload retry and restricted activation were observed. Complete cross-store recovery and timed alerts are outstanding. [controls-results.json](evidence/2026-12-01-complete-demo/controls-results.json) · [e2e.txt](evidence/2026-11-30/e2e.txt)
+**Observation.** PARTIAL. Direct upload retry and restricted activation were observed. Five concurrent retry/provisioning/deletion races on real services all ended `DELETED` with nothing left behind ([at09-at15-e2e](evidence/2026-12-06-at09-at15-e2e.txt)). The T16 timed alerts passed ([t16](evidence/2026-12-06-t16-freshness-alerts.txt)). Loss injection at every individual upload step is not yet covered. [controls-results.json](evidence/2026-12-01-complete-demo/controls-results.json) · [e2e.txt](evidence/2026-11-30/e2e.txt)
 
 ### SR-13 Peer authentication and exposure
 
@@ -445,7 +484,7 @@ The linked files are archived observations. Where a single requirement relies on
 
 **Criteria.** Pass if required evidence survives, no unaudited action succeeds, resumption follows validation and a conflict is reported. Fail on evidence loss, premature success or a silent conflict.
 
-**Observation.** PARTIAL. The 2026-12-06 contingency tests cover durable failed-write retention, restart, suspension, changed event IDs and recovery after SQL commit but before local acknowledgement. Full producer coverage, later outer-transaction commit failure and independent recovery custody remain open. See `backend/tests/test_audit_contingency.py`; the older aggregate remains historical evidence: [82-final-backend-with-audit.txt](evidence/2026-12-01-complete-demo/82-final-backend-with-audit.txt).
+**Observation.** PARTIAL. The 2026-12-06 contingency tests cover durable failed-write retention, restart, suspension, changed event IDs and recovery after SQL commit but before local acknowledgement. The disposable-service E2E added a COMMIT-time failure after the audit write and recovery from a relocated journal ([at09-at15-e2e](evidence/2026-12-06-at09-at15-e2e.txt)). Full producer coverage and custody on a separate host remain open. See `backend/tests/test_audit_contingency.py`; the older aggregate remains historical evidence: [82-final-backend-with-audit.txt](evidence/2026-12-01-complete-demo/82-final-backend-with-audit.txt).
 
 ### SR-18 Deletion state and failure semantics
 
@@ -535,7 +574,7 @@ The linked files are archived observations. Where a single requirement relies on
 
 **Criteria.** Pass if the identifier changes at login and privilege change, expired and logged-out sessions are rejected and the server-side record is gone. Fail if an old identifier or cookie is accepted.
 
-**Observation.** PARTIAL. Logout and revoked-cookie replay passed in the browser. The 2026-12-06 OIDC-route regressions confirm cookie rotation, revocation of the previous server session and rejection of an attacker-chosen pre-login cookie; backend tests also cover idle/absolute expiry. Rotation after key association and a complete timed browser matrix remain open. The older evidence is retained for traceability: [results.json](evidence/2026-12-01-final-demo/results.json) · [89-security-probes.txt](evidence/2026-12-01-complete-demo/89-security-probes.txt).
+**Observation.** PARTIAL. Logout and revoked-cookie replay passed in the browser. The 2026-12-06 OIDC-route regressions confirm cookie rotation, revocation of the previous server session and rejection of an attacker-chosen pre-login cookie; backend tests also cover idle/absolute expiry. Rotation after key association passed in the disposable-service E2E ([at09-at15-e2e](evidence/2026-12-06-at09-at15-e2e.txt)). A complete timed browser matrix remains open. The older evidence is retained for traceability: [results.json](evidence/2026-12-01-final-demo/results.json) · [89-security-probes.txt](evidence/2026-12-01-complete-demo/89-security-probes.txt).
 
 ## Appendix B. Earlier evidence collections
 

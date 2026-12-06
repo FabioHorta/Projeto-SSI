@@ -16,7 +16,7 @@ The five reports are written in English Markdown and are the single source for t
 
 Read reports 1–4 together: report 1 introduces the running example and abbreviations, report 2 defines FR/SR/AT identifiers, report 3 maps mechanisms (M) and report 4 maps tests (T) and their results. Report 5 records AI assistance and the human review status. Existing architecture contracts/runbooks remain the detailed technical sources; they were not replaced by this consolidation.
 
-The assignment and professor's clarification define outcomes; later accepted sprint decisions supersede old proposals. Known confirmed amendments include minimum-k Shamir access, Authentik as selected OIDC provider, Supabase for external audit checkpoints and `/auth/callback` as the callback path. Source disagreements that remain unresolved are labelled as such.
+The assignment and professor's clarification define outcomes; later accepted sprint decisions supersede old proposals. Known confirmed amendments include minimum-k Shamir access, Authentik as selected OIDC provider, dual external audit checkpoints in Supabase and a separate MinIO Object Lock destination (live integration pending), and `/auth/callback` as the callback path. Source disagreements that remain unresolved are labelled as such.
 
 ## Before submission
 

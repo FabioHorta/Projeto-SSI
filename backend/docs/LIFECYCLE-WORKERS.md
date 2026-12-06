@@ -73,21 +73,69 @@ ciphertext under the file's KE while the upload reservation is live.
   cannot land after destruction.
 - **Re-confirmation:** the cleanup step re-confirms that the KE is absent, destroying it again if needed.
 
-## Write-once checkpoint anchor (`app/audit_checkpoints.py`)
+## Dual write-once checkpoint anchors (`app/audit_checkpoints.py`)
 
-Both stores implement `put(chain_id, sequence, document) -> object name`:
+`DualCheckpointStore` publishes identical signed bytes to both destinations:
 
-- `SupabaseCheckpointStore`: scoped insert-only Auth session and project publishable key.
-- `ObjectLockCheckpointStore`: S3/MinIO with Object Lock in COMPLIANCE mode.
+- `SupabaseCheckpointStore`: private Storage bucket, insert-only uploader session and publishable key.
+- `ObjectLockCheckpointStore`: S3/MinIO bucket with Object Lock in COMPLIANCE mode.
 
-Objects are named `<chain_id>/<12-digit sequence>-<sha256>.json`. Re-sending a stored checkpoint
-raises `CheckpointAlreadyStored`. Because the digest is in the name, a *different* document for the
-same sequence is kept alongside the first one, never replacing it. The verifier must report two
-objects for one sequence as a fork.
+The verifier reads and lists both destinations for the checkpoint sequence. A missing copy,
+different bytes, different object inventories, or more than one object for the sequence fails closed.
+Retries after a partial write keep the signed bytes pending; an existing content-addressed object is
+accepted only after both read-only views confirm the same bytes and a single-object sequence.
 
-The file demo provides bucket `audit-anchor`. Its writer identity `cloud_audit_anchor` has only
-put, put-retention and get. In `scenario worm`, even the MinIO administrator cannot delete the object,
-bypass governance or shorten retention.
+Objects are named `<chain_id>/<12-digit sequence>-<sha256>.json`. The independent verifier still
+keeps its own public key and monotonic state. Dual storage detects destination drift; it does not
+protect against an administrator who can change both storage policies or the trusted verifier key.
+
+The file demo's `cloud_audit_anchor` writer has only PutObject/PutObjectRetention. Separate
+`cloud_audit_confirm` and `cloud_audit_verifier` identities have GetObject/ListBucket only, scoped to
+the audit chain prefixes. In `scenario worm`, the read-only verifier checks exact bytes and sequence
+inventory; the MinIO administrator still cannot delete the object, bypass retention or shorten it.
+
+## Independent audit checkpoint jobs
+
+`scripts.run_audit_checkpoint_job publisher` and `scripts.run_audit_checkpoint_job monitor` are
+separate long-running processes. Run them under separate operating-system identities and with
+separate durable state directories. The publisher state contains pending signed bytes and the last
+confirmed object; the monitor state is its independently retained reference. The monitor also needs
+read-only access to the publisher state and the audit database. Do not mount either state directory
+into the web application. Each process writes `health.json` beside its `AUDIT_JOB_STATE`, so use
+different directories.
+
+Both processes require `AUDIT_JOB_STATE`, `AUDIT_CHAIN_ID`, `AUDIT_DATABASE_URL`,
+`AUDIT_MINIO_ENDPOINT`, `AUDIT_MINIO_BUCKET`, `AUDIT_MINIO_CA_FILE`,
+`AUDIT_SUPABASE_URL`, `AUDIT_SUPABASE_BUCKET`, and `AUDIT_SUPABASE_PUBLISHABLE_KEY`.
+The publisher requires MinIO write credentials (`AUDIT_MINIO_WRITE_ACCESS_KEY`,
+`AUDIT_MINIO_WRITE_SECRET_KEY`), a distinct read-only confirmation identity
+(`AUDIT_MINIO_CONFIRM_READ_ACCESS_KEY`, `AUDIT_MINIO_CONFIRM_READ_SECRET_KEY`), Supabase uploader
+and read-only confirmation token files (`AUDIT_SUPABASE_UPLOADER_TOKEN_FILE`,
+`AUDIT_SUPABASE_CONFIRM_TOKEN_FILE`), and `AUDIT_SIGNING_KEY_FILE`.
+The monitor instead requires its own read-only MinIO identity (`AUDIT_MINIO_READ_ACCESS_KEY`,
+`AUDIT_MINIO_READ_SECRET_KEY`), its independently held Supabase verifier token
+(`AUDIT_SUPABASE_VERIFIER_TOKEN_FILE`), `AUDIT_PUBLIC_KEY_FILE`, and `AUDIT_PUBLISHER_STATE`.
+The publisher's confirmation identities cannot mutate either store; its private signing key remains
+exclusive to the publisher. The monitor's credentials and trusted key must remain separate.
+Both storage buckets must exist before starting the jobs.
+
+Install the storage extra in the backend environment with `pip install -r requirements-storage.txt`.
+Set the process variables from the reviewed secret manager, then start each process from `backend/`:
+
+```powershell
+python -m scripts.run_audit_checkpoint_job publisher
+python -m scripts.run_audit_checkpoint_job monitor
+```
+
+For a one-shot check use `--once`; the process exits nonzero when the job reports a problem. The
+monitor rejects missing or altered bytes, divergent sequence inventories, forks, stale checkpoints,
+sequence/anchor rollback, conflicts with its prior reference, and successful deletion intents with
+no matching completion within 300 seconds. It refreshes its independent reference only after
+verifying both stores; an overdue deletion is still alerted after the valid reference is retained.
+The health check is available to a process supervisor with `--healthcheck`; it reports healthy only
+while the corresponding `health.json` is less than 90 seconds old. Alert on nonzero exits,
+`ok: false`, or a failed health check. These jobs are not yet wired into the main Compose stack or an
+external alerting service.
 
 ## Credentials and deployment
 

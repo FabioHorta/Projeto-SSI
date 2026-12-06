@@ -15,6 +15,7 @@ These inputs are for constructing the existing adapter. The application bootstra
 | `AUDIT_CHAIN_ID` | `ssi-audit` |
 | `SUPABASE_PUBLISHABLE_KEY` | The project publishable key from Daniel |
 | `SUPABASE_UPLOADER_TOKEN_FILE` | Protected file outside the repository containing the current uploader access token |
+| `AUDIT_SUPABASE_CONFIRM_TOKEN_FILE` | Protected read-only `checkpoint_verifier` token used by the publisher to compare the stored object |
 
 Use the production uploader's dedicated login to obtain a short-lived access token at `POST /auth/v1/token?grant_type=password`. Set the `apikey` header to the publishable key and supply the dedicated login in the JSON body without logging it. Keep the token file readable only by the publisher identity and atomically replace it before expiry. Rotate credentials and revoke sessions if access changes.
 
@@ -37,13 +38,17 @@ store.put(os.environ["AUDIT_CHAIN_ID"], sequence, signed_checkpoint_bytes)
 
 The compatible option validated against this project uses the publishable key in `apikey` and the uploader access token in `Authorization`. A failed or unconfirmed write leaves the checkpoint pending. The production publisher and its renewal schedule are deployment tasks.
 
+For dual publication, provision a separate read-only Auth identity for the publisher's confirmation step. It must use the existing `checkpoint_verifier` app-metadata role and the same approved chain scope; it cannot insert, update or delete. The publisher uses this token only to download/list the exact sequence after both writes. Keep Daniel's independent verifier identity and token separate for the monitor process. The worker variables are `AUDIT_SUPABASE_UPLOADER_TOKEN_FILE`, `AUDIT_SUPABASE_CONFIRM_TOKEN_FILE` and `AUDIT_SUPABASE_VERIFIER_TOKEN_FILE`; all paths must be protected and outside the repository.
+
+The live permission harness `security/supabase/verify_permissions.py` now requires three distinct access tokens: `SUPABASE_UPLOADER_ACCESS_TOKEN`, `SUPABASE_CONFIRM_ACCESS_TOKEN` and `SUPABASE_VERIFIER_ACCESS_TOKEN`. Do not run it until the additional confirmation identity is provisioned and the fixture run is approved; it writes a retained synthetic object in the configured chain.
+
 ## Daniel — independent verifier and handoff
 
-The four dedicated logins were stored locally under `%LOCALAPPDATA%/SSI/ssi-audit-giddvbcznhtfvyzazxdp/` as Windows user-bound DPAPI credentials, with filesystem access restricted to the current Windows user. `uploader.clixml` is the production uploader item. `verifier.clixml` is the independent production reader. The test items have the `test-` prefix.
+The existing four dedicated logins were stored locally under `%LOCALAPPDATA%/SSI/ssi-audit-giddvbcznhtfvyzazxdp/` as Windows user-bound DPAPI credentials, with filesystem access restricted to the current Windows user. `uploader.clixml` is the production uploader item. `verifier.clixml` is the independent production reader. The test items have the `test-` prefix. Dual publisher confirmation requires one additional, separately provisioned read-only verifier-role identity; it is not the independent monitor credential.
 
-While signed in as Daniel on that machine, import only the production uploader item locally with `Import-Clixml`. Transfer it to the group's approved password manager and share just that item with Fábio using an item-specific private share. Pass the origin, bucket, chain ID and publishable key as configuration. The DPAPI file depends on Daniel's Windows account and machine. Keep the verifier credentials, project administration, and trusted verifier state under Daniel's custody.
+While signed in as Daniel on that machine, import only the production uploader item locally with `Import-Clixml`. Transfer it to the group's approved password manager and share just that item with Fábio using an item-specific private share. Pass the origin, bucket, chain ID and publishable key as configuration. The DPAPI file depends on Daniel's Windows account and machine. Keep the independent verifier credentials, project administration, and trusted verifier state under Daniel's custody.
 
-The verifier uses the same `SUPABASE_URL`, `SUPABASE_BUCKET` and publishable key and its own `SUPABASE_VERIFIER_ACCESS_TOKEN`. Use the scoped token for authenticated listing or an HTTPS GET at `/storage/v1/object/authenticated/audit-checkpoints/<checkpoint-name>`. Save the exact bytes locally and check the SHA-256 filename digest. Run the existing CLI with the read-only application database and independently trusted publisher public key.
+The monitor uses the same `SUPABASE_URL`, `SUPABASE_BUCKET` and publishable key and its own `SUPABASE_VERIFIER_ACCESS_TOKEN`. Use the scoped token for authenticated listing or an HTTPS GET at `/storage/v1/object/authenticated/audit-checkpoints/<checkpoint-name>`. Save the exact bytes locally and check the SHA-256 filename digest. The monitor compares bytes and sequence inventories with MinIO Object Lock and retains its own monotonic reference; it does not read the publisher's signing key.
 
 ```text
 cd backend

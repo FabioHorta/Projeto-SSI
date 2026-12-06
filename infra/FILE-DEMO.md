@@ -22,8 +22,19 @@ Least privilege as configured:
 | Web runtime | `cloud_app` (reviewed grants; `SELECT, INSERT` on `file_deletions`) | `cloud_app_storage` | `cloud-kms-runtime` (encrypt/decrypt) |
 | Provisioner | `cloud_file_worker` | — | `cloud-kms-provisioner` |
 | Deleter | `cloud_file_worker` | `cloud_file_deleter` (Get/Delete only) | `cloud-kms-deleter` (read/delete keys) |
+| Audit publisher | — | `cloud_audit_anchor` (Put/PutRetention only) | — |
+| Publisher confirmer | — | `cloud_audit_confirm` (Get/List only, scoped prefixes) | — |
+| Independent audit verifier | — | `cloud_audit_verifier` (separate Get/List-only identity) | — |
 
 The `cloud_file_worker` role has `SELECT` on `users`, `SELECT/UPDATE` on the operations, files and deletions tables, and `SELECT/INSERT` on `audit_log`.
+
+The WORM scenario exercises the three checkpoint identities against this isolated
+demo: the writer can put but cannot read/list, read-only identities can confirm
+the object but cannot write/delete, duplicate writes fail, and Object Lock refuses
+administrator deletion or retention shortening. The storage setup detaches the
+older `file-demo-anchor` policy from the writer before applying the split
+permissions. A passing local scenario does not validate production custody or a
+live Supabase+MinIO publication.
 
 ## Use
 
@@ -38,7 +49,7 @@ python infra/file-demo.py oidc           # once: separate Authentik client + 2 s
 python infra/file-demo.py login-test     # real OIDC login/logout for both users through the ingress
 python infra/file-demo.py oidc-remove    # remove that client and its users from Authentik
 python infra/file-demo.py scenario envelopes  # per-participant envelopes + cryptographic deletion
-python infra/file-demo.py scenario worm       # write-once checkpoint anchor (even admin cannot delete)
+python infra/file-demo.py scenario worm       # writer, separate verifier, inventory and WORM checks
 python infra/file-demo.py down           # stop, keep data
 python infra/file-demo.py destroy --yes  # remove containers, volumes and this demo's secrets
 ```

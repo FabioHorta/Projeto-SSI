@@ -74,13 +74,19 @@ def main():
     origin = os.environ["SUPABASE_URL"].rstrip("/")
     key = os.environ["SUPABASE_PUBLISHABLE_KEY"]
     uploader = os.environ["SUPABASE_UPLOADER_ACCESS_TOKEN"]
+    confirm = os.environ["SUPABASE_CONFIRM_ACCESS_TOKEN"]
     verifier = os.environ["SUPABASE_VERIFIER_ACCESS_TOKEN"]
     if not re.fullmatch(r"https://[a-z0-9]+\.supabase\.co", origin):
         raise ValueError("Use the managed Supabase HTTPS origin.")
     if not re.fullmatch(r"sb_publishable_[A-Za-z0-9_-]+", key):
         raise ValueError("Use the publishable key and separate scoped sessions.")
-    if scope(uploader, origin, "checkpoint_uploader") == scope(verifier, origin, "checkpoint_verifier"):
-        raise ValueError("Use two different test identities.")
+    identities = {
+        scope(uploader, origin, "checkpoint_uploader"),
+        scope(confirm, origin, "checkpoint_verifier"),
+        scope(verifier, origin, "checkpoint_verifier"),
+    }
+    if len(identities) != 3:
+        raise ValueError("Use separate uploader, publisher-confirmation and independent verifier identities.")
 
     context = ssl.create_default_context()
     context.minimum_version = ssl.TLSVersion.TLSv1_2
@@ -92,8 +98,15 @@ def main():
                                  sequence=sequence, private_key=signing_key)
     store = SupabaseCheckpointStore(project_url=origin, bucket=BUCKET, key_provider=lambda: uploader,
                                     publishable_key=key, opener=opener)
+    confirm_store = SupabaseCheckpointStore(project_url=origin, bucket=BUCKET,
+                                             key_provider=lambda: confirm, publishable_key=key,
+                                             opener=opener)
     name = store.put(CHAIN, sequence, document)
     print("PASS SR-08 uploader insert via repository adapter")
+    if confirm_store.read(name) != document or name not in confirm_store.list_sequence(CHAIN, sequence):
+        print("FAIL SR-10 publisher confirmation adapter read/list")
+        return 1
+    print("PASS SR-10 publisher confirmation adapter verifies exact bytes and sequence inventory")
     objects = f"{origin}/storage/v1/object"
     target = f"{objects}/{BUCKET}/{name}"
     fresh = f"{objects}/{BUCKET}/{checkpoint_name(CHAIN, sequence + 1, document)}"

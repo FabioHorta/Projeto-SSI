@@ -1,0 +1,8 @@
+tests/test_t16_freshness_alerts.py::test_stale_checkpoint_alert_fires_only_after_180_seconds PASSED [ 14%]
+tests/test_t16_freshness_alerts.py::test_orphan_deletion_intent_alert_fires_only_after_300_seconds PASSED [ 28%]
+tests/test_t16_freshness_alerts.py::test_completed_deletion_clears_the_orphan_alert PASSED [ 42%]
+tests/test_t16_freshness_alerts.py::test_absent_or_failing_monitor_raises_the_healthcheck_alert[30-True-0] PASSED [ 57%]
+tests/test_t16_freshness_alerts.py::test_absent_or_failing_monitor_raises_the_healthcheck_alert[91-True-1] PASSED [ 71%]
+tests/test_t16_freshness_alerts.py::test_absent_or_failing_monitor_raises_the_healthcheck_alert[30-False-1] PASSED [ 85%]
+tests/test_t16_freshness_alerts.py::test_missing_heartbeat_file_raises_the_healthcheck_alert PASSED [100%]
+============================== 7 passed in 4.83s ==============================

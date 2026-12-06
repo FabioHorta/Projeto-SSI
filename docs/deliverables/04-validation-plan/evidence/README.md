@@ -12,6 +12,10 @@ Deliverable 4 cites the files below. All data is synthetic.
 | [2026-12-01-supabase-checkpoints.md](2026-12-01-supabase-checkpoints.md) | Supabase insert-only checkpoint permissions | — |
 | [2026-12-03](2026-12-03/) | Final automated collection (backend, infra, security, frontend, quality gate) | [INDEX.md](2026-12-03/INDEX.md) |
 | [2026-12-06-at20-ephemeral](2026-12-06-at20-ephemeral/) | AT-20 ephemeral-key substitution, live browser and unit tests | [INDEX.md](2026-12-06-at20-ephemeral/INDEX.md) |
+| [2026-12-06-at09-at15-e2e.txt](2026-12-06-at09-at15-e2e.txt) | Disposable-service E2E, 43/43, including the AT-09 concurrent race and the AT-15 commit-failure and journal-relocation cases | — |
+| [2026-12-06-kms-recovery-e2e.txt](2026-12-06-kms-recovery-e2e.txt) | Disposable Raft OpenBao, 19/19: 2-of-3 unseal, rebuild from snapshot, pre/post-deletion snapshot restore, SecretID rotation and runtime-token denials | — |
+| [2026-12-06-t16-freshness-alerts.txt](2026-12-06-t16-freshness-alerts.txt) | T16 baseline alerts at their thresholds (180 s stale, 300 s orphan intent, 90 s absent monitor), 7/7 | — |
+| [2026-12-06-hardening.md](2026-12-06-hardening.md) | Hardening results and dual checkpoint follow-up, including local MinIO WORM validation | — |
 
 ## The two browser runs of 2026-12-01
 

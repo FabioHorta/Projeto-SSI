@@ -8,6 +8,25 @@
 
 **AI usage declaration:** Fábio used Codex to organise existing requirements and attack analysis into this draft. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document ([record](../05-ai-usage/fabio-interactions/2026-11-27-claude-code-session.md)). This includes the anonymity/traceability analysis that informs FR-02. The requirement IDs below are editorial identifiers for traceability, not additional team-approved functionality. See [Deliverable 5](../05-ai-usage/REPORT.md). Benedita used OpenAI Codex to compare assignment coverage with the accepted architecture and record her final decision on identity escrow; she reviewed and confirmed the resulting changes as coordinator.
 
+## Executive summary
+
+**Scope.** This report turns the five assignment requirements (R-A to R-E) into 10 functional requirements (FR-01 to FR-10) and 25 security requirements (SR-01 to SR-26; SR-16 was withdrawn). Each security requirement cites the assignment sentence or the threat it comes from. It then models eight adversaries (ADV-1 to ADV-8) and 27 attacks (AT-01 to AT-27), each with an asset, an adversary, the requirements and tests that cover it, and its residual risk.
+
+**Method.** STRIDE classifies the threats against a data-flow view with explicit trust boundaries (section 4). Each attack has a scenario sheet (section 5.2) and the main goals have textual attack trees (section 5.3). Ambiguities in the assignment are resolved explicitly. For example, the threshold reads "at least `k`", as clarified by the professor, and identity escrow was rejected (section 6).
+
+**Main finding.** The cryptographic mechanisms hold against adversaries who work on storage and the network. A storage operator sees only ciphertext, another user gets 404, fewer than `k` shares never rebuild the key, and tampered content is refused before any plaintext is released. The serious remaining risks go around the cryptography through trust: in the JavaScript the browser runs (AT-13), in the public keys it is given (AT-20), and in whoever administers the KMS and the audit store (AT-07, AT-08).
+
+**Status of the 27 attacks** (executed evidence in Deliverable 4):
+
+| Outcome | Attacks |
+| --- | --- |
+| Passed in the executed scenario | AT-01, 02, 03, 04, 05, 06, 09, 10, 11, 15, 16, 20, 21, 24, 25, 26 |
+| Mitigated; evidence partial | AT-08, 12 (live checkpoint publication pending) |
+| Accepted limit | AT-07, 13, 14, 18, 19, 22, 23 |
+| External dependency | AT-17, 27 (identity provider) |
+
+An accepted limit is not hidden as a pass. AT-07 was executed and showed the limit: restoring a KMS snapshot taken before a deletion brings the deleted key back.
+
 ## List of Abbreviations
 
 | Term | Meaning |
@@ -345,7 +364,7 @@ The [attack-to-control and test matrix](../04-validation-plan/REPORT.md#43-threa
  
 **Attack and impact.** The attacker restores an OpenBao snapshot from before the deletion, or obtains the unseal shares and recovers the KMS state, and combines it with an old copy of the ciphertext and envelopes. The deleted file becomes recoverable again and the R-B guarantee falls.
  
-**Status and mitigation.** The KE is destroyed per file, and application backups (database and MinIO) do not contain the KE; the KMS backup policy still has to be settled. What was observed: KE destruction, envelopes unreadable afterwards (3/3), and object cleanup. **Not run:** a full backup and restore (T10) and independent custody of the unseal shares (they are all on the same PC).
+**Status and mitigation.** The KE is destroyed per file, and application backups (database and MinIO) do not contain the KE; the KMS backup policy still has to be settled. What was observed: KE destruction, envelopes unreadable afterwards (3/3), and object cleanup. A disposable Raft OpenBao run (T10, [KMS recovery E2E](../04-validation-plan/evidence/2026-12-06-kms-recovery-e2e.txt)) showed that a snapshot taken after the deletion, restored on a rebuilt node, does not bring the KE back, while a snapshot taken before the deletion does and decrypts the old envelope. Deletion is therefore final only once every earlier KMS snapshot has expired. Independent custody of the unseal shares is not demonstrated (they are all on the same PC).
  
 **Residual risk.** High, and accepted: deletion is conditional. A recoverable KE snapshot demonstrates the limit of the guarantee; it is not a passing test.
  
@@ -409,7 +428,7 @@ The [attack-to-control and test matrix](../04-validation-plan/REPORT.md#43-threa
  
 **Attack and impact.** The attacker uses the runtime's credentials to change the schema, read or delete out of scope, export or destroy keys, or read objects directly in MinIO. This allows bypassing the policy, deleting keys or data, and rewriting the audit trail.
  
-**Status and mitigation.** The mitigation is least privilege, no admin fallback, secrets in protected files that are ignored by Git, and TLS with name verification. Roles are separate: runtime, provisioner and deleter in OpenBao (AppRole), runtime and worker database roles, and a MinIO identity limited to Get/Delete for deletion; the web role can only insert the deletion request. The end-to-end test with real services found and fixed a privilege bug. For the storage subcase, a direct read from MinIO returns only ciphertext with near-random entropy, so an S3 read alone cannot recover the file or the plaintext DEK. Operation identifiers, object sizes and timing remain visible, and recovery after deletion is limited only within the controlled-copy and KMS boundary. This differs from the external checkpoint administrator, who can affect the availability of audit evidence (AT-08). Isolation of the application host is still to be checked.
+**Status and mitigation.** The mitigation is least privilege, no admin fallback, secrets in protected files that are ignored by Git, and TLS with name verification. Roles are separate: runtime, provisioner and deleter in OpenBao (AppRole), runtime and worker database roles, and a MinIO identity limited to Get/Delete for deletion; the web role can only insert the deletion request. The end-to-end test with real services found and fixed a privilege bug. For the storage subcase, a direct read from MinIO returns only ciphertext with near-random entropy, so an S3 read alone cannot recover the file or the plaintext DEK. Operation identifiers, object sizes and timing remain visible, and recovery after deletion is limited only within the controlled-copy and KMS boundary. This differs from the external checkpoint administrator, who can affect the availability of audit evidence (AT-08). In a disposable OpenBao with the project's workload ACLs, a replacement SecretID was issued, the old one destroyed, and a fresh login with it refused; a stolen runtime token could not delete or read a KE, change ACLs, take a snapshot or mint SecretIDs ([KMS recovery E2E](../04-validation-plan/evidence/2026-12-06-kms-recovery-e2e.txt)). Isolation of the application host is still to be checked.
  
 **Residual risk.** Root on the host reads the local material, and keeping all the recovery shares on the same host is not independent custody. The cleanup's `DeleteObject` also allows deleting active objects (a declared trade-off).
  
@@ -459,7 +478,7 @@ The [attack-to-control and test matrix](../04-validation-plan/REPORT.md#43-threa
  
 **Status and mitigation.** The mitigation is field minimisation, a restricted audit view, and no link to civil identity. The pseudonymous account has no e-mail (NULL) and the audit trail identifies the actor by pseudonym. The auditor view returns only action, actor, id, outcome, resource type and id, and time, and normal users get 403. The review of all event producers and of IP retention is still to be done.
  
-**Residual risk.** This is pseudonymity at the credential level, not network anonymity: IP, timing, invitations and sharing relationships still allow correlation. The team decided not to add identity escrow (section 6).
+**Residual risk.** Classified as an accepted limit. This is pseudonymity at the credential level, not network anonymity: IP, timing, invitations and sharing relationships still allow correlation. The team decided not to add identity escrow (section 6).
  
 [Back to the catalogue](#51-catalogue)
  
@@ -539,7 +558,7 @@ The [attack-to-control and test matrix](../04-validation-plan/REPORT.md#43-threa
  
 **Status and mitigation.** The mitigation is restricted roles, a reduced projection and opaque references. The view returns reduced fields, re-reads the user's role on every request, and contains no file names or civil identity. Normal users get 403.
  
-**Residual risk.** Actor IDs, timestamps and resources remain visible to the auditor, by design.
+**Residual risk.** Classified as an accepted limit. Actor IDs, timestamps and resources remain visible to the auditor, by design, and the review of AUDITOR accounts and abuse by an administrator are governance controls that the application cannot enforce.
  
 [Back to the catalogue](#51-catalogue)
  
@@ -621,7 +640,7 @@ One asymmetry needs explaining. An owner-only or directly shared file is deleted
  
 **Status and mitigation.** Sessions are server-side and opaque: a random 256-bit token is returned in the cookie and only its SHA-256 hash is stored, together with a per-session CSRF token (`backend/app/auth/sessions.py`). Every login creates a new random token and never accepts an identifier supplied by the client; on institutional login the previous cookie session is revoked in the same transaction. Sessions expire after 15 minutes of inactivity or 8 hours in total, and logout invalidates the server-side record (Deliverable 3, section 7.2). Pre-authentication state expiring after 5 minutes is a design statement of Deliverable 3. T11-b (identifier before and after login and after key association, expiry, replay of the old cookie) has not been executed; the demonstrated part is that an old cookie is rejected after logout.
  
-**Residual risk.** A valid stolen session keeps its authority until it is invalidated or expires (AT-05). Rotation at a privilege change (key association) is described in Deliverable 3 but not yet covered by an executed test.
+**Residual risk.** A valid stolen session keeps its authority until it is invalidated or expires (AT-05). Rotation at a privilege change (key association) is covered by the disposable-service E2E (`other participant key association rotates its session`).
  
 [Back to the catalogue](#51-catalogue)
  
@@ -651,7 +670,7 @@ One asymmetry needs explaining. An owner-only or directly shared file is deleted
  
 **Attack and impact.** The KMS is down, or the recovery material is lost or withheld. Because every file key depends on the per-file KE, all files become unreadable until the service or the material is back. If too many unseal shares are lost, the loss is permanent (Deliverable 3, section 6).
  
-**Status and mitigation.** OpenBao's operator unseal/recovery quorum is 2-of-3 and custody is documented in Deliverable 3. Losing two of the three shares makes the KMS, and with it every file, unrecoverable. The project has no automated backup mechanism, and no backup-restore test (T10) has been run.
+**Status and mitigation.** OpenBao's operator unseal/recovery quorum is 2-of-3 and custody is documented in Deliverable 3. Losing two of the three shares makes the KMS, and with it every file, unrecoverable. The project has no automated backup mechanism. In the T10 run ([KMS recovery E2E](../04-validation-plan/evidence/2026-12-06-kms-recovery-e2e.txt)) the KMS host was destroyed and rebuilt from a Raft snapshot: one original share left it sealed, the new node's own shares were refused, and a different pair of the original shares (2-of-3) restored service.
  
 **Residual risk.** High and accepted. Independent custody is still pending: all staged shares on one host is not a separation of custodians. See also AT-07 and section 6.
  
@@ -749,8 +768,8 @@ Three kinds of constraint limit what this report can claim: interpretation choic
 
 | Authenticity of public keys (AT-20) | The UI now requires both independently obtained SPKI fingerprints before first use and compares own keys against the local vault. Signed-request validation and pinning remain in place. | Human fingerprint exchange and integrity of the client/local trust store remain assumptions; TOFU alone is insufficient. |
 | Authorisation of owner-only deletion (AT-21) | The worker now re-verifies persisted ECDSA authorization before destruction and cleanup; missing/changed proofs are refused. | This closes reliance on an unsigned request row; simultaneous compromise of trusted public-key history remains a residual risk. |
-| KMS custody and backups (AT-07) | SR-09 depends on no recoverable KE copy existing. The unseal shares are all on one host and no backup-restore test (T10) has been run. | The deletion guarantee is conditional, as stated above. |
-| Audit anchoring and outage (AT-08, AT-15) | Failed-write contingency, suspension and idempotent recovery are implemented with tests. The verifier supports explicit independent freshness and anti-rollback policy. | Automatic external publication/monitoring, outer-transaction commit failures and independent custody are still open. |
+| KMS custody and backups (AT-07) | SR-09 depends on no recoverable KE copy existing. The unseal shares are all on one host. T10 showed that a pre-deletion KMS snapshot restores the KE and a post-deletion one does not. | The deletion guarantee is conditional, as stated above. |
+| Audit anchoring and outage (AT-08, AT-15) | Failed-write contingency, suspension and idempotent recovery are implemented with tests. The verifier supports explicit independent freshness and anti-rollback policy. | Commit-time failure and journal relocation after host loss passed in the disposable-service E2E. Automatic external publication/monitoring is still open. |
 | Private-key lifecycle (AT-18) | There is no recovery, rotation or device migration. | Loss of the vault means permanent loss of owner-only files. |
 | MFA at the IdP (AT-17) | The policy depends on the Authentik configuration. | A phished institutional account obtains a session, but no plaintext without the vault password. |
  
@@ -764,10 +783,10 @@ Our main finding is that the cryptographic mechanisms withstand the adversaries 
  
 | Outcome | Attacks | Basis |
 | --- | --- | --- |
-| Mitigated; executed tests passed | AT-01, 03, 05, 06, 10, 16 | Probes, browser runs and fault injection in Deliverable 4 |
-| Mitigated; evidence partial | AT-02, 04, 08, 09, 11, 12, 14, 15, 17, 19, 20, 21, 24 | Implemented controls and executed subsets; open cases remain. AT-20 now requires independently confirmed contact keys; AT-15 has durable failed-write recovery, with outer-transaction and custody boundaries still open. |
-| Designed, not yet fully demonstrated | AT-07 | Application ciphertext/envelope restoration was exercised; complete KMS snapshot recovery and independent custody remain open. |
-| Accepted limit | AT-13, 18, 22, 23, 25, 26, 27 | Outside what this design can prevent |
+| Passed in the executed scenario | AT-01, 02, 03, 04, 05, 06, 09, 10, 11, 15, 16, 20, 21, 24, 25, 26 | Probes, browser runs, disposable-service E2E and fault injection in Deliverable 4. Each pass covers the scenario tested, not every variant. |
+| Mitigated; evidence partial | AT-08, 12 | Live dual checkpoint publication with independent Supabase identities has not been run; rollback detection depends on it. |
+| Accepted limit | AT-07, 13, 14, 18, 19, 22, 23 | Outside what this design can prevent. AT-07 was demonstrated: restoring a pre-deletion KMS snapshot brings the deleted KE back. |
+| External dependency | AT-17, 27 | Depends on the IdP's MFA policy and integrity. |
  
 The residual risks that the design cannot remove are:
  

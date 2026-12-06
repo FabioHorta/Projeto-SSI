@@ -25,6 +25,21 @@ class FakeStorageService:
         self.requests.append(request)
         if self.fail:
             raise self.fail
+        if "/storage/v1/object/list/" in request.full_url:
+            bucket = request.full_url.split("/storage/v1/object/list/", 1)[1]
+            query = json.loads(request.data)
+            prefix = bucket + "/" + query["prefix"].rstrip("/") + "/"
+            matching = sorted(
+                key[len(prefix):] for key in self.objects
+                if key.startswith(prefix) and query["search"] in key[len(prefix):]
+            )
+            matching = matching[query["offset"]:query["offset"] + query["limit"]]
+            return FakeResponse(200, json.dumps([{"name": name} for name in matching]).encode())
+        if request.get_method() == "GET":
+            name = request.full_url.split("/storage/v1/object/authenticated/", 1)[1]
+            if name not in self.objects:
+                return FakeResponse(404)
+            return FakeResponse(200, self.objects[name])
         name = request.full_url.split("/storage/v1/object/", 1)[1]
         if request.get_header("X-upsert") != "false":
             return FakeResponse(403)
@@ -49,6 +64,11 @@ def test_checkpoint_is_stored_once_and_never_replaced():
     # permanent evidence of a fork for the verifier, not an overwrite.
     store(service).put("ssi-audit", 7, b'{"seq":7,"forged":true}')
     assert service.objects["audit-checkpoints/" + name] == b'{"seq":7}' and len(service.objects) == 2
+    reader = store(service)
+    assert reader.read(name) == b'{"seq":7}'
+    assert reader.list_sequence("ssi-audit", 7) == sorted(
+        [name, "ssi-audit/000000000007-" + hashlib.sha256(b'{"seq":7,"forged":true}').hexdigest() + ".json"]
+    )
     request = service.requests[0]
     assert request.get_header("Authorization") == "Bearer synthetic-insert-only-key"
     assert request.get_header("X-upsert") == "false"
@@ -118,6 +138,24 @@ class FakeObjectLockS3:
             raise ClientError({"Error": {"Code": "PreconditionFailed"}}, "PutObject")
         self.objects[kwargs["Key"]] = kwargs["Body"]
 
+    def get_object(self, **kwargs):
+        if self.fail:
+            raise self.fail
+        return {"Body": io.BytesIO(self.objects[kwargs["Key"]])}
+
+    def list_objects_v2(self, **kwargs):
+        matching = sorted(
+            name for name in self.objects
+            if name.startswith(kwargs["Prefix"])
+        )
+        offset = int(kwargs.get("ContinuationToken", "0"))
+        end = offset + kwargs["MaxKeys"]
+        response = {"Contents": [{"Key": name} for name in matching[offset:end]],
+                    "IsTruncated": end < len(matching)}
+        if response["IsTruncated"]:
+            response["NextContinuationToken"] = str(end)
+        return response
+
 
 def test_object_lock_store_writes_once_in_compliance_mode():
     from datetime import datetime, timedelta, timezone
@@ -129,8 +167,13 @@ def test_object_lock_store_writes_once_in_compliance_mode():
     call = s3.calls[0]
     assert call["Key"] == name and call["IfNoneMatch"] == "*" and call["ObjectLockMode"] == "COMPLIANCE"
     assert call["ObjectLockRetainUntilDate"] > datetime.now(timezone.utc) + timedelta(days=29)
+    assert worm.read(name) == b'{"seq":3}'
+    assert worm.list_sequence("ssi-audit", 3) == [name]
     with pytest.raises(CheckpointAlreadyStored):
         worm.put("ssi-audit", 3, b'{"seq":3}')
+    s3.objects["oversized"] = b"x" * (64 * 1024 + 1)
+    with pytest.raises(CheckpointUnavailable, match="bound"):
+        worm.read("oversized")
 
 
 def test_object_lock_store_outage_and_bad_settings():

@@ -6,6 +6,27 @@
 **Contributors:** Matilde, Chloe, Alessandra, Daniel (critical review)  
 **Version:** 2026-12-06
 
+## Executive summary
+
+**Who used AI and for what.** Under the team rule, only two members interacted with AI directly.
+
+| Member | Tools | Used for |
+| --- | --- | --- |
+| Benedita | ChatGPT, OpenAI Codex | Architectural decisions DEC-01 to DEC-07, their alternatives and residual risks; owner-only schemas and permission tests |
+| Fábio | OpenAI Codex, Claude Code (Claude Opus 5.5) | Infrastructure, integration, tests, diagnostics, CI and documentation, including the write-up of Daniel's audit analysis from his decisions |
+
+The other members did not use AI. They reviewed the outputs they received and recorded what was wrong, missing or overstated (section 6).
+
+**How it was used.** Prompts and summarised responses are kept in dated interaction records (section 4). Each record states what the AI proposed, what was accepted or rejected, and why.
+
+**Where AI helped.** Breadth: turning decisions into interfaces, writing negative tests, checking many failure paths, and keeping five long reports consistent.
+
+**Where AI failed.** It gave plausible but wrong explanations. It made claims stronger than the evidence. It drifted away from the assignment: it once recommended removing the Shamir module, which the team reversed because threshold sharing is required.
+
+**Human control.** In every recorded case the correction came from a test, from reading the code or from the member responsible. The key design decisions were taken by people: the minimum-`k` threshold, no identity escrow, the external audit store administered by Daniel, and isolation of the real KMS shares.
+
+**Open before submission.** Alessandra's review entry and Fábio's confirmation in section 6.
+
 ## List of Abbreviations
 
 | Term | Meaning |
@@ -445,12 +466,18 @@ At Fabio's request, Codex implemented and tested worker-side owner-deletion proo
 verification, stricter audit verification, independently confirmed contact keys,
 and a configurable durable audit failed-write contingency with explicit recovery.
 It also updated OIDC session-fixation tests and disposable-service restore/outage
-checks, and revised these reports/PDFs. The assistant used synthetic accounts and
+checks, and revised these reports/PDFs. The follow-up also implemented dual
+Supabase/MinIO checkpoint adapters and publisher/monitor jobs. Seventeen focused
+tests and the isolated MinIO WORM scenario passed; the hosted confirmation
+identity, live dual-destination run, scheduled execution and alert delivery remain
+unvalidated, so AT-08 remains partial. The assistant used synthetic accounts and
 files. These edits are AI-assisted implementation and documentation, not evidence
 of specialist human acceptance. No reviewer endorsement or full acceptance of all
-27 attacks is inferred. Automatic independent audit publication/monitoring,
-outer-transaction commit failures, key custody, device recovery and IdP compromise
-remain explicitly limited or pending. Earlier video compositions were unusable;
+27 attacks is inferred. Later the same day the assistant added two disposable-service
+E2E runs (43/43 and 19/19) covering AT-09, AT-15, AT-07, AT-11 and AT-26, and
+reclassified AT-07, AT-14 and AT-19 as accepted limits. Independent production audit
+publication/monitoring, key custody, device recovery and IdP compromise remain
+explicitly limited or pending. Earlier video compositions were unusable;
 they do not constitute accepted validation evidence.
 
 ## 8. Conclusion

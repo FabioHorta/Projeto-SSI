@@ -123,7 +123,8 @@ def prepare():
     e2e = load("e2e_owner_flow", "e2e-owner-flow.py")
     tls_tool.protect_directory(DIRECTORY)
     values = {name: secrets.token_hex(24) for name in
-              ("pg_admin", "pg_app", "pg_worker", "minio_root", "minio_app", "minio_deleter", "jwt")}
+              ("pg_admin", "pg_app", "pg_worker", "minio_root", "minio_app", "minio_deleter",
+               "minio_anchor", "minio_anchor_confirm", "minio_anchor_verifier", "jwt")}
 
     def write(name, text):
         path = DIRECTORY / name
@@ -343,10 +344,17 @@ def storage():
     bucket = restricted.BUCKET
     (policies / "deleter.json").write_text(json.dumps({"Version": "2012-10-17", "Statement": [
         {"Effect": "Allow", "Action": ["s3:GetObject", "s3:DeleteObject"], "Resource": [f"arn:aws:s3:::{bucket}/*"]}]}))
-    # Write-once audit anchor: put with retention and read back; no delete, no retention changes.
-    (policies / "anchor.json").write_text(json.dumps({"Version": "2012-10-17", "Statement": [
-        {"Effect": "Allow", "Action": ["s3:PutObject", "s3:PutObjectRetention", "s3:GetObject"],
-         "Resource": [f"arn:aws:s3:::{ANCHOR_BUCKET}/*"]}]}))
+    (policies / "anchor-writer.json").write_text(json.dumps({"Version": "2012-10-17", "Statement": [
+        {"Effect": "Allow", "Action": ["s3:PutObject", "s3:PutObjectRetention"],
+         "Resource": [f"arn:aws:s3:::{ANCHOR_BUCKET}/ssi-demo/*",
+                      f"arn:aws:s3:::{ANCHOR_BUCKET}/ssi-audit/*"]}]}))
+    (policies / "anchor-reader.json").write_text(json.dumps({"Version": "2012-10-17", "Statement": [
+        {"Effect": "Allow", "Action": ["s3:ListBucket"],
+         "Resource": [f"arn:aws:s3:::{ANCHOR_BUCKET}"],
+         "Condition": {"StringLike": {"s3:prefix": ["ssi-demo/*", "ssi-audit/*"]}}},
+        {"Effect": "Allow", "Action": ["s3:GetObject"],
+         "Resource": [f"arn:aws:s3:::{ANCHOR_BUCKET}/ssi-demo/*",
+                      f"arn:aws:s3:::{ANCHOR_BUCKET}/ssi-audit/*"]}]}))
     network = "perdeu-se-file-demo_internal"
     environment = os.environ | {"MC_HOST_local": f"https://file-demo-root:{secret('minio_root')}@minio:9000"}
     steps = [["mb", "--ignore-existing", "local/" + bucket], ["anonymous", "set", "none", "local/" + bucket],
@@ -356,13 +364,22 @@ def storage():
              ["admin", "policy", "create", "local", "file-demo-deleter", "/policies/deleter.json"],
              ["mb", "--with-lock", "--ignore-existing", "local/" + ANCHOR_BUCKET],
              ["admin", "user", "add", "local", "cloud_audit_anchor", secret("minio_anchor")],
-             ["admin", "policy", "create", "local", "file-demo-anchor", "/policies/anchor.json"]]
+             ["admin", "user", "add", "local", "cloud_audit_confirm", secret("minio_anchor_confirm")],
+             ["admin", "user", "add", "local", "cloud_audit_verifier", secret("minio_anchor_verifier")],
+             ["admin", "policy", "create", "local", "file-demo-anchor-writer", "/policies/anchor-writer.json"],
+             ["admin", "policy", "create", "local", "file-demo-anchor-reader", "/policies/anchor-reader.json"]]
     for step in steps:
         # --insecure for this one-off administration only; the application verifies the demo CA.
         run(["docker", "run", "--rm", "--network", network, "-e", "MC_HOST_local", "-v",
              f"{policies}:/policies:ro", MC_IMAGE, step[0], "--insecure", *step[1:]], env=environment)
+    # Older demo runs attached this broader policy to the anchor writer.
+    run(["docker", "run", "--rm", "--network", network, "-e", "MC_HOST_local", MC_IMAGE,
+         "admin", "--insecure", "policy", "detach", "local", "file-demo-anchor",
+         "--user", "cloud_audit_anchor"], env=environment, check=False)
     for policy, user in (("file-demo-runtime", "cloud_app_storage"), ("file-demo-deleter", "cloud_file_deleter"),
-                         ("file-demo-anchor", "cloud_audit_anchor")):
+                         ("file-demo-anchor-writer", "cloud_audit_anchor"),
+                         ("file-demo-anchor-reader", "cloud_audit_confirm"),
+                         ("file-demo-anchor-reader", "cloud_audit_verifier")):
         run(["docker", "run", "--rm", "--network", network, "-e", "MC_HOST_local", MC_IMAGE, "admin", "--insecure",
              "policy", "attach", "local", policy, "--user", user], env=environment, check=False)
 
@@ -631,11 +648,37 @@ def scenario_worm():
                            "head_hash": hashlib.sha256(b"demo").hexdigest()}).encode()
     name = store.put("ssi-demo", sequence, document)
     print(f"1. Anchor writer stored checkpoint {name} (COMPLIANCE retention, 1 day)")
+    verifier = create_s3_client(
+        endpoint=endpoint, access_key="cloud_audit_verifier",
+        secret_key=secret("minio_anchor_verifier"), ca_bundle=ca,
+    )
+    read_store = ObjectLockCheckpointStore(client=verifier, bucket=ANCHOR_BUCKET, retention_days=1)
+    if read_store.read(name) != document or read_store.list_sequence("ssi-demo", sequence) != [name]:
+        print("2. FAIL: independent reader does not observe the exact checkpoint inventory")
+        raise SystemExit(1)
+    print("2. Read-only verifier confirms exact bytes and one-object sequence inventory")
+    for label, action in (
+        ("writer cannot read", lambda: writer.get_object(Bucket=ANCHOR_BUCKET, Key=name)),
+        ("writer cannot list", lambda: writer.list_objects_v2(
+            Bucket=ANCHOR_BUCKET, Prefix=f"ssi-demo/{sequence:012d}-")),
+        ("reader cannot write", lambda: verifier.put_object(
+            Bucket=ANCHOR_BUCKET, Key=f"ssi-demo/{sequence:012d}-unauthorized.json", Body=b"unauthorized")),
+        ("reader cannot delete", lambda: verifier.delete_object(Bucket=ANCHOR_BUCKET, Key=name)),
+    ):
+        try:
+            action()
+            print(f"3. FAIL: {label}")
+            raise SystemExit(1)
+        except ClientError as error:
+            code = error.response.get("Error", {}).get("Code", "")
+            if code not in {"AccessDenied", "Forbidden", "AllAccessDisabled"}:
+                raise
+            print(f"3. {label} -> refused")
     try:
         store.put("ssi-demo", sequence, document)
-        print("2. FAIL: checkpoint overwritten")
+        print("4. FAIL: checkpoint overwritten")
     except CheckpointAlreadyStored:
-        print("2. Writing the same checkpoint again -> refused (write-once)")
+        print("4. Writing the same checkpoint again -> refused (write-once)")
     admin = create_s3_client(endpoint=endpoint, access_key="file-demo-root", secret_key=secret("minio_root"),
                              ca_bundle=ca)
     version = admin.head_object(Bucket=ANCHOR_BUCKET, Key=name)["VersionId"]
@@ -652,11 +695,11 @@ def scenario_worm():
     ):
         try:
             action()
-            print(f"3. FAIL: {label} succeeded")
+            print(f"5. FAIL: {label} succeeded")
         except ClientError as error:
-            print(f"3. {label} -> refused: {error.response.get('Error', {}).get('Message')}")
+            print(f"5. {label} -> refused: {error.response.get('Error', {}).get('Message')}")
     original = admin.get_object(Bucket=ANCHOR_BUCKET, Key=name, VersionId=version)["Body"].read()
-    print(f"4. Original checkpoint bytes still intact -> {original == document}")
+    print(f"6. Original checkpoint bytes still intact -> {original == document}")
 
 
 SCENARIOS = {"envelopes": scenario_envelopes, "worm": scenario_worm}

@@ -80,8 +80,8 @@ restrição única redundante com a chave primária composta de participantes.
 - Frontend: 162 testes passaram.
 - Infraestrutura: 78 testes passaram. Um servidor TLS de teste escreveu uma
   exceção de ligação abortada durante o ensaio; o runner terminou com OK.
-- E2E com PostgreSQL/MinIO/OpenBao reais e descartáveis: 31/31 verificações passaram,
-  incluindo falha de escrita na auditoria, bloqueio de leitura/eliminação e recuperação.
+- E2E com PostgreSQL/MinIO/OpenBao reais e descartáveis: 43/43 verificações passaram,
+  incluindo falha de escrita e de COMMIT na auditoria, corrida concorrente AT-09, bloqueio de leitura/eliminação e recuperação.
 - Regressão no browser na stack atualizada: 26/26 verificações passaram, sem erros
   de página, com contas novas, partilhas diretas/coletivas, tampering, eliminação,
   password local errada e replay da sessão após logout.
@@ -92,9 +92,6 @@ restrição única redundante com a chave primária composta de participantes.
 
 ## Pontos que continuam abertos
 
-- Contingência durável e ensaio completo de indisponibilidade da auditoria (AT-15).
-  O bloqueio de leitura/eliminação por falha de INSERT e a recuperação já foram
-  demonstrados no E2E; não equivalem a uma fila durável independente.
 - Publicação automática/frescura independente dos checkpoints (AT-08/12).
 - Confirmação independente das chaves no primeiro contacto (AT-20).
 - Custódia independente do material KMS e restauração integral de backups (AT-07/26).

@@ -1,0 +1,21 @@
+PASS one unseal share alone leaves the KMS sealed
+PASS a second distinct share unseals the KMS (2-of-3)
+PASS runtime logs in with the current SecretID
+PASS replacement SecretID logs in before the old one is retired
+PASS a fresh login with the retired SecretID is refused
+PASS the rotated SecretID keeps exactly the runtime policy
+PASS stolen runtime token cannot delete a KE
+PASS stolen runtime token cannot export or read KE configuration
+PASS stolen runtime token cannot change ACL policies
+PASS stolen runtime token cannot take a KMS snapshot
+PASS stolen runtime token cannot mint SecretIDs
+PASS after deletion the live KMS cannot decrypt the envelope
+PASS restored node is sealed with the original keyring
+PASS the rebuilt node's own shares cannot unseal the restored state
+PASS one original share is still not enough after host loss
+PASS another pair of original shares (2-of-3) unseals the restored KMS
+PASS post-deletion snapshot restore does not bring the KE back
+PASS deletion recorded in a later snapshot survives total KMS rebuild
+PASS LIMIT DEMONSTRATED: restoring a pre-deletion snapshot recovers the deleted KE
+
+KMS RECOVERY E2E: 19/19 checks passed
