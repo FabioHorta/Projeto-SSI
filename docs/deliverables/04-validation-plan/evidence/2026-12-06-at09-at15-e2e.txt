@@ -45,5 +45,24 @@ PASS destroying the KE makes every participant's envelope unreadable
 PASS 5 concurrent retry/recovery/delete races all end DELETED
 PASS no race leaves a KE, an object or released ciphertext behind
 PASS retrying the upload after a race never resurrects the deleted file
+PASS T04 setup: upload without a KE stays pending
+PASS T04 pending file: another user gets 404 on metadata and content
+PASS T04 pending file: an anonymous client is refused
+PASS T04 pending file: the owner's normal file routes do not expose it
+PASS T04 deleted file: another user gets 404 on metadata and content
+PASS T04 deleted file: an anonymous client is refused
+PASS T04 deleted file: the owner's normal file routes do not expose it
+PASS T04 pending upload status is visible to its owner only
+PASS T14 changed data under the same Idempotency-Key is refused with 409
+PASS T14 another owner's identical Idempotency-Key creates its own operation (no collision)
+PASS T21 unknown RSA key version is refused (422)
+PASS T21 unknown signing key version is refused (422)
+PASS T21 manifest claiming another owner is refused (403)
+PASS T21 an attacker key cannot be registered under the victim: the other user's key is not the owner's
+PASS T19 openbao unavailable during activation: no false success (202)
+PASS T19 minio unavailable during activation: no false success (202)
+PASS T19 activation commit lost after the object write: no false success (202, file 503)
+PASS T19 after recovery the same retry activates exactly once (201, then the same result)
+PASS T19 the activated object is byte-identical to the original ciphertext
 
-E2E RESULT: 43/43 checks passed
+E2E RESULT: 62/62 checks passed

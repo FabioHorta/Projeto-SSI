@@ -28,7 +28,7 @@
 
 **Design choices that matter.** Two key layers separate confidentiality (DEK, browser only) from deletability (KE, KMS). Each service identity can do only its own step: the runtime cannot destroy keys and the deletion worker cannot read files. Auditing deliberately trades availability for integrity: without durable audit evidence, operations stop.
 
-**Limits stated, not hidden.** Honest JavaScript is assumed. PBKDF2 protects weak vault passwords only partly. A KMS snapshot taken before a deletion restores the key, which was demonstrated in the T10 test. Custody of the unseal shares is not independent. Independent live publication of checkpoints is pending.
+**Limits stated, not hidden.** Honest JavaScript is assumed. PBKDF2 protects weak vault passwords only partly. A KMS snapshot taken before a deletion restores the key, which was demonstrated in the T10 test. The unseal shares are held by three different people since 2026-12-06; losing two of them is permanent. Independent live publication of checkpoints is pending.
 
 ## List of Abbreviations
 
@@ -132,14 +132,14 @@ The following table is the reverse lookup of the mechanism table. It starts from
 | SR-06 | M-06, M-11 | 7.2, 9 | CSRF token and Origin check, `textContent`, CSP | Implemented; PARTIAL | T11, T18 |
 | SR-07 | M-11 | 9 | Bound SQL parameters, strict Pydantic schemas | Implemented; PASS (API cases) | T18, T22 |
 | SR-08 | M-07, M-09 | 6, 8, 9 | Separate OpenBao AppRoles, database roles, insert-only checkpoint writer | Implemented; PARTIAL | T17 |
-| SR-09 | M-05 | 6 | Per-file KE in OpenBao Transit, key deletion | Implemented; PARTIAL (custody and backup restore open) | T09, T10 |
+| SR-09 | M-05 | 6 | Per-file KE in OpenBao Transit, key deletion | Implemented; PASS (executed cases; a pre-deletion KMS snapshot is an accepted limit) | T09, T10 |
 | SR-10 | M-08, M-09, M-10 | 8 | SHA-256 chain, signed checkpoints, Supabase and Object Lock anchors | Partly implemented; PARTIAL | T13, T15, T16 |
 | SR-11 | M-11 | 9 | Size and part limits in the parser and Nginx | Implemented; PASS (executed cases) | T19, T20, T24 |
 | SR-12 | M-05, M-11 | 6, 9 | Idempotency keys, reservations, worker fencing | Implemented; PARTIAL | T13, T14, T16, T19 |
-| SR-13 | M-07 | 9 | TLS, loopback or internal-only Docker networks | Implemented; PARTIAL | T23 |
+| SR-13 | M-07 | 9 | TLS, loopback or internal-only Docker networks | Implemented; PASS (executed cases) | T23 |
 | SR-14 | M-07, M-11 | 7.3, 9 | Redacted errors, role-limited audit view, secret scanning | Implemented; PARTIAL | T17, T22 |
 | SR-15 | M-04 | 5 | Share-only DEK representation, signed policy | Implemented; PARTIAL | T06, T07, T09 |
-| SR-17 | M-10 | 8.6 | Durable outbox, suspension, monitoring | PARTIAL: failed-write contingency/recovery tested; complete commit-boundary coverage and monitoring open | T25 |
+| SR-17 | M-10 | 8.6 | Durable outbox, suspension, monitoring | PARTIAL: failed-write and commit-time contingency, recovery and T16 alerts tested; coverage of every producer and a separate-host journal open | T25 |
 | SR-18 | M-05 | 6 | Deletion state machine, `CLEANUP_PENDING` | Implemented; PASS (executed matrix) | T26 |
 | SR-19 | M-06 | 7.2 | Limited-session scope check | Implemented; PASS | T27 |
 | SR-20 | M-04 | 5 | Shamir (`shamir-secret-sharing` 0.0.4), r ≥ k check | Implemented; PASS (executed cases) | T06, T07 |
@@ -181,7 +181,7 @@ The following table starts from the first attack scenario introduced in the tabl
 | AT-23 Unlocked vault as an oracle; offline attack on the password | SR-04, SR-06 | M-03, M-11 | PBKDF2 cost on real devices is not measured. |
 | AT-24 Session fixation or theft before login | SR-06, SR-22, SR-26 | M-06 | A new random session is issued on login and on key association; a stolen valid session keeps its authority until expiry or logout. |
 | AT-25 Reusing an anonymous invitation | SR-21 | M-06 | Single-use, hashed, 24-hour invitations; one person can still hold several credentials. |
-| AT-26 KMS unavailable or recovery material lost | SR-09 | M-05, M-07 | T10 rebuilt the KMS from a snapshot with 2 of the 3 original shares; losing two shares is permanent and custody is not independent. |
+| AT-26 KMS unavailable or recovery material lost | SR-09 | M-05, M-07 | T10 rebuilt the KMS from a snapshot with 2 of the 3 original shares; losing two shares is permanent; the three shares are held by three different people since 2026-12-06. |
 | AT-27 Identity-provider compromise | SR-22 | M-06 | External dependency: a compromised trusted IdP can issue valid tokens. |
 
 ## 2. Content encryption and authenticated context
@@ -236,7 +236,7 @@ Each share produced by the library is 33 bytes (32 bytes of share data plus a on
 
 The owner is one participant and cannot keep an alternative complete DEK wrapper for a collective file. Opening with k participants does not require the owner in every coalition unless policy says so. The accepted deletion policy separately requires the owner plus k−1 others. Revocation of a participant for future access requires a reviewed new version/distribution and, where needed, a fresh DEK and reciphering. Previously copied plaintext/shares cannot be recalled.
 
-In a collective opening, each share is re-encapsulated for the requesting browser, and each contribution is bound to the collaboration session and the request. The server validates one contribution per participant from distinct origins before closing the quorum; otherwise the request expires without access. For direct sharing, revocation requires a new DEK and revision. Threshold opening is implemented and was exercised in the browser (Deliverable 4, SR-20). Revocation of future revisions is only partly validated: T08 is PARTIAL and the revocation limit is offline, so it is not claimed as validated (Deliverable 4).
+In a collective opening, each share is re-encapsulated for the requesting browser, and each contribution is bound to the collaboration session and the request. The server validates one contribution per participant from distinct origins before closing the quorum; otherwise the request expires without access. For direct sharing, revocation requires a new DEK and revision. Threshold opening is implemented and was exercised in the browser (Deliverable 4, SR-20). Revocation of future revisions is not claimed as validated: the server accepts only revision 1, so a new revision cannot be published and T08 cannot run; revocation is done by deleting the file and sharing a new one without the revoked user (Deliverable 4).
 
 The collective opening protocol is shown below for a 2-of-3 file.
 
@@ -306,7 +306,7 @@ The guarantee fails for material already copied outside that boundary: plaintext
 
 **Backups (AT-07).** The project has no automated backup mechanism. The persistent state lives in four Docker volumes: PostgreSQL (`postgres_data`), MinIO (`minio_data`), Authentik (`authentik_database`, `authentik_data`) and OpenBao (`openbao_data`). Any copy of the first two holds only ciphertext and `vault:v1:…` envelopes, which are useless once the KE is destroyed. The OpenBao volume holds the KEs and is therefore *excluded* from any application backup; the application adapter has no snapshot, backup or export call (`backend/KMS.md`). A snapshot of `openbao_data` taken before a deletion and restored together with the unseal shares would bring the KE back, so such snapshots are outside the claimed deletion boundary. The T10 exercise on a disposable Raft OpenBao confirmed this: the pre-deletion snapshot decrypted the old envelope, while a post-deletion snapshot restored on a rebuilt node did not bring the KE back ([KMS recovery E2E](../04-validation-plan/evidence/2026-12-06-kms-recovery-e2e.txt)).
 
-OpenBao's operator unseal/recovery quorum is **2-of-3** in the current setup (note that it is unrelated to application Shamir file thresholds). This has two consequences: losing two of the three shares makes the KMS, and with it every file, unrecoverable, and two colluding custodians holding a volume copy could revive keys that were not yet deleted. Independent custody is not yet in place, as all staged shares being on one PC does not establish separation of custodians. Bootstrap-root retirement was recorded after authorised recovery tests, but these are historical results, and not a fresh live-state check.
+OpenBao's operator unseal/recovery quorum is **2-of-3** in the current setup (note that it is unrelated to application Shamir file thresholds). This has two consequences: losing two of the three shares makes the KMS, and with it every file, unrecoverable, and two colluding custodians holding a volume copy could revive keys that were not yet deleted. Since 2026-12-06 the three unseal shares are held by three different people (Fábio, Alessandra, Benedita); a ceremony showed that one share leaves the KMS sealed and that two different pairs unseal it, and the local share files were deleted ([custody record](../../operations/OPENBAO-CUSTODY-RECORD.md)). Bootstrap-root retirement was recorded after authorised recovery tests, but these are historical results, and not a fresh live-state check.
 
 
 ## 7. Identity mechanisms: OIDC, sessions and pseudonymous login
@@ -406,7 +406,7 @@ This section covers M-07 and M-11 and supports SR-06, SR-07, SR-08, SR-11, SR-13
 
 ### 9.1 Privileges and secrets
 
-Database access uses explicit grants and separate migration and runtime identities. The audit tables allow the runtime role the reads and appends it needs, not UPDATE or DELETE. The S3 runtime identity is scoped to the ciphertext bucket. The cleanup identity needs DeleteObject, which also allows it to delete active objects, so this trade-off has to be covered by checks in the API. The KMS runtime has no administrator or root fallback. Credentials are kept in protected, Git-ignored files with values generated independently for each deployment. The OpenBao SecretIDs of the runtime and provisioner roles do not expire (`secret_id_ttl=0`), while the tokens they obtain are short-lived (3 600 s for the runtime, 900 s for the provisioner). A rotation procedure is written down in `infra/SECRETID-ROTATION.md`, but it has not yet been executed against the real roles.
+Database access uses explicit grants and separate migration and runtime identities. The audit tables allow the runtime role the reads and appends it needs, not UPDATE or DELETE. The S3 runtime identity is scoped to the ciphertext bucket. The cleanup identity needs DeleteObject, which also allows it to delete active objects, so this trade-off has to be covered by checks in the API. The KMS runtime has no administrator or root fallback. Credentials are kept in protected, Git-ignored files with values generated independently for each deployment. The OpenBao SecretIDs of the runtime and provisioner roles do not expire (`secret_id_ttl=0`), while the tokens they obtain are short-lived (3 600 s for the runtime, 900 s for the provisioner). A rotation procedure is written down in `infra/SECRETID-ROTATION.md`. It was executed on 2026-12-06 against a disposable OpenBao with the project's real role and policy definitions: the retired SecretID is refused and the new one keeps exactly the runtime policy (Deliverable 4, kms-recovery E2E). It has not been run on the live demo roles.
 
 ### 9.2 Containers and networks
 

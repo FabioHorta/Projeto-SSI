@@ -80,7 +80,7 @@ restrição única redundante com a chave primária composta de participantes.
 - Frontend: 162 testes passaram.
 - Infraestrutura: 78 testes passaram. Um servidor TLS de teste escreveu uma
   exceção de ligação abortada durante o ensaio; o runner terminou com OK.
-- E2E com PostgreSQL/MinIO/OpenBao reais e descartáveis: 43/43 verificações passaram,
+- E2E com PostgreSQL/MinIO/OpenBao reais e descartáveis: 62/62 verificações passaram,
   incluindo falha de escrita e de COMMIT na auditoria, corrida concorrente AT-09, bloqueio de leitura/eliminação e recuperação.
 - Regressão no browser na stack atualizada: 26/26 verificações passaram, sem erros
   de página, com contas novas, partilhas diretas/coletivas, tampering, eliminação,

@@ -474,7 +474,7 @@ unvalidated, so AT-08 remains partial. The assistant used synthetic accounts and
 files. These edits are AI-assisted implementation and documentation, not evidence
 of specialist human acceptance. No reviewer endorsement or full acceptance of all
 27 attacks is inferred. Later the same day the assistant added two disposable-service
-E2E runs (43/43 and 19/19) covering AT-09, AT-15, AT-07, AT-11 and AT-26, and
+E2E runs (62/62 and 19/19) covering AT-09, AT-15, AT-07, AT-11 and AT-26, and
 reclassified AT-07, AT-14 and AT-19 as accepted limits. Independent production audit
 publication/monitoring, key custody, device recovery and IdP compromise remain
 explicitly limited or pending. Earlier video compositions were unusable;

@@ -46,7 +46,7 @@ claim that all 27 attack scenarios have been eliminated.
 | Backend `python -m pytest tests -q` | 451 passed; 25 subtests passed; 2 dependency deprecation warnings |
 | Frontend `npm test --prefix frontend` | 162 passed, 0 failed |
 | Infrastructure `python -m unittest discover -s infra -p 'test_*.py'` | 78 passed; test TLS server emitted a connection-abort traceback; runner exited successfully |
-| Real disposable PostgreSQL/MinIO/OpenBao `infra/e2e-owner-flow.py` | 43/43 checks passed (AT-09 race and AT-15 commit-failure cases added) |
+| Real disposable PostgreSQL/MinIO/OpenBao `infra/e2e-owner-flow.py` | 62/62 checks passed (AT-09 race and AT-15 commit-failure cases added) |
 | Updated local-stack browser `integration/demo-ui/e2e-complete.cjs` with new synthetic profiles | 26/26 checks passed; no page errors |
 | Empty PostgreSQL `alembic upgrade head` followed by `alembic check` | Upgrade succeeded; no model/schema differences |
 | Ruff and ESLint | Passed |

@@ -1,0 +1,22 @@
+# OpenBao share-custody ceremony, 2026-12-06 (~20:30 UTC), project KMS perdeu-se-na-cloud-openbao-1
+# Custodians: share 1 Fábio, share 2 Alessandra, share 3 Benedita. Shares were typed into a hidden prompt; no secret appears below.
+> python infra/openbao.py status            (before the ceremony)
+{"http_status": 503, "initialized": true, "sealed": true}
+> python infra/openbao.py unseal            (first pair: Alessandra and Benedita, first share)
+{"sealed": true, "progress": 1, "threshold": 2}
+> python infra/openbao.py status
+{"http_status": 503, "initialized": true, "sealed": true}
+> python infra/openbao.py unseal            (first pair, second share)
+{"sealed": false, "progress": 0, "threshold": 2}
+> docker restart perdeu-se-na-cloud-openbao-1 ; python infra/openbao.py status
+{"http_status": 503, "initialized": true, "sealed": true}
+> python infra/openbao.py unseal            (second pair: Fábio and Alessandra, first share)
+{"sealed": true, "progress": 1, "threshold": 2}
+> python infra/openbao.py unseal            (second pair, second share)
+{"sealed": false, "progress": 0, "threshold": 2}
+> python infra/openbao.py status
+{"http_status": 200, "initialized": true, "sealed": false}
+> Remove-Item secrets\openbao\operator\unseal-1.share, unseal-2.share, unseal-3.share
+> docker stop perdeu-se-na-cloud-openbao-1
+# Handover via Signal and Bitwarden (end-to-end encrypted). Recycle bin emptied after deletion.
+# Afterwards secrets/openbao/operator/ holds only ca.key and recovery-login.json (no share files).

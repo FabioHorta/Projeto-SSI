@@ -26,7 +26,7 @@
 
 **What was built and shown.** The proof of concept runs end to end on one machine: owner-only upload and download, direct and collective sharing, signed deletion and audit verification. Browser runs and disposable-service tests with real PostgreSQL, MinIO and OpenBao back each claim (Deliverable 4).
 
-**Main limits.** All confidentiality assumes honest JavaScript delivered to the browser. Deletion is final only once every earlier KMS snapshot has expired. Custody of the OpenBao unseal shares and of the audit journal is not yet split across people or hosts. The live publication of audit checkpoints to Supabase is still pending. Section 6 lists these and the remaining open points.
+**Main limits.** All confidentiality assumes honest JavaScript delivered to the browser. Deletion is final only once every earlier KMS snapshot has expired. The OpenBao unseal shares are held by three different people since 2026-12-06; the audit journal still shares a host with the backend. The live publication of audit checkpoints to Supabase is still pending. Section 6 lists these and the remaining open points.
 
 ## Implementation update, 6 December 2026
 
@@ -393,7 +393,7 @@ Direct sharing protects a DEK for an authorised recipient using that recipient's
 
 Following the professor's clarification supplied by the team, opening requires **at least k distinct valid participants**, correcting the reversed inequality in the original proposal. Participants approve a signed, expiring request bound to the file, revision, policy and recipient context. Shares remain recipient-protected; reconstruction occurs in the authorised browser.
 
-During a collective opening, each participant's share is **re-encapsulated for the requesting browser**, and each contribution is bound to the collaboration session and the specific request. The server accepts one contribution from each distinct authorised participant identity, with no duplicates; if `k` distinct participants are not reached, the request expires without access. Contributions are delivered still encrypted, and the requesting browser reconstructs the DEK and decrypts locally. For direct sharing, revoking a recipient requires a new DEK and a new revision. Threshold opening is implemented and was exercised in the browser with 2-of-3 and 3-of-3 files (Deliverable 4, SR-20); revocation with re-encryption of future revisions has been tested only partially and offline (T08, Deliverable 4); it is not validated end to end.
+During a collective opening, each participant's share is **re-encapsulated for the requesting browser**, and each contribution is bound to the collaboration session and the specific request. The server accepts one contribution from each distinct authorised participant identity, with no duplicates; if `k` distinct participants are not reached, the request expires without access. Contributions are delivered still encrypted, and the requesting browser reconstructs the DEK and decrypts locally. For direct sharing, revoking a recipient requires a new DEK and a new revision. Threshold opening is implemented and was exercised in the browser with 2-of-3 and 3-of-3 files (Deliverable 4, SR-20); revocation with re-encryption of future revisions is not available end to end: the server accepts only revision 1, so a new revision cannot be published and T08 cannot run; revocation is done by deleting the file and sharing a new one without the revoked user (Deliverable 4).
 
 **Example.** Fábio shares the annex with Benedita and the source under a 3-of-3 policy. When he asks to open it, Benedita approves; with only two of the three shares the browser refuses to rebuild the key, as shown below. It opens only after the source also approves.
 
@@ -573,9 +573,9 @@ The application is a proof of concept. The table separates what is implemented a
 | Owner-only and collective deletion (crypto-shredding) | Implemented; exercised, including fault injection with OpenBao and MinIO stopped |
 | Hash-chained audit, signed checkpoints, auditor view | Implemented; tampering, reordering and forks detected |
 | External checkpoint anchoring | Dual publisher/monitor and adapters implemented with 17 focused tests; local MinIO WORM permissions and retention passed. Live dual Supabase+MinIO execution, hosted confirmation identity, production scheduling and alert delivery remain unvalidated |
-| Audit outage contingency (durable outbox and suspension) | Failed-write journal, suspension and idempotent explicit recovery implemented and tested; full producer/commit-boundary coverage remains partial |
-| Backup/restore test of crypto-shredding; independent custody of OpenBao unseal shares | Not executed |
-| Revocation with re-encryption of future revisions | Partially tested offline |
+| Audit outage contingency (durable outbox and suspension) | Failed-write and commit-time journal, suspension and explicit recovery tested against real services; coverage of every producer and a journal on a separate host remain open |
+| Backup/restore test of crypto-shredding; independent custody of OpenBao unseal shares | Executed 2026-12-06: T10 restore test and custody ceremony with three custodians (Deliverable 4) |
+| Revocation with re-encryption of future revisions | Not available end to end: the server accepts only revision 1, so revocation is done by deleting the file and sharing a new one (T08 cannot run) |
 
 ## 11. Conclusion
 
