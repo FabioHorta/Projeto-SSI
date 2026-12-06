@@ -45,8 +45,8 @@ new auditable operations pending explicit recovery. The local demo mounts this
 journal in `file_demo_audit_contingency`; it is sensitive operational data, not a
 public artifact. A commit failure after the audit write is also journaled, and the
 freshness alerts fire at their thresholds and are posted to the team's Discord
-channel when the health state changes (Deliverable 4, T16). Deployment of the
-independent checkpoint jobs and live dual-destination validation remain open. Details and tests are in Deliverables 3 and 4; older design
+channel when the health state changes (Deliverable 4, T16). Live dual publication to hosted Supabase and MinIO Object Lock, with the independent
+monitor, passed on 2026-12-06; scheduled deployment of the jobs remains open. Details and tests are in Deliverables 3 and 4; older design
 discussions below must be read with this dated update.
 
 ## List of Abbreviations
@@ -572,7 +572,7 @@ The application is a proof of concept. The table separates what is implemented a
 | Direct sharing and `k`-of-`n` collective opening | Implemented; exercised with 2-of-3, 3-of-3 and an exhaustive 3-of-5 run |
 | Owner-only and collective deletion (crypto-shredding) | Implemented; exercised, including fault injection with OpenBao and MinIO stopped |
 | Hash-chained audit, signed checkpoints, auditor view | Implemented; tampering, reordering and forks detected |
-| External checkpoint anchoring | Dual publisher/monitor and adapters implemented with 17 focused tests; local MinIO WORM permissions and retention passed. Live dual Supabase+MinIO execution, hosted confirmation identity, and production scheduling remain unvalidated; alert delivery to the team's Discord channel was tested |
+| External checkpoint anchoring | Dual publisher/monitor and adapters implemented with 17 focused tests; local MinIO WORM permissions and retention passed. Live dual Supabase+MinIO run with the hosted confirmation and independent verifier identities passed on 2026-12-06 (19/19); production scheduling remains open; alert delivery to the team's Discord channel was tested |
 | Audit outage contingency (durable outbox and suspension) | Failed-write and commit-time journal, suspension and explicit recovery tested against real services; coverage of every producer and a journal on a separate host remain open |
 | Backup/restore test of crypto-shredding; independent custody of OpenBao unseal shares | Executed 2026-12-06: T10 restore test and custody ceremony with three custodians (Deliverable 4) |
 | Revocation with re-encryption of future revisions | Not available end to end: the server accepts only revision 1, so revocation is done by deleting the file and sharing a new one (T08 cannot run) |

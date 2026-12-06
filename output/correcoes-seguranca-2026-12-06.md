@@ -92,7 +92,6 @@ restrição única redundante com a chave primária composta de participantes.
 
 ## Pontos que continuam abertos
 
-- Publicação automática/frescura independente dos checkpoints (AT-08/12).
 - Confirmação independente das chaves no primeiro contacto (AT-20).
 - Custódia independente do material KMS e restauração integral de backups (AT-07/26).
 - MFA/configuração e comprometimento do IdP (AT-17/27).

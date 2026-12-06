@@ -1,0 +1,21 @@
+PASS publisher writes and confirms checkpoint in Supabase and MinIO (sequence 2, last_id 4470)
+PASS publisher extends to the next sequence (3)
+PASS independent monitor verifies the latest dual checkpoint
+PASS Supabase and MinIO hold byte-identical checkpoint bytes
+PASS Supabase denies uploader overwrite (upsert) of an existing checkpoint (HTTP 400)
+PASS Supabase denies uploader update (PUT) of an existing checkpoint (HTTP 400)
+PASS Supabase denies uploader delete of an existing checkpoint (HTTP 400)
+PASS Supabase denies confirm identity insert of a new object (HTTP 400)
+PASS Supabase denies verifier identity insert of a new object (HTTP 400)
+PASS Supabase bulk delete by the uploader removes nothing (HTTP 200)
+PASS checkpoint bytes unchanged after the denied writes
+PASS control: the live rows verify against the dual checkpoint
+PASS monitor reports an edited anchored record: audit chain is invalid: record content does not match its hash (modified record)
+PASS monitor reports a missing middle record: number of records up to the checkpoint changed
+PASS monitor reports reordered records: audit chain is invalid: record is not linked to the previous one (deleted or inserted record)
+PASS monitor reports a truncated anchored tail: record 4470 covered by the checkpoint is missing (truncated log)
+PASS AT-12 replay of the older checkpoint after the newer one was observed is refused: checkpoint sequence is older than the independently trusted reference
+PASS a checkpoint from another signer is refused: Latest external checkpoint is absent or different.
+PASS an absent checkpoint is reported, not certified: Checkpoint readback unavailable.
+
+DUAL CHECKPOINT RESULT: 19/19 checks passed

@@ -20,8 +20,7 @@
 
 | Outcome | Attacks |
 | --- | --- |
-| Passed in the executed scenario | AT-01, 02, 03, 04, 05, 06, 09, 10, 11, 15, 16, 20, 21, 24, 25, 26 |
-| Mitigated; evidence partial | AT-08, 12 (live checkpoint publication pending) |
+| Passed in the executed scenario | AT-01, 02, 03, 04, 05, 06, 08, 09, 10, 11, 12, 15, 16, 20, 21, 24, 25, 26 |
 | Accepted limit | AT-07, 13, 14, 18, 19, 22, 23 |
 | External dependency | AT-17, 27 (identity provider) |
 
@@ -380,7 +379,7 @@ The [attack-to-control and test matrix](../04-validation-plan/REPORT.md#43-threa
  
 **Attack and impact.** There are two paths. **(a) The log:** the attacker edits a record, deletes an event in the middle, reorders, truncates the end, or rewrites the whole chain in an internally consistent way (and, if they control the local key, re-signs it). A later inconsistency, gap or reordering breaks the local chain, but a complete replacement or a truncated prefix can still verify locally. **(b) The checkpoints:** a privileged store administrator removes or withholds the reference, or a compromised signer issues apparently valid but conflicting commitments, which forms a fork when different verifiers are shown different histories. The result is operations with no trace, or with a false one.
  
-**Status and mitigation.** The mitigation is a SHA-256 chain, signed ECDSA checkpoints, an insert-only writer, and an independent verifier with the last observation kept outside the application's domain. In a throwaway environment, editing record 2 and deleting record 3 were detected, with the record identified by name, and reordering and a fork diverging after the anchor were rejected against the signed checkpoint. Insert-only Supabase permissions and MinIO Object Lock were tested separately. T15 separates a gap in the middle, a missing anchored tail, reordering and a full rewrite. **Missing:** automatic checkpoint publication and a test with the latest commitment kept outside the system. The implemented formula (`H_i = SHA-256(H_{i-1} || R_i)`) also differs from the DEC-06 design formula, which adds the sequence number and RFC 8785 canonicalisation.
+**Status and mitigation.** The mitigation is a SHA-256 chain, signed ECDSA checkpoints, an insert-only writer, and an independent verifier with the last observation kept outside the application's domain. In a throwaway environment, editing record 2 and deleting record 3 were detected, with the record identified by name, and reordering and a fork diverging after the anchor were rejected against the signed checkpoint. Insert-only Supabase permissions and MinIO Object Lock were tested separately. T15 separates a gap in the middle, a missing anchored tail, reordering and a full rewrite. On 2026-12-06 the real publisher and monitor ran against hosted Supabase and MinIO Object Lock with separate uploader, confirmation and independent verifier identities; tampered, truncated and replayed history was reported (Deliverable 4, T15). **Missing:** scheduled deployment of the jobs; events after the last checkpoint stay unanchored until the next publication. The implemented formula (`H_i = SHA-256(H_{i-1} || R_i)`) also differs from the DEC-06 design formula, which adds the sequence number and RFC 8785 canonicalisation.
  
 **Residual risk.** The stretch after the last confirmed checkpoint can be truncated, and events that were never emitted leave no trace. External administrators can impair availability. Verification with only a newly supplied key or history has weaker assurance, and if every known reference is lost, or verifiers never exchange observations, forgery or equivocation can go undetected. Compromising both domains together weakens verification. The guarantee is evidence of tampering, not absolute immutability.
  
@@ -784,7 +783,6 @@ Our main finding is that the cryptographic mechanisms withstand the adversaries 
 | Outcome | Attacks | Basis |
 | --- | --- | --- |
 | Passed in the executed scenario | AT-01, 02, 03, 04, 05, 06, 09, 10, 11, 15, 16, 20, 21, 24, 25, 26 | Probes, browser runs, disposable-service E2E and fault injection in Deliverable 4. Each pass covers the scenario tested, not every variant. |
-| Mitigated; evidence partial | AT-08, 12 | Live dual checkpoint publication with independent Supabase identities has not been run; rollback detection depends on it. |
 | Accepted limit | AT-07, 13, 14, 18, 19, 22, 23 | Outside what this design can prevent. AT-07 was demonstrated: restoring a pre-deletion KMS snapshot brings the deleted KE back. |
 | External dependency | AT-17, 27 | Depends on the IdP's MFA policy and integrity. |
  
