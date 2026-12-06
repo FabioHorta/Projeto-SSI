@@ -136,125 +136,135 @@ Quoted prompts below come from the available user conversation or dated records.
 
 ### 4.8 Benedita — Architectural design and decision review
 
-This section documents the main interactions between Benedita and ChatGPT that influenced DEC-01 to DEC-07. Introductory requests, flow descriptions, diagram reviews and repeated questions were excluded. The ten interactions were recovered retrospectively from the history supplied by Benedita. They include interactions from 19 November 2026, before the implementation records described in §1 began, and are not presented as records written contemporaneously with the implementation.
+This section documents the main interactions between Benedita and ChatGPT that influenced DEC-01 to DEC-07. Introductory requests, flow descriptions, diagram reviews and repeated questions were excluded. The eleven entries cover twelve interactions recovered retrospectively from the history supplied by Benedita; the first entry consolidates two related interactions. They include interactions from 19 November 2026, before the implementation records described in §1 began, and are not presented as records written contemporaneously with the implementation.
 
-The prompts use the professional wording prepared for this selection and are not represented as verbatim transcripts of the historical messages. The AI responses are retrospective summaries of interactions present in the exported history, prepared with AI assistance; the original responses remain in the source archive. The critical discussion was prepared separately with AI assistance from the consolidated decisions and sprint notes. Benedita confirmed the selection and the original six architectural dispositions, then re-reviewed the architecture and added the no-escrow disposition R07. Dates and original identifiers allow each historical interaction to be located in the private source archive supplied for this report.
+The prompts use the professional wording prepared for this selection and are not represented as verbatim transcripts of the historical messages. The AI responses are retrospective summaries of interactions present in the exported history, prepared with AI assistance; the original responses remain in the source archive. The critical discussion was prepared separately with AI assistance from the consolidated decisions and sprint notes. Benedita confirmed the selection and the original six architectural dispositions, then re-reviewed the architecture and added the no-escrow disposition R07. Where supplied, dates and original identifiers allow the historical interactions to be located in the private source archive used for this report; no date or identifier was provided for the first consolidated entry.
 
-#### 4.8.1 P006 — Rationale for AES-256-GCM
+#### 4.8.1 — Initial scope analysis and deliverable structure
+
+**Prompt (professional wording consolidating two interactions):**
+
+> Com base no enunciado apresentado, quais são os objetivos do projeto “Perdeu-se na Cloud”, que funcionalidades e mecanismos de segurança devem ser considerados e, tendo em conta os cinco entregáveis, como deve ser estruturado o trabalho?
+
+**AI response — summary:** the AI interpreted the proposal as a secure cloud file-storage and sharing system for an intelligence agency. It identified five objectives: encrypted file storage and exchange, cryptographic deletion, collective opening subject to a participant threshold, unified authentication with a traceable identity, and verifiable auditing. It suggested AES-256-GCM, crypto-shredding, Shamir's Secret Sharing, OpenID Connect with Keycloak, cryptographic pseudonyms, and hash-chained logs with digital signatures and external anchoring. Its initial technology proposal was React, FastAPI, PostgreSQL, MinIO and Docker Compose. It also noted the ambiguity of the expression “less than or equal to”. After receiving section 1.3 of the assignment, it distinguished the five deliverables: technical description, requirements and threats, justified security mechanisms, validation plan, and a critical record of AI use. It observed that the supplied text did not explicitly require a functional application.
+
+**Critical discussion and decision impact:** the interaction provided the starting point for delimiting the scope of the work and organising the analysis of the requirements, later identified as R-A to R-E. The technologies mentioned were proposals, not requirements imposed by the assignment or final decisions. The team adopted JavaScript without React and Authentik instead of Keycloak; the interpretation of the Shamir threshold required clarification from the lecturer. The audit proposal was also refined to distinguish tamper detection from absolute immutability. The practical implementation was adopted as a proof of concept and a source of evidence, without replacing the five deliverables. This entry consolidates two real interactions in professional wording; it neither reproduces the assignment in full nor constitutes a verbatim transcript of the AI response.
+
+#### 4.8.2 P006 — Rationale for AES-256-GCM
 
 Date: 2026-11-19 18:57; original ID: `975fae7a-443c-4ac9-b36b-05ad178db37c`
 
 **Prompt (professional wording):**
 
-> What is the rationale for choosing AES-256-GCM instead of other encryption algorithms?
+> Qual é a justificação para escolher AES-256-GCM em vez de outros algoritmos de cifragem?
 
 **AI response — summary:** the AI recommended AES-256-GCM because it combines confidentiality and integrity in one operation, unlike CBC and CTR, which require an additional authentication mechanism. It highlighted support in the Web Crypto API and recognised ChaCha20-Poly1305 as a valid alternative. It proposed an independent key for each file and a random 96-bit nonce, warning that a nonce must never be reused with the same key.
 
 **Critical discussion and decision impact:** AES-GCM addresses content confidentiality and integrity and is compatible with browser-side encryption. Its protection still depends on correct nonce management, and it does not replace signed manifests that bind an operation to an identity. This interaction informed DEC-01.
 
-#### 4.8.2 P015 — Why RSA-OAEP with SHA-256
+#### 4.8.3 P015 — Why RSA-OAEP with SHA-256
 
 Date: 2026-11-19 20:19; original ID: `06a4f5e9-9432-48b5-b76c-b9fccc7e095a`
 
 **Prompt (professional wording):**
 
-> Why was RSA-OAEP with SHA-256 chosen instead of other alternatives for protecting keys?
+> Porque foi escolhido RSA-OAEP com SHA-256, em vez de outras alternativas, para proteger as chaves?
 
 **AI response — summary:** the AI proposed RSA-OAEP with SHA-256 to protect the AES key using the recipient's public key. It explained that OAEP introduces randomised encoding and that SHA-256 is used by the scheme's hashing operations, including MGF1, rather than encrypting the key directly. The recommendation was based on its security properties and Web Crypto API compatibility.
 
 **Critical discussion and decision impact:** RSA-OAEP with SHA-256 protects the DEK for a recipient; it does not replace symmetric content encryption. The consolidated architecture uses 3072-bit RSA. The protection and authenticity of public keys remain relevant assumptions in DEC-02.
 
-#### 4.8.3 P029 — Analysis of the “less than or equal to” ambiguity
+#### 4.8.4 P029 — Analysis of the “less than or equal to” ambiguity
 
 Date: 2026-11-19 22:37; original ID: `310bddb0-8219-43e9-acc7-9d76b911d41c`
 
 **Prompt (professional wording):**
 
-> The assignment also asks for file-sharing mechanisms in which a file can only be opened when a number of users less than or equal to a predefined value is gathered. Why is this wording ambiguous?
+> O enunciado também solicita mecanismos de partilha de ficheiros nos quais um ficheiro apenas possa ser aberto quando se reunir um número de utilizadores inferior ou igual a um valor predefinido. Porque é que esta formulação é ambígua?
 
 **AI response — summary:** the AI identified a conflict between “less than or equal to”, which expresses a maximum, and the collaboration requirement implied by the assignment. It explained that Shamir's Secret Sharing uses a minimum threshold and distinguished the number of authorised recipients from the number of participants required to open a file. It recommended obtaining clarification from the lecturer rather than assuming the intended meaning.
 
 **Critical discussion and decision impact:** the analysis exposed an incompatibility between Shamir's minimum threshold and the literal assignment wording. The choice should not have been consolidated before lecturer clarification: limiting the number of recipients is not equivalent to requiring a minimum number of collaborators.
 
-#### 4.8.4 P047 — Formal clarification from the lecturer
+#### 4.8.5 P047 — Formal clarification from the lecturer
 
 Date of the AI interaction: 2026-11-20 15:07; original ID: `fab13294-2ac8-4ba9-ae81-3381e109082f`.
 
 **Prompt (professional wording):**
 
-> The intention is to require a minimum number of users to open the file and, in fact, to use Shamir's Secret Sharing for this purpose. The sentence should be read in the opposite direction: “greater than or equal to a predefined value”. The value may be predefined by the system or by the users. This was the lecturer's response to the ambiguity that was identified.
+> A intenção é exigir um número mínimo de utilizadores para abrir o ficheiro e, de facto, utilizar Shamir's Secret Sharing para esse efeito. A frase deve ser interpretada no sentido contrário: “superior ou igual a um valor predefinido”. O valor pode ser predefinido pelo sistema ou pelos utilizadores. Esta foi a resposta do docente à ambiguidade identificada.
 
 **AI response — summary:** the AI interpreted the clarification as confirmation of a configurable minimum threshold and the use of Shamir's Secret Sharing. It warned that alternative individual DEK-recovery paths, including a copy wrapped only for the owner, would have to be removed. It also recognised that Shamir does not prevent a participant from retaining a reconstructed key or decrypted file after a legitimate collective opening.
 
 **Critical discussion and decision impact:** the clarification confirmed a minimum threshold and the use of Shamir. The adopted design requires at least `k` valid, distinct shares and must not expose a complete DEK that one user can recover independently. Collective opening cannot prevent a recipient from retaining a key that has already been legitimately reconstructed.
 
-#### 4.8.5 P042 — Deleting key copies from backups
+#### 4.8.6 P042 — Deleting key copies from backups
 
 Date: 2026-11-20 10:19; original ID: `9b499f78-7c73-424b-a9ea-fde0d397ab66`
 
 **Prompt (professional wording):**
 
-> What procedure should be used to eliminate key copies present in PostgreSQL backups? Deleting a database row does not guarantee that its bytes immediately disappear from disk. For a strong crypto-shredding claim, key management must support effective destruction rather than relying only on SQL `DELETE`. What solution do you propose?
+> Que procedimento deve ser utilizado para eliminar as cópias das chaves presentes nas cópias de segurança do PostgreSQL? Eliminar uma linha da base de dados não garante que os respetivos bytes desapareçam imediatamente do disco. Para sustentar uma afirmação forte de crypto-shredding, a gestão de chaves deve permitir a destruição efetiva, em vez de depender apenas de `DELETE` em SQL. Que solução propões?
 
 **AI response — summary:** the AI explained that a PostgreSQL `DELETE` does not necessarily remove copies from backups and WAL files. It proposed protecting the RSA-wrapped material with an independent per-file deletion key (KE). The guarantee depends on effective KE destruction, the absence of recoverable KE copies, and the prior non-retention of the DEK, the wrapper without the outer protection layer, or the decrypted file.
 
 **Critical discussion and decision impact:** deleting SQL records alone does not establish irrecoverability. An outer layer protected by an independent per-file KE limits recovery from system-controlled backups, provided that the KE is actually destroyed.
 
-#### 4.8.6 P132 — Assessment of OpenBao Transit
+#### 4.8.7 P132 — Assessment of OpenBao Transit
 
 Date: 2026-11-21 19:18; original ID: `13613740-bbeb-4694-b804-278113e1acd4`
 
 **Prompt (professional wording):**
 
-> Is OpenBao suitable for this project, and why?
+> O OpenBao é adequado para este projeto? Porquê?
 
 **AI response — summary:** the AI recommended OpenBao Transit to manage deletion keys instead of building a custom KMS. It proposed a non-exportable KE for each file, distinct permissions for key use and destruction, and deletion and backup-restore tests. It explained that the service removes the outer protection layer without receiving a plaintext DEK or Shamir share. The recommendation remained conditional on validation of KMS behaviour and its backup policy.
 
 **Critical discussion and decision impact:** OpenBao Transit implements a separation between client-side DEK protection and KE management. The decision depends on restricted deletion permissions and the KMS backup policy. The tests suggested in the response were proposals, not executed results.
 
-#### 4.8.7 P045 — Alternatives to Keycloak
+#### 4.8.8 P045 — Alternatives to Keycloak
 
 Date: 2026-11-20 10:39; original ID: `3623ff69-9b55-480f-82f6-4434ca82cd35`
 
 **Prompt (professional wording):**
 
-> Which alternatives to Keycloak could implement the authentication required by the project?
+> Que alternativas ao Keycloak poderiam implementar a autenticação exigida pelo projeto?
 
 **AI response — summary:** the AI proposed OIDC Authorization Code with PKCE independently of the identity-provider product. It suggested comparing Keycloak and Authentik on integration, security and maintenance in a self-hosted environment and expressed a conditional initial preference for Authentik. It noted that the signature-based pseudonymous mechanism could remain separate and that easier configuration would not by itself demonstrate greater security.
 
 **Critical discussion and decision impact:** unified authentication does not require one specific product. The architecture adopted Authentik with OIDC while keeping a separate pseudonymous identity model. Ease of installation does not demonstrate security superiority over Keycloak.
 
-#### 4.8.8 P121 — Anonymity or pseudonymity
+#### 4.8.9 P121 — Anonymity or pseudonymity
 
 Date: 2026-11-21 18:24; original ID: `e40f4fb8-84e1-487e-873b-58399bcddb75`
 
 **Prompt (professional wording):**
 
-> Does the assignment require anonymity or pseudonymity, and how should that distinction be interpreted?
+> O enunciado exige anonimato ou pseudonimato e como deve ser interpretada essa distinção?
 
 **AI response — summary:** the AI distinguished the anonymity named in the assignment from the pseudonymity proposed by the architecture. It explained that a persistent digital identity can associate operations with the same actor without directly revealing a civil identity. It recognised this as one possible interpretation of the combined anonymity and traceability requirements, but not necessarily one that satisfies every interpretation of the requirement.
 
 **Critical discussion and decision impact:** pseudonymity can link operations to the same technical identity without necessarily collecting the person's civil identity. It is not network anonymity. The design must state this interpretation explicitly and must not claim that every possible reading of the requirement was confirmed by the lecturer. Benedita confirmed this interpretation and rejected civil-identity escrow, including threshold escrow; the resulting R07 disposition is recorded in §5.1.
 
-#### 4.8.9 P138 — Supabase Storage as an external alternative
+#### 4.8.10 P138 — Supabase Storage as an external alternative
 
 Date: 2026-11-21 19:31; original ID: `23cd045a-85ef-47cc-9f22-90b8f245acef`
 
 **Prompt (professional wording):**
 
-> We intend to use an external bucket for audit checkpoints. Can Supabase Storage be considered?
+> Pretendemos utilizar um bucket externo para os checkpoints de auditoria. O Supabase Storage pode ser considerado?
 
 **AI response — summary:** the AI considered Supabase Storage viable for external checkpoint storage but, based on the documentation consulted at the time, identified the absence of S3 Object Lock and the versioning required by that mechanism. It preferred Amazon S3 with Object Lock for immutable retention. It accepted Supabase as a demonstration alternative with ECDSA signatures, unique object names and restricted permissions, without attributing immutable-storage guarantees to it.
 
 **Critical discussion and decision impact:** the answer distinguished external storage from immutable retention. The group architecture uses Supabase for signed checkpoints, with restricted write credentials and independent administration, instead of the AI's preferred S3 Object Lock alternative. The goal is to detect tampering, not to claim absolute immutability. Administrative independence and the inability of the service credentials to alter or delete checkpoints must be verified. External-service availability and the interval between checkpoints also bound the protection.
 
-#### 4.8.10 P056 — DEC-01 to DEC-07 synthesis and selection criteria
+#### 4.8.11 P056 — DEC-01 to DEC-07 synthesis and selection criteria
 
 Date: 2026-11-21 00:37; original ID: `225fc65c-5cec-4feb-9519-5b43dd1ee970`
 
 **Prompt (professional wording):**
 
-> Which technological and architectural choices are most suitable for the project, and what is the rationale for each one?
+> Que escolhas tecnológicas e arquiteturais são mais adequadas para o projeto e qual é a justificação para cada uma?
 
 **AI response — summary:** the AI recommended AES-GCM with AAD bound to the file identifier and format version; RSA-OAEP with SHA-256 and 3072-bit keys; and PBKDF2-HMAC-SHA-256 with 600,000 iterations as a reference parameter requiring validation. It reinforced the absence of individual DEK recovery for collective files, limited deletion claims to system-controlled data and backups, and suggested Authentik for OIDC. It proposed pseudonymous traceability, SHA-256 hash chains, ECDSA P-256-signed checkpoints, and Docker-internal network isolation for PostgreSQL and object storage.
 
