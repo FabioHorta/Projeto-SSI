@@ -18,6 +18,8 @@ x-authentik: &authentik
     # Empty without .env.auth (from infra/setup-auth.py): Authentik and its database then refuse to start.
     AUTHENTIK_POSTGRESQL__PASSWORD: ${AUTHENTIK_DB_PASSWORD:-}
     AUTHENTIK_SECRET_KEY: ${AUTHENTIK_SECRET_KEY:-}
+    # demo.py serves Authentik under https://localhost:18443/identity/; "/" is Authentik's default.
+    AUTHENTIK_WEB__PATH: ${AUTHENTIK_WEB__PATH:-/}
   depends_on:
     authentik-db:
       condition: service_healthy
