@@ -19,7 +19,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 SOURCES = ROOT / "docs" / "deliverables"
 BUILD, OUT, FIGURES = HERE / "build", HERE / "out", HERE / "figures"
-OVERLEAF = HERE / "overleaf"
+OVERLEAF = BUILD / "overleaf"
 TEX_IMAGE = "texlive/texlive:latest-medium"
 MERMAID_IMAGE = "minlag/mermaid-cli:11.4.2"
 
@@ -339,7 +339,7 @@ def overleaf(texts):
         "Edits made in Overleaf are not copied back: change docs/deliverables/*/REPORT.md and regenerate,\n"
         "or tell the team which text you changed.\n", encoding="utf-8")
     archive = shutil.make_archive(str(HERE / "overleaf"), "zip", OVERLEAF)
-    print(f"  {Path(archive).relative_to(HERE).as_posix()} (and overleaf/)")
+    print(f"  {Path(archive).relative_to(HERE).as_posix()}")
 
 
 def main(argv):
