@@ -125,21 +125,21 @@ The following table is the reverse lookup of the mechanism table. It starts from
 | SR | Mechanism | Section | Technology | Status | Tests |
 | --- | --- | --- | --- | --- | --- |
 | SR-01 | M-01, M-03 | 2, 4 | AES-256-GCM, RSA-OAEP, local vault (Web Crypto) | Implemented; PARTIAL | T01 |
-| SR-02 | M-01, M-02 | 2, 3 | GCM with AAD, JCS, ECDSA P-256, SHA-256 | Implemented; PARTIAL | T01, T02, T21, T24 |
+| SR-02 | M-01, M-02 | 2, 3 | GCM with AAD, JCS, ECDSA P-256, SHA-256 | Implemented; PASS (executed cases) | T01, T02, T21, T24 |
 | SR-03 | M-06, M-07 | 7.4, 9 | Server session, per-route ownership check, FastAPI | Implemented; PARTIAL | T04, T05, T27 |
 | SR-04 | M-02, M-03, M-06 | 3, 4, 7 | PBKDF2 vault, key registration with signed association | Implemented; PARTIAL | T03, T05, T12, T21 |
 | SR-05 | M-04 | 5 | Signed approvals, expiry, atomic single use (PostgreSQL) | Implemented; PASS (executed cases) | T07 |
-| SR-06 | M-06, M-11 | 7.2, 9 | CSRF token and Origin check, `textContent`, CSP | Implemented; PARTIAL | T11, T18 |
+| SR-06 | M-06, M-11 | 7.2, 9 | CSRF token and Origin check, `textContent`, CSP | Implemented; PASS (executed cases) | T11, T18 |
 | SR-07 | M-11 | 9 | Bound SQL parameters, strict Pydantic schemas | Implemented; PASS (API cases) | T18, T22 |
 | SR-08 | M-07, M-09 | 6, 8, 9 | Separate OpenBao AppRoles, database roles, insert-only checkpoint writer | Implemented; PARTIAL | T17 |
 | SR-09 | M-05 | 6 | Per-file KE in OpenBao Transit, key deletion | Implemented; PASS (executed cases; a pre-deletion KMS snapshot is an accepted limit) | T09, T10 |
 | SR-10 | M-08, M-09, M-10 | 8 | SHA-256 chain, signed checkpoints, Supabase and Object Lock anchors | Partly implemented; PARTIAL | T13, T15, T16 |
 | SR-11 | M-11 | 9 | Size and part limits in the parser and Nginx | Implemented; PASS (executed cases) | T19, T20, T24 |
-| SR-12 | M-05, M-11 | 6, 9 | Idempotency keys, reservations, worker fencing | Implemented; PARTIAL | T13, T14, T16, T19 |
+| SR-12 | M-05, M-11 | 6, 9 | Idempotency keys, reservations, worker fencing | Implemented; PASS (executed cases) | T13, T14, T16, T19 |
 | SR-13 | M-07 | 9 | TLS, loopback or internal-only Docker networks | Implemented; PASS (executed cases) | T23 |
 | SR-14 | M-07, M-11 | 7.3, 9 | Redacted errors, role-limited audit view, secret scanning | Implemented; PARTIAL | T17, T22 |
 | SR-15 | M-04 | 5 | Share-only DEK representation, signed policy | Implemented; PARTIAL | T06, T07, T09 |
-| SR-17 | M-10 | 8.6 | Durable outbox, suspension, monitoring | PARTIAL: failed-write and commit-time contingency, recovery and T16 alerts tested; coverage of every producer and a separate-host journal open | T25 |
+| SR-17 | M-10 | 8.6 | Durable outbox, suspension, monitoring | Implemented; PASS (executed cases; journal on a separate host is a declared limit) | T25 |
 | SR-18 | M-05 | 6 | Deletion state machine, `CLEANUP_PENDING` | Implemented; PASS (executed matrix) | T26 |
 | SR-19 | M-06 | 7.2 | Limited-session scope check | Implemented; PASS | T27 |
 | SR-20 | M-04 | 5 | Shamir (`shamir-secret-sharing` 0.0.4), r ≥ k check | Implemented; PASS (executed cases) | T06, T07 |

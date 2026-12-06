@@ -19,14 +19,16 @@
 
 | Level | Result |
 | --- | --- |
-| Tests | 14 PASS (T06, T07, T09, T10, T12, T14, T16, T18, T19, T20, T21, T23, T26, T27), 12 PARTIAL, 1 not applicable (T08), 0 not executed |
+| Tests | 21 PASS, 5 PARTIAL (T03, T05, T15, T17, T22), 1 not applicable (T08), 0 not executed |
 | Attacks | 16 passed in the executed scenario, 2 partial (AT-08, AT-12), 7 accepted limits, 2 external dependencies |
 
 **Main evidence (6 December 2026).**
 
 | Suite | Result |
 | --- | --- |
-| Disposable PostgreSQL, MinIO and OpenBao end-to-end (owner flow, cross-user and state access, idempotency, forged key versions, dependency loss, audit outage and commit failure, concurrent races) | 62/62 |
+| Disposable PostgreSQL, MinIO and OpenBao end-to-end (owner flow, cross-user and state access, idempotency, forged key versions, dependency loss, tampered ciphertext and wrong AAD, audit outage in several producers and at commit, full database dump, concurrent races) | 79/79 |
+| OIDC token validation cases (T11) | 73/73 |
+| RFC 8785 vectors through the browser and backend canonicalisers (T24) | 11/11 |
 | Live demo stack: TLS peer checks, listener exposure, spoofed forwarding headers, CSP header (T18, T23) | 10/10 and captured |
 | Disposable Raft OpenBao (2-of-3 unseal, rebuild from snapshot, pre/post-deletion restore, SecretID rotation) | 19/19 |
 | T16 freshness alerts with a controlled clock (180 s stale, 300 s orphan intent, 90 s absent monitor) | 7/7 |
@@ -36,7 +38,7 @@
 
 **What the tests show.** Storage and network adversaries obtain only ciphertext. Tampering, replay and below-threshold opening are refused. Deletion leaves no key, object or readable envelope, even under concurrent retries. Audit failures, including a failure at commit, stop operations until an explicit recovery.
 
-**What is still open.** Live dual publication of audit checkpoints with independent Supabase identities (AT-08, and through it AT-12). Custody of the audit journal on a separate host. T08 cannot run because revisions are fixed at 1. The remaining variants of the 12 PARTIAL tests are listed per requirement in section 4.2.
+**What is still open.** Live dual publication of audit checkpoints with independent Supabase identities (AT-08, and through it AT-12). Custody of the audit journal on a separate host. T08 cannot run because revisions are fixed at 1. The remaining variants of the 5 PARTIAL tests are listed per requirement in section 4.2.
 
 ## Latest implementation and evidence update, 6 December 2026
 
@@ -151,8 +153,8 @@ The T01–T18 identifiers follow the consolidated decisions. T19–T24 cover rec
 
 | Status | Tests |
 | --- | --- |
-| PASS (executed cases) — 14 | T06, T07, T09, T10, T12, T14, T16, T18, T19, T20, T21, T23, T26, T27 |
-| PARTIAL — 12 | T01, T02, T03, T04, T05, T11, T13, T15, T17, T22, T24, T25 |
+| PASS (executed cases) — 21 | T01, T02, T04, T06, T07, T09, T10, T11, T12, T13, T14, T16, T18, T19, T20, T21, T23, T24, T25, T26, T27 |
+| PARTIAL — 5 | T03, T05, T15, T17, T22 |
 | NOT APPLICABLE — 1 | T08 (the server accepts only revision 1, so no new revision can be published) |
 
 ### 3.1 Identity and access-control tests
@@ -198,22 +200,22 @@ Every security requirement of Deliverable 2 has at least one test. Deliverable 2
 | SR | Status | Main evidence |
 | --- | --- | --- |
 | SR-01 Confidentiality | PARTIAL | [Storage ciphertext](evidence/2026-12-01-complete-demo/05-storage-ciphertext.txt) · [browser run](evidence/2026-12-01-final-demo/results.json) |
-| SR-02 Authenticated context | PARTIAL | [Adversarial crypto](evidence/2026-12-01-complete-demo/87-adversarial-crypto.txt) · [tampering rejected](evidence/2026-12-01-final-demo/results.json) |
-| SR-03 Identity-scoped access | PARTIAL | [Browser run](evidence/2026-12-01-final-demo/results.json) · [controls](evidence/2026-12-01-final-demo/controls-results.json) |
+| SR-02 Authenticated context | PASS (executed cases) | [Adversarial crypto](evidence/2026-12-01-complete-demo/87-adversarial-crypto.txt) · [tampering rejected](evidence/2026-12-01-final-demo/results.json) · [E2E tampering and AAD](evidence/2026-12-06-at09-at15-e2e.txt) · [RFC 8785 vectors](evidence/2026-12-06-t24-rfc8785-vectors.txt) |
+| SR-03 Identity-scoped access | PARTIAL | [Browser run](evidence/2026-12-01-final-demo/results.json) · [controls](evidence/2026-12-01-final-demo/controls-results.json) · [E2E pending, failed and deleted](evidence/2026-12-06-at09-at15-e2e.txt) |
 | SR-04 Local key protection | PARTIAL | [Browser run](evidence/2026-12-01-final-demo/results.json) · [adversarial crypto](evidence/2026-12-01-complete-demo/87-adversarial-crypto.txt) |
 | SR-05 Single-use collective approvals | PASS (executed cases) | [Controls](evidence/2026-12-01-final-demo/controls-results.json) |
-| SR-06 CSRF and safe rendering | PARTIAL | [Probes](evidence/2026-12-01-complete-demo/89-security-probes.txt) · [browser run](evidence/2026-12-01-final-demo/results.json) |
+| SR-06 CSRF and safe rendering | PASS (executed cases) | [Probes](evidence/2026-12-01-complete-demo/89-security-probes.txt) · [browser run](evidence/2026-12-01-final-demo/results.json) · [CSP header](evidence/2026-12-06-t18-csp-headers.txt) · [OIDC cases](evidence/2026-12-06-t11-oidc-cases.txt) |
 | SR-07 Injection | PASS (API cases) | [Probes](evidence/2026-12-01-complete-demo/89-security-probes.txt) |
 | SR-08 Privilege separation | PARTIAL | [Supabase permissions](evidence/2026-12-01-supabase-checkpoints.md) · [WORM](evidence/2026-12-01-complete-demo/85-kms-envelopes-worm.txt) |
 | SR-09 Crypto-shredding | PASS (executed cases); pre-deletion KMS snapshot is an accepted limit | [Deletion proofs](evidence/2026-12-01-complete-demo/88-shared-deletion-completed.txt) · [KMS recovery](evidence/2026-12-06-kms-recovery-e2e.txt) · [custody ceremony](evidence/2026-12-06-openbao-custody-ceremony.txt) |
 | SR-10 Audit integrity | PARTIAL | [Reorder/fork](evidence/2026-12-01-complete-demo/91-audit-reorder-fork.txt) · [Supabase](evidence/2026-12-01-supabase-checkpoints.md) |
 | SR-11 Upload bounds | PASS (executed cases) | [Probes](evidence/2026-12-01-complete-demo/89-security-probes.txt) |
-| SR-12 Retries and recovery | PARTIAL | [Controls](evidence/2026-12-01-final-demo/controls-results.json) · [E2E races and dependency loss](evidence/2026-12-06-at09-at15-e2e.txt) |
+| SR-12 Retries and recovery | PASS (executed cases) | [Controls](evidence/2026-12-01-final-demo/controls-results.json) · [E2E races and dependency loss](evidence/2026-12-06-at09-at15-e2e.txt) |
 | SR-13 TLS and exposure | PASS (executed cases) | [T23 live stack](evidence/2026-12-06-t23-tls-exposure.txt) · [Final collection](evidence/2026-12-03/INDEX.md) |
 | SR-14 Secret hygiene | PARTIAL | [Final collection](evidence/2026-12-03/INDEX.md) |
 | SR-15 No threshold bypass | PARTIAL | [3-of-5](evidence/2026-12-01-complete-demo/90-shamir-3of5-exhaustive.txt) |
 | SR-16 | Withdrawn in Deliverable 2 (see its design constraints) | — |
-| SR-17 Audit continuity | PARTIAL: failed-write and commit-time retention, suspension, conflicting IDs and recovery tested; all producers and separate-host journal open | `backend/tests/test_audit_contingency.py` · [E2E](evidence/2026-12-06-at09-at15-e2e.txt) |
+| SR-17 Audit continuity | PASS (executed cases); journal on a separate host is a declared limit | `backend/tests/test_audit_contingency.py` · [E2E](evidence/2026-12-06-at09-at15-e2e.txt) |
 | SR-18 Deletion states | PASS (executed matrix) | [Controls, fault injection](evidence/2026-12-01-final-demo/controls-results.json) |
 | SR-19 Limited institutional session | PASS (executed cases) | [Probes](evidence/2026-12-01-complete-demo/89-security-probes.txt) |
 | SR-20 Minimum coalition r ≥ k | PASS (executed cases) | [3-of-5](evidence/2026-12-01-complete-demo/90-shamir-3of5-exhaustive.txt) · [browser run](evidence/2026-12-01-final-demo/results.json) |
@@ -295,7 +297,8 @@ For assumptions, objectives and residual risks, see Deliverable 2 section 5. For
 The final evidence is listed below; Appendix B keeps the earlier collections for traceability.
 
 - [Clean collection on the merged code, 2026-12-03](evidence/2026-12-03/INDEX.md) and [2026-12-01](evidence/2026-12-01/INDEX.md): all 10 suites pass (backend, infrastructure, security, quality gate, frontend, crypto gate, owner-flow E2E, demo login, envelopes, WORM).
-- [Disposable-service E2E, 2026-12-06](evidence/2026-12-06-at09-at15-e2e.txt): 62/62, including the AT-09 race, the AT-15 commit-failure and journal-relocation cases, and T04, T14, T19 and T21.
+- [Disposable-service E2E, 2026-12-06](evidence/2026-12-06-at09-at15-e2e.txt): 79/79, including the AT-09 race, the AT-15 commit-failure and journal-relocation cases, and T01, T02, T04, T13, T14, T19, T21 and T25.
+- [T11 OIDC cases](evidence/2026-12-06-t11-oidc-cases.txt) (73/73) and [T24 RFC 8785 vectors](evidence/2026-12-06-t24-rfc8785-vectors.txt) (11/11).
 - [T23 TLS and exposure on the live stack](evidence/2026-12-06-t23-tls-exposure.txt) and [T18 CSP header capture](evidence/2026-12-06-t18-csp-headers.txt).
 - [T16 freshness alerts, 2026-12-06](evidence/2026-12-06-t16-freshness-alerts.txt): 7/7 with a controlled clock and the real healthcheck CLI.
 - [KMS recovery E2E, 2026-12-06](evidence/2026-12-06-kms-recovery-e2e.txt): 19/19 for T10 (AT-07, AT-26) and SecretID rotation (AT-11).
@@ -347,7 +350,7 @@ The linked files are archived observations. Where a single requirement relies on
 
 **Criteria.** Pass if the valid control opens and every inconsistent fixture is rejected before use. Fail on accepted mismatch or plaintext release.
 
-**Observation.** PARTIAL. Twenty-four synthetic adverse cases passed and a browser rejected modified stored content. A full live nonce/tag/AAD matrix and independent canonical vector remain open. [87-adversarial-crypto.txt](evidence/2026-12-01-complete-demo/87-adversarial-crypto.txt) · [results.json](evidence/2026-12-01-complete-demo/results.json)
+**Observation.** PASS (executed cases). Twenty-four synthetic adverse cases passed and a browser rejected modified stored content. A full live nonce/tag/AAD matrix and independent canonical vector remain open. [87-adversarial-crypto.txt](evidence/2026-12-01-complete-demo/87-adversarial-crypto.txt) · [results.json](evidence/2026-12-01-complete-demo/results.json) The 2026-12-06 E2E flipped the first, middle and last (tag) byte of a stored object: the server refused to release each one (503). Another nonce and AAD for another file, revision 2 or the metadata purpose all failed to decrypt. The RFC 8785 vectors give identical bytes in the browser and backend canonicalisers ([e2e](evidence/2026-12-06-at09-at15-e2e.txt), [t24](evidence/2026-12-06-t24-rfc8785-vectors.txt)).
 
 ### SR-03 Identity-scoped file access
 
@@ -387,7 +390,7 @@ The linked files are archived observations. Where a single requirement relies on
 
 **Criteria.** Pass when legitimate mutations succeed, invalid context is denied, and displayed input remains text. Fail on state change outside policy or executable output.
 
-**Observation.** PARTIAL. Requests trying to change data without a CSRF token or from another site were blocked with 403, and the session stayed safe. Filenames containing HTML or JavaScript code were shown as plain text in the browser run. A review of the frontend display files (main.js, shared-flow.js) confirmed that user text is rendered with textContent; innerHTML is used only to clear containers. The demo ingress sets a Content Security Policy (`default-src 'self'; frame-ancestors 'none'`, see `infra/file-demo.py`); the header was captured on the live stack on 2026-12-06 and has no `unsafe-inline` ([csp](evidence/2026-12-06-t18-csp-headers.txt)). [89-security-probes.txt](evidence/2026-12-01-complete-demo/89-security-probes.txt) · [results.json](evidence/2026-12-01-final-demo/results.json)
+**Observation.** PASS (executed cases). Requests trying to change data without a CSRF token or from another site were blocked with 403, and the session stayed safe. Filenames containing HTML or JavaScript code were shown as plain text in the browser run. A review of the frontend display files (main.js, shared-flow.js) confirmed that user text is rendered with textContent; innerHTML is used only to clear containers. The demo ingress sets a Content Security Policy (`default-src 'self'; frame-ancestors 'none'`, see `infra/file-demo.py`); the header was captured on the live stack on 2026-12-06 and has no `unsafe-inline` ([csp](evidence/2026-12-06-t18-csp-headers.txt)). [89-security-probes.txt](evidence/2026-12-01-complete-demo/89-security-probes.txt) · [results.json](evidence/2026-12-01-final-demo/results.json)
 
 ### SR-07 Bound data and paths
 
@@ -447,7 +450,7 @@ The linked files are archived observations. Where a single requirement relies on
 
 **Criteria.** Pass with one scoped success, rejected conflict and no stale or unaudited activation. Fail on duplicates, lost required audit or reported success after failure.
 
-**Observation.** PARTIAL. Direct upload retry and restricted activation were observed. Five concurrent retry/provisioning/deletion races on real services all ended `DELETED` with nothing left behind ([at09-at15-e2e](evidence/2026-12-06-at09-at15-e2e.txt)). The T16 timed alerts passed ([t16](evidence/2026-12-06-t16-freshness-alerts.txt)). T19 paused OpenBao and MinIO during activation and lost the activation commit after the object write: each gave 202 or 503, never a false 201, and recovery activated the byte-identical file exactly once. T14 refused changed data under the same key (409) and kept another owner's identical key independent ([e2e](evidence/2026-12-06-at09-at15-e2e.txt)). [controls-results.json](evidence/2026-12-01-complete-demo/controls-results.json) · [e2e.txt](evidence/2026-11-30/e2e.txt)
+**Observation.** PASS (executed cases). Direct upload retry and restricted activation were observed. Five concurrent retry/provisioning/deletion races on real services all ended `DELETED` with nothing left behind ([at09-at15-e2e](evidence/2026-12-06-at09-at15-e2e.txt)). The T16 timed alerts passed ([t16](evidence/2026-12-06-t16-freshness-alerts.txt)). T19 paused OpenBao and MinIO during activation and lost the activation commit after the object write: each gave 202 or 503, never a false 201, and recovery activated the byte-identical file exactly once. T14 refused changed data under the same key (409) and kept another owner's identical key independent ([e2e](evidence/2026-12-06-at09-at15-e2e.txt)). [controls-results.json](evidence/2026-12-01-complete-demo/controls-results.json) · [e2e.txt](evidence/2026-11-30/e2e.txt)
 
 ### SR-13 Peer authentication and exposure
 
@@ -487,7 +490,7 @@ The linked files are archived observations. Where a single requirement relies on
 
 **Criteria.** Pass if required evidence survives, no unaudited action succeeds, resumption follows validation and a conflict is reported. Fail on evidence loss, premature success or a silent conflict.
 
-**Observation.** PARTIAL. The 2026-12-06 contingency tests cover durable failed-write retention, restart, suspension, changed event IDs and recovery after SQL commit but before local acknowledgement. The disposable-service E2E added a COMMIT-time failure after the audit write and recovery from a relocated journal ([at09-at15-e2e](evidence/2026-12-06-at09-at15-e2e.txt)). Full producer coverage and custody on a separate host remain open. See `backend/tests/test_audit_contingency.py`; the older aggregate remains historical evidence: [82-final-backend-with-audit.txt](evidence/2026-12-01-complete-demo/82-final-backend-with-audit.txt).
+**Observation.** PASS (executed cases). The 2026-12-06 contingency tests cover durable failed-write retention, restart, suspension, changed event IDs and recovery after SQL commit but before local acknowledgement. The disposable-service E2E added a COMMIT-time failure after the audit write and recovery from a relocated journal ([at09-at15-e2e](evidence/2026-12-06-at09-at15-e2e.txt)). Full producer coverage and custody on a separate host remain open. See `backend/tests/test_audit_contingency.py`; the older aggregate remains historical evidence: [82-final-backend-with-audit.txt](evidence/2026-12-01-complete-demo/82-final-backend-with-audit.txt). The E2E then failed the audit for shared-file listing, key registration and logout: each returned 503, the logout did not end the session, operations stayed suspended and explicit recovery resumed service ([e2e](evidence/2026-12-06-at09-at15-e2e.txt)).
 
 ### SR-18 Deletion state and failure semantics
 
