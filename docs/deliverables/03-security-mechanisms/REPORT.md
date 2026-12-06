@@ -46,12 +46,12 @@ Each mechanism (M-01 to M-11) is listed with the security requirements of Delive
 | M-03 | SR-01/SR-04 | RSA-OAEP and encrypted local vault (section 4). Weak vault passwords remain vulnerable to offline guessing. |
 | M-04 | SR-05/SR-15/SR-20 | Shamir, signed share policy and re-key for future revisions (section 5). A qualified coalition can reconstruct and keep the result. |
 | M-05 | SR-09/SR-12/SR-18 | Per-file KE and deletion state machine (section 6). Destruction depends on custody of every usable KE copy. |
-| M-06 | SR-03/SR-04/SR-06/SR-19/SR-21/SR-22/SR-25 | OIDC/PKCE, pseudonym challenge, bounded sessions, CSRF and registered-key guard (section 7). Key control gives credential continuity. |
+| M-06 | SR-03/SR-04/SR-06/SR-19/SR-21/SR-22/SR-25/SR-26 | OIDC/PKCE, pseudonym challenge, bounded sessions, CSRF and registered-key guard (section 7). Key control gives credential continuity. |
 | M-07 | SR-03/SR-08/SR-13/SR-14 | Least privilege, verified TLS and restricted exposure (section 9). Privileged roles remain distinct trust boundaries. |
 | M-08 | SR-10/SR-23 | Serialised, canonical audit chain and transaction binding (section 8). Local consistency has no independent freshness guarantee. |
 | M-09 | SR-08/SR-10 | Signed checkpoints, insert-only external publication and independent verification (section 8). Trust depends on the signer and the latest independently retained state. |
 | M-10 | SR-10/SR-17/SR-23 | Durable outbox, suspension/recovery and monitoring (section 8). The target control deliberately trades availability for integrity. |
-| M-11 | SR-06/SR-07/SR-11/SR-12/SR-14 | Safe rendering, input/receipt bounds, retries and redacted errors/testing (section 9 and Deliverable 1 section 5.2). Gates and tests demonstrate their exercised cases. |
+| M-11 | SR-06/SR-07/SR-11/SR-12/SR-14 | Safe rendering, input/receipt bounds, retries and redacted errors/testing (section 9 and Deliverable 1 section 7.8). Gates and tests demonstrate their exercised cases. |
 
 ### 1.1 Cryptographic parameters
 
@@ -184,13 +184,13 @@ OpenBao's operator unseal/recovery quorum is **2-of-3** in the current setup. It
 
 ## 7. Identity mechanisms: OIDC, sessions and pseudonymous login
 
-This section covers M-06 and supports SR-03, SR-06, SR-19, SR-21, SR-22 and SR-25.
+This section covers M-06 and supports SR-03, SR-06, SR-19, SR-21, SR-22, SR-25 and SR-26.
 
 ### 7.1 Institutional login: OIDC with PKCE
 
 Authentication is delegated to an identity provider that supports OpenID Connect (the selected Authentik instance). The application starts the Authorization Code flow with PKCE: it generates a random `code_verifier` and derives the `code_challenge` from it. When the provider redirects back to `/auth/callback`, the backend validates the response and exchanges the authorisation code for tokens over a direct channel to the provider. The `state` parameter prevents forged authentication requests, and the `nonce` binds the ID Token to the request that was sent. The backend verifies the ID Token signature and its issuer, audience, permitted algorithms and validity, using maintained libraries. Only then does it create a local session. A failed check issues no session (FR-01, SR-22). [OpenID Connect Core](https://openid.net/specs/openid-connect-core-1_0.html)
 
-Allowed complete redirect URIs, IdP reachability and the MFA policy must be stated from the real Authentik integration, not assumed. A prototype password/JWT route in a branch must be removed or isolated before the OIDC design is presented as final.
+Allowed complete redirect URIs, IdP reachability and the MFA policy must be stated from the real Authentik integration, not assumed. The prototype password routes (`/auth/register`, `/auth/login`) exist only when `allow_password_prototype` is enabled and must be removed or isolated before the OIDC design is presented as final. MFA policy: to be filled in from the Authentik configuration (not verified here).
 
 ### 7.2 Sessions and CSRF
 
@@ -207,11 +207,11 @@ Invited pseudonymous users hold a persistent ECDSA P-256 key pair whose public k
 1. the client requests a challenge for a credential key ID;
 2. the server returns a random challenge, stored with its purpose (`login`), key ID, expected origin and expiry;
 3. the client signs the canonical challenge context (raw 64-byte `r || s`);
-4. the server locks the challenge row, checks that it is unexpired, unconsumed and below the attempt limit, verifies the signature under the registered key version, marks the challenge consumed and then issues a session as described above.
+4. the server verifies the signature under the registered key version, consumes the challenge atomically and then issues a session as described above.
 
 Binding purpose, key ID and origin into the signed context prevents a signature made for one purpose or site from being replayed for another. SR-25 requires a single-use, short-lived challenge and a limit on failed attempts. The audit trail identifies the actor by the persistent credential, never by civil identity (SR-21, SR-24).
 
-**Challenge consumption.** A challenge lives for 2 minutes. A valid proof consumes it immediately; each invalid proof increments a counter and the fifth invalid proof consumes it. Because the row is locked during verification, two concurrent proofs for one challenge cannot both create a session, and a replayed proof always finds the challenge consumed (T12).
+**Challenge lifetime and consumption.** An invitation is valid for 24 hours and a login challenge for 2 minutes. A valid proof consumes the challenge; each invalid proof increments a counter, and the fifth invalid proof also consumes it (SR-25). These values and the rule come from the current backend code and its repository tests; they have not been re-executed in the validation evidence (Deliverable 4, T12).
 
 Invitations limit enrolment but do not prevent one person from holding several credentials. A stolen, unlocked key acts as its holder. Credential pseudonymity does not make the user anonymous: IP address, timing and the sharing graph can still allow correlation (AT-14), so access to any mapping between external identity and credential must be restricted and audited (SR-14, SR-21, SR-24).
 
