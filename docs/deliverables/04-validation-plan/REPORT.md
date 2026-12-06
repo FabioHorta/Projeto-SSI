@@ -65,11 +65,11 @@ The T01–T18 identifiers follow the consolidated decisions. T19–T24 cover rec
 | T08 — FR-05/06 (revocation limit, Deliverable 2 section 6) | Shared file has two revisions. Revoke B, rotate/distribute new keys and publish new authenticated revision; B retains old data. | B cannot obtain new protected revision through the system; old copied plaintext/keys remain recoverable and are explicitly outside revocation claims. | Alessandra + Daniel |
 | T09 — FR-07, SR-09/15 | Isolated disposable KMS/files only. Try owner-only and collective deletion with insufficient, sufficient, expired and replayed approvals; race a stale upload worker. | No unauthorised KE destruction; collective owner+k−1 is enforced; approved deletion destroys relevant KE, retains tombstone and prevents stale reactivation. | Alessandra + Daniel + Fábio |
 | T10 — FR-07/10, SR-09 | Approved isolated backup/restore exercise. Retain only ciphertext/database backup, destroy test KE, restore data; separately demonstrate the effect of a recoverable KE snapshot. | Application backup alone cannot recover deleted access. A recoverable KE snapshot demonstrates the guarantee's limit rather than being reported as a deletion pass. | Fábio + Alessandra |
-| T11 — FR-01, SR-06/22 | Reachable approved Authentik origin and exact `/auth/callback` URI. Exercise correct flow; wrong state/nonce/issuer/audience/expiry, reused code, wrong redirect and missing PKCE verifier; logout/replay. | Only valid flow issues a fresh session; invalid callback/replay rejected; logout invalidates server state. Prototype auth does not bypass final policy. | Matilde + Daniel |
+| T11 — FR-01, SR-06/22/26 | Reachable approved Authentik origin and exact `/auth/callback` URI. Exercise correct flow; wrong state/nonce/issuer/audience/expiry, reused code, wrong redirect and missing PKCE verifier; logout/replay. | Only valid flow issues a fresh session; invalid callback/replay rejected; logout invalidates server state. Prototype auth does not bypass final policy. | Matilde + Daniel |
 | T12 — FR-02, SR-04/21/25 | Reviewed invitation/challenge state machine and pseudonymous credential. Test expired/used invitation, incorrect signature, expired/replayed challenge and concurrent valid responses. | Public-key binding is authenticated; at most one successful session per challenge; invalid attempts follow one documented consumption/rate-limit policy; audit identifies credential, not an invented civil identity. | Matilde + Daniel |
 | T13 — FR-08, SR-10/12 | Durable audit interface integrated. Fail audit before a critical action and at upload activation; restart between intent/result. | No prohibited action or active success without required durable evidence; incomplete intent/result is recoverable and truthfully reported. | Daniel + Matilde |
 | T14 — FR-09, SR-12 | Persistent operation repository and real transaction constraints. Send identical retries concurrently, changed data under same key and separate owners using the same operation UUID. | One owner-scoped logical operation and success event; changed data yields 409; scopes do not collide; terminal outcomes remain stable. | Fábio + Matilde + Daniel |
-| T15 — FR-08, SR-10 | Independent verifier and trusted checkpoint key/state. Edit, reorder, fork and truncate events/checkpoints; replace keys and replay older references. | Invalid history/signature/sequence detected relative to trusted anchor; unanchored tail and missing freshness reported, not certified immutable. Test denied uploader update/delete/upsert. | Daniel |
+| T15 — FR-08, SR-10/23 | Independent verifier and trusted checkpoint key/state. Edit, reorder, fork and truncate events/checkpoints; replace keys and replay older references. | Invalid history/signature/sequence detected relative to trusted anchor; unanchored tail and missing freshness reported, not certified immutable. Test denied uploader update/delete/upsert. | Daniel |
 | T16 — FR-08, SR-10/12 | Test monitoring clock and event/checkpoint queues. Delay a pending intent, external upload and monitor heartbeat. | Exercise baseline alerts: orphan intent after 5 min, pending anchoring stale beyond 3 min, and absent monitor; record configured thresholds and outage limitations. | Daniel + Fábio |
 | T17 — FR-10, SR-08/14 | Disposable deployment with runtime/admin separation. Exercise allowed DB/S3/KMS operations and forbidden audit edits, schema/IAM/cross-bucket access and KMS key export/deletion; inspect exposure from another client. | Required scoped operations work, including approved synthetic S3 cleanup; administration and unauthorised deletion are denied; no root fallback or secret leakage. Distinguish current capabilities from privileges inferred from policy text. | Fábio + Matilde |
 | T18 — SR-06/07 | Actual UI and persistence paths available. Use script/HTML-like filenames/labels/errors, SQL metacharacters and command-like fields; try missing/wrong CSRF/Origin. | Inputs remain data; no script/SQL/command execution, unintended query or unauthorised mutation. Record expected safe rejection versus literal rendering. | Daniel + Chloe + Matilde |
@@ -87,13 +87,13 @@ The T01–T18 identifiers follow the consolidated decisions. T19–T24 cover rec
 
 | Status | Tests |
 | --- | --- |
-| PASS (executed cases) — 8 | T06, T07, T09, T11, T12, T20, T26, T27 |
-| PARTIAL — 16 | T01, T02, T03, T04, T05, T08, T13, T14, T15, T17, T18, T19, T21, T22, T23, T24 |
+| PASS (executed cases) — 7 | T06, T07, T09, T12, T20, T26, T27 |
+| PARTIAL — 17 | T01, T02, T03, T04, T05, T08, T11, T13, T14, T15, T17, T18, T19, T21, T22, T23, T24 |
 | NOT EXECUTED — 3 | T10 (backup/restore after deletion), T16 (monitoring alerts), T25 (audit outage contingency) |
 
 ### 3.1 Identity and access-control tests
 
-These procedures refine T04, T05, T11, T18 and T27 for SR-03, SR-06, SR-19 and SR-22. They are plans; observed results are recorded per requirement in the validation records by security requirement. Each case uses synthetic accounts (A authorised, B authenticated without permission, K keyless institutional) and a disposable deployment. Expiry cases use a controllable clock or test double, not real waiting time.
+These procedures refine T04, T05, T11, T18 and T27 for SR-03, SR-06, SR-19, SR-22 and SR-26. They are plans; observed results are recorded per requirement in the validation records by security requirement. Each case uses synthetic accounts (A authorised, B authenticated without permission, K keyless institutional) and a disposable deployment. Expiry cases use a controllable clock or test double, not real waiting time.
 
 | Test | Procedure | Expected outcome / evidence |
 | --- | --- | --- |
@@ -129,7 +129,7 @@ Each security requirement is summarised in section 4.0 and detailed in Appendix 
 
 ### 4.0 Coverage summary
 
-Every security requirement of Deliverable 2 has at least one test. Of the 24 security requirements, **8 are PASS** for their executed cases, **15 are PARTIAL** and **1 (SR-17) is NOT EXECUTED**. **PASS** means the executed cases met their criteria; it does not extend to cases listed as open in section 4.2. The demonstration application is used only as evidence for these design requirements.
+Every security requirement of Deliverable 2 has at least one test. Deliverable 2 defines 25 security requirements; SR-16 was withdrawn there, leaving 24 in this summary. Of those 24, **8 are PASS** for their executed cases, **15 are PARTIAL** and **1 (SR-17) is NOT EXECUTED**. **PASS** means the executed cases met their criteria; it does not extend to cases listed as open in Appendix A. The demonstration application is used only as evidence for these design requirements.
 
 | SR | Status | Main evidence |
 | --- | --- | --- |
@@ -158,6 +158,7 @@ Every security requirement of Deliverable 2 has at least one test. Of the 24 sec
 | SR-23 Attributable audit | PARTIAL | [Probes](evidence/2026-12-01-complete-demo/89-security-probes.txt) · [controls](evidence/2026-12-01-final-demo/controls-results.json) |
 | SR-24 Audit data minimisation | PARTIAL | [Controls](evidence/2026-12-01-final-demo/controls-results.json) |
 | SR-25 Pseudonymous challenge | PASS (executed cases) | [Final collection](evidence/2026-12-03/INDEX.md) · [browser run](evidence/2026-12-01-final-demo/results.json) |
+| SR-26 Session lifecycle | PARTIAL | [Browser run](evidence/2026-12-01-final-demo/results.json) · [probes](evidence/2026-12-01-complete-demo/89-security-probes.txt) |
 
 
 #### Examples of executed tests
@@ -187,7 +188,11 @@ Use isolated fixtures throughout. The verifier's signer key and last accepted ex
 
 [Evidence review](EVIDENCE-REVIEW.md) · [Threat scenarios](../02-requirements-threat-model/REPORT.md#52-audit-and-identity-scenarios-reviewed-for-validation)
 
-### 4.2 Threat-to-control and negative-test cross-reference
+### 4.2 Validation records by security requirement
+
+The validation records by requirement appear once in Appendix A. Section 4.0 gives their status summary; sections 5 and 6 give the evidence inventory and overall conclusions.
+
+### 4.3 Threat-to-control and negative-test cross-reference
 
 For assumptions, objectives and residual risks, see Deliverable 2 section 5. For the mechanism names and rationale, see Deliverable 3 sections 1 and 8.
 
@@ -460,7 +465,7 @@ The linked files are archived observations. Where a single requirement relies on
 
 **Criteria.** Pass if only a validated flow issues a session and a logged-out cookie is rejected. Fail on any session from an invalid callback or successful post-logout use.
 
-**Observation.** PASS for the executed cases. Backend tests cover state, expired state, code replay, PKCE S256 and audience checks. In the final browser run all 26 checks passed, including old-cookie replay after logout (401) ([final-demo results](evidence/2026-12-01-final-demo/results.json)). An HTTP run with five synthetic OIDC identities also passed login, invalid-CSRF denial, logout and replay. The earlier browser FAIL came from the test harness. The persistent profile kept `__Host-session` cookies for two origins, and the check picked a still-valid session from the other origin. The check now reads only the tested origin's cookie. The HTTP run also found a login defect. When an identity's display name was already held by another issuer/sub, the callback failed with 503. It now leaves the name unset and has a regression test. [89-security-probes.txt](evidence/2026-12-01-complete-demo/89-security-probes.txt) · [results.json](evidence/2026-12-01-complete-demo/results.json) · [demo-login.txt](evidence/2026-11-30/demo-login.txt) · [controls-results.json](evidence/2026-12-01-complete-demo/controls-results.json)
+**Observation.** PASS (executed cases). Backend tests cover state, expired state, code replay, PKCE S256 and audience checks; nonce, issuer, expired-token and invalid-signature cases remain unlisted in the recorded evidence. In the final browser run all 26 checks passed, including old-cookie replay after logout (401) ([final-demo results](evidence/2026-12-01-final-demo/results.json)). An HTTP run with five synthetic OIDC identities also passed login, invalid-CSRF denial, logout and replay. The earlier browser FAIL came from the test harness. The persistent profile kept `__Host-session` cookies for two origins, and the check picked a still-valid session from the other origin. The check now reads only the tested origin's cookie. The HTTP run also found a login defect. When an identity's display name was already held by another issuer/sub, the callback failed with 503. It now leaves the name unset and has a regression test. [89-security-probes.txt](evidence/2026-12-01-complete-demo/89-security-probes.txt) · [results.json](evidence/2026-12-01-complete-demo/results.json) · [demo-login.txt](evidence/2026-11-30/demo-login.txt) · [controls-results.json](evidence/2026-12-01-complete-demo/controls-results.json)
 
 ### SR-23 Attributable audit record
 
@@ -490,7 +495,17 @@ The linked files are archived observations. Where a single requirement relies on
 
 **Criteria.** Pass if one valid proof gives one session, the challenge is consumed, and failures stop after the attempt limit. Fail on reuse or unlimited attempts.
 
-**Observation.** PASS for the executed cases. The live signed login succeeded for an existing vault and a new enrolment. Backend tests show that five wrong proofs consume the challenge. Client tests reject challenges with the wrong domain, mode, key, account or expiry before signing. [Final collection](evidence/2026-12-03/INDEX.md) · [results.json](evidence/2026-12-01-final-demo/results.json)
+**Observation.** PASS (executed cases; backend/client evidence, without a recorded end-to-end integration run). The live signed login succeeded for an existing vault and a new enrolment. Backend tests show that five wrong proofs consume the challenge. Client tests reject challenges with the wrong domain, mode, key, account or expiry before signing. [Final collection](evidence/2026-12-03/INDEX.md) · [results.json](evidence/2026-12-01-final-demo/results.json)
+
+### SR-26 Session lifecycle
+
+**Controls and tests.** M-06 · T11/T11-b · AT-18.
+
+**Preconditions and procedure.** Use a synthetic IdP. 1. Compare the session identifier before and after login and after key association. 2. Expire sessions by idle and absolute limits. 3. Log out and replay the old cookie.
+
+**Criteria.** Pass if the identifier changes at login and privilege change, expired and logged-out sessions are rejected and the server-side record is gone. Fail if an old identifier or cookie is accepted.
+
+**Observation.** PARTIAL. Logout invalidation and old-cookie replay (401) passed in the final browser run (see SR-22 record). Identifier rotation and idle/absolute expiry are NOT EXECUTED. [results.json](evidence/2026-12-01-final-demo/results.json) · [89-security-probes.txt](evidence/2026-12-01-complete-demo/89-security-probes.txt)
 
 ## Appendix B. Earlier evidence collections
 
