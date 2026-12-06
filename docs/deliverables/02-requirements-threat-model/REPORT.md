@@ -267,7 +267,7 @@ The [attack-to-control and test matrix](../04-validation-plan/REPORT.md#43-threa
  
 **Attack and impact.** B swaps A's file or operation ID in `/files/{id}`, `/content` or `/uploads/{op}`. If this worked, B could read A's encrypted metadata and wrappers, or change state. Without A's key B still gets no plaintext, but would learn that the file exists and how it is structured.
  
-**Status and mitigation.** In the prototype the owner always comes from the session, never from the request, and queries are restricted to the owner or recipient and to the active state. A nonexistent file and an inaccessible one get the same 404, and denials are audited with opaque IDs. This was demonstrated in the app: B asked for A's metadata and content and got 404. T04 is only partial, because the combinations with pending, failed and deleted states and with a restricted session are still missing.
+**Status and mitigation.** In the prototype the owner always comes from the session, never from the request, and queries are restricted to the owner or recipient and to the active state. A nonexistent file and an inaccessible one get the same 404, and denials are audited with opaque IDs. This was demonstrated in the app: B asked for A's metadata and content and got 404. T04 also covered pending, failed and deleted files on real services, and T27 the restricted session; another user, an anonymous client and the owner get the expected answer in every state.
  
 **Residual risk.** A stolen session acts as its owner.
  
@@ -283,7 +283,7 @@ The [attack-to-control and test matrix](../04-validation-plan/REPORT.md#43-threa
  
 **Attack and impact.** The file name, a label or a message contains HTML/JS (for example `<img src=x onerror=...>`). If it is inserted with `innerHTML`, it runs in the application's origin and can read plaintext, use the session and use the unlocked vault. `HttpOnly` stops the script from reading the cookie directly, but not from acting through the session.
  
-**Status and mitigation.** All external text is inserted with `textContent`, and `/` and `\` are stripped from the download name. Names containing markup were displayed as plain text when run in the browser. Beyond that, the mitigation is rendering as text only, CSRF and Origin checks on state-changing requests, and dependency review. The CSP and the review of every rendering point are still incomplete (SR-06 partial).
+**Status and mitigation.** All external text is inserted with `textContent`, and `/` and `\` are stripped from the download name. Names containing markup were displayed as plain text when run in the browser. Beyond that, the mitigation is rendering as text only, CSRF and Origin checks on state-changing requests, and dependency review. The demo ingress sends a restrictive CSP, and the rendering points use `textContent` (SR-06, T18).
  
 **Residual risk.** A single forgotten injection point, or a compromised dependency, defeats the mitigation. See AT-13 and AT-23.
  
@@ -315,7 +315,7 @@ The [attack-to-control and test matrix](../04-validation-plan/REPORT.md#43-threa
  
 **Attack and impact.** The attacker flips bits in the content, nonce or tag, swaps the ciphertext or wrapper for one from another file or revision, or tampers with the manifest. The user could end up opening a fake or altered file without noticing, or the wrong key could be used.
  
-**Status and mitigation.** The design uses AES-GCM with AAD (file, revision, version, purpose), a manifest in JCS signed with ECDSA, hashes of the content, metadata and wrapper, and verification in the browser before decrypting. In 24 offline cases (a bit flipped at the start, middle and end of the content, metadata, signature and envelope; old keys and envelopes, or ones from another file) everything was rejected before any plaintext was released, and the originals still open. In the browser, tampered content was rejected. Still missing are the full nonce/tag/AAD matrix in live mode and an independent canonical test vector.
+**Status and mitigation.** The design uses AES-GCM with AAD (file, revision, version, purpose), a manifest in JCS signed with ECDSA, hashes of the content, metadata and wrapper, and verification in the browser before decrypting. In 24 offline cases (a bit flipped at the start, middle and end of the content, metadata, signature and envelope; old keys and envelopes, or ones from another file) everything was rejected before any plaintext was released, and the originals still open. In the browser, tampered content was rejected. On real services, flipping the first, middle or tag byte of a stored object was refused, a wrong nonce or AAD failed to decrypt, and the RFC 8785 vectors gave identical bytes in the browser and the backend (T02, T24).
  
 **Residual risk.** Compromised registered private keys allow impersonation. Substitution of the public key itself is covered in AT-20. Old but valid revisions can only be detected with a trust reference (AT-12).
  
@@ -502,7 +502,7 @@ flowchart TB
  
 **Attack and impact.** The attacker correlates IP, timing, the invitation (who issued it and who received it), the sharing graph and audit fields. The impact is de-anonymisation by correlation.
  
-**Status and mitigation.** The mitigation is field minimisation, a restricted audit view, and no link to civil identity. The pseudonymous account has no e-mail (NULL) and the audit trail identifies the actor by pseudonym. The auditor view returns only action, actor, id, outcome, resource type and id, and time, and normal users get 403. The review of all event producers and of IP retention is still to be done.
+**Status and mitigation.** The mitigation is field minimisation, a restricted audit view, and no link to civil identity. The pseudonymous account has no e-mail (NULL) and the audit trail identifies the actor by pseudonym. The auditor view returns only action, actor, id, outcome, resource type and id, and time, and normal users get 403. The live ledger (4,470 events) contains no e-mail address, civil identity or filename; the IP-retention policy is a deployment decision.
  
 **Residual risk.** Classified as an accepted limit. This is pseudonymity at the credential level, not network anonymity: IP, timing, invitations and sharing relationships still allow correlation. The team decided not to add identity escrow (section 6).
  
