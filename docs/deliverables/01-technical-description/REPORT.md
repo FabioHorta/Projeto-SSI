@@ -26,9 +26,9 @@
 
 **What was built and shown.** The proof of concept runs end to end on one machine: owner-only upload and download, direct and collective sharing, signed deletion and audit verification. Browser runs and disposable-service tests with real PostgreSQL, MinIO and OpenBao back each claim (Deliverable 4).
 
-**Main limits.** All confidentiality assumes honest JavaScript delivered to the browser. Deletion is final only once every earlier KMS snapshot has expired. The OpenBao unseal shares are held by three different people since 2026-12-06; the audit journal still shares a host with the backend. The live publication of audit checkpoints to Supabase is still pending. Section 6 lists these and the remaining open points.
+**Main limits.** All confidentiality assumes honest JavaScript delivered to the browser. Deletion is final only once every earlier KMS snapshot has expired. The OpenBao unseal shares are held by three different people; the audit journal still shares a host with the backend. The live publication of audit checkpoints to Supabase is still pending. Section 6 lists these and the remaining open points.
 
-## Implementation update, 6 December 2026
+## Implementation update
 
 The current UI adds **Contact key verification** before cross-user cryptographic
 operations. Participants exchange both complete SHA-256 SPKI fingerprints through
@@ -46,7 +46,7 @@ journal in `file_demo_audit_contingency`; it is sensitive operational data, not 
 public artifact. A commit failure after the audit write is also journaled, and the
 freshness alerts fire at their thresholds and are posted to the team's Discord
 channel when the health state changes (Deliverable 4, T16). Live dual publication to hosted Supabase and MinIO Object Lock, with the independent
-monitor, passed on 2026-12-06; both jobs also ran on their 30-second schedule with alerting; hosting the monitor on an independently administered machine remains open. Details and tests are in Deliverables 3 and 4; older design
+monitor, passed; both jobs also ran on their 30-second schedule with alerting; hosting the monitor on an independently administered machine remains open. Details and tests are in Deliverables 3 and 4; older design
 discussions below must be read with this dated update.
 
 ## List of Abbreviations
@@ -342,7 +342,7 @@ This table states what the system is required to do, independently of how it is 
 | UC-07 Direct sharing | Give each chosen recipient their own protected copy of the file key. | Let a non-recipient or a substituted key open the file. | The request is denied with the same answer as for a missing file. | FR-05, SR-03 · [browser run](../04-validation-plan/evidence/2026-12-01-final-demo/results.json) |
 | UC-08 Collective opening | Open a k-of-n file only when at least `k` distinct participants approve a fresh request. | Open with fewer than `k` shares, duplicated shares or an owner-only shortcut. | The request expires without access; approvals cannot be reused. | FR-06, SR-05, SR-15, SR-20 · [3-of-5](../04-validation-plan/evidence/2026-12-01-complete-demo/90-shamir-3of5-exhaustive.txt) |
 | UC-09 Deletion | Destroy the file's deletion key (owner alone, or owner plus `k−1` approvals for a collective file) and then the stored object. | Report a file as deleted while it can still be recovered, or let an expired request block the file. | The file stays blocked in an explicit pending state and the deletion resumes when the service returns. | FR-07, SR-09, SR-18 · [controls and fault injection](../04-validation-plan/evidence/2026-12-01-final-demo/controls-results.json) |
-| UC-10 Audit | Record every defined in-scope authentication, file-lifecycle, sharing, deletion and audit-administration operation with its actor and make tampering detectable against signed external checkpoints. | Record file content, filenames, keys or the civil identity of pseudonymous users. | Missing or altered history is reported as failed verification, never as valid. Coverage gap: only the listed operations and paths are audited so far; FR-08 and SR-23 are PARTIAL (Deliverable 4). | FR-08, SR-10, SR-23, SR-24 · [reorder/fork](../04-validation-plan/evidence/2026-12-01-complete-demo/91-audit-reorder-fork.txt) |
+| UC-10 Audit | Record every defined in-scope authentication, file-lifecycle, sharing, deletion and audit-administration operation with its actor and make tampering detectable against signed external checkpoints. | Record file content, filenames, keys or the civil identity of pseudonymous users. | Missing or altered history is reported as failed verification, never as valid. Every audited action type in the live ledger carries an actor (Deliverable 4, SR-23). | FR-08, SR-10, SR-23, SR-24 · [reorder/fork](../04-validation-plan/evidence/2026-12-01-complete-demo/91-audit-reorder-fork.txt) |
 | UC-11 Logout | End the session on the server and on the browser. | Accept the old session cookie afterwards. | The old cookie receives 401. | SR-22 · [browser run](../04-validation-plan/evidence/2026-12-01-final-demo/results.json) |
 
 ### 7.1 Institutional authentication
@@ -572,9 +572,9 @@ The application is a proof of concept. The table separates what is implemented a
 | Direct sharing and `k`-of-`n` collective opening | Implemented; exercised with 2-of-3, 3-of-3 and an exhaustive 3-of-5 run |
 | Owner-only and collective deletion (crypto-shredding) | Implemented; exercised, including fault injection with OpenBao and MinIO stopped |
 | Hash-chained audit, signed checkpoints, auditor view | Implemented; tampering, reordering and forks detected |
-| External checkpoint anchoring | Dual publisher/monitor and adapters implemented with 17 focused tests; local MinIO WORM permissions and retention passed. Live dual Supabase+MinIO run with the hosted confirmation and independent verifier identities passed on 2026-12-06 (19/19); both jobs ran on their 30-second schedule with freshness alert and recovery; alert delivery to the team's Discord channel was tested |
+| External checkpoint anchoring | Dual publisher/monitor and adapters implemented with 17 focused tests; local MinIO WORM permissions and retention passed. Live dual Supabase+MinIO run with the hosted confirmation and independent verifier identities passed (19/19); both jobs ran on their 30-second schedule with freshness alert and recovery; alert delivery to the team's Discord channel was tested |
 | Audit outage contingency (durable outbox and suspension) | Failed-write and commit-time journal, suspension and explicit recovery tested against real services; coverage of every producer and a journal on a separate host remain open |
-| Backup/restore test of crypto-shredding; independent custody of OpenBao unseal shares | Executed 2026-12-06: T10 restore test and custody ceremony with three custodians (Deliverable 4) |
+| Backup/restore test of crypto-shredding; independent custody of OpenBao unseal shares | Executed: T10 restore test and custody ceremony with three custodians (Deliverable 4) |
 | Revocation with re-encryption of future revisions | Not available end to end: the server accepts only revision 1, so revocation is done by deleting the file and sharing a new one (T08 cannot run) |
 
 ## 11. Conclusion

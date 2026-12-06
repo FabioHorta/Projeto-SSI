@@ -1,6 +1,6 @@
 # DEC-06 external checkpoint storage
 
-The managed project `ssi-audit` is active in Frankfurt (`eu-central-1`), in Daniel's RJ Industries Free organisation. The creation quote was zero per month. Project origin: `https://giddvbcznhtfvyzazxdp.supabase.co`.
+The managed project `ssi-audit` is active in Frankfurt (`eu-central-1`), in Daniel's RJ Industries Free organisation. The creation quote was zero per month. Project origin: `https://epzzdohfaggjwdbnvfcd.supabase.co` (it replaced the first project, `giddvbcznhtfvyzazxdp`, whose checkpoints were copied byte for byte from MinIO).
 
 The private `audit-checkpoints` bucket accepts JSON up to 64 KiB. [The applied migration](audit_checkpoints.sql) scopes RLS to a signed Auth session and the administrator-assigned `app_metadata` role and chain. The uploader may insert new objects. The verifier may list and download. Both production roles use `ssi-audit`. Two separate synthetic identities use `permissions-test`. The [live results](../../docs/deliverables/04-validation-plan/evidence/2026-12-01-supabase-checkpoints.md) cover SR-08 and SR-10. Dedicated Auth identities carry no organisation or project management credentials.
 
@@ -10,7 +10,7 @@ These inputs are for constructing the existing adapter. The application bootstra
 
 | Input | Value |
 | --- | --- |
-| `SUPABASE_URL` | `https://giddvbcznhtfvyzazxdp.supabase.co` |
+| `SUPABASE_URL` | `https://epzzdohfaggjwdbnvfcd.supabase.co` |
 | `SUPABASE_BUCKET` | `audit-checkpoints` |
 | `AUDIT_CHAIN_ID` | `ssi-audit` |
 | `SUPABASE_PUBLISHABLE_KEY` | The project publishable key from Daniel |
