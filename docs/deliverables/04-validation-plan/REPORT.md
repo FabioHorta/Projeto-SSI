@@ -19,7 +19,7 @@
 
 | Level | Result |
 | --- | --- |
-| Tests | 24 PASS, 2 PARTIAL (T17, T22), 1 not applicable (T08), 0 not executed |
+| Tests | 25 PASS, 1 PARTIAL (T17), 1 not applicable (T08), 0 not executed |
 | Attacks | 18 passed in the executed scenario, 0 partial, 7 accepted limits, 2 external dependencies |
 
 **Main evidence (6 December 2026).**
@@ -38,7 +38,7 @@
 
 **What the tests show.** Storage and network adversaries obtain only ciphertext. Tampering, replay and below-threshold opening are refused. Deletion leaves no key, object or readable envelope, even under concurrent retries. Audit failures, including a failure at commit, stop operations until an explicit recovery.
 
-**What is still open.** Custody of the audit journal on a separate host. T08 cannot run because revisions are fixed at 1. The remaining variants of the 2 PARTIAL tests are listed per requirement in section 4.2.
+**What is still open.** Custody of the audit journal on a separate host. T08 cannot run because revisions are fixed at 1. The remaining variants of the PARTIAL test are listed per requirement in section 4.2.
 
 ## Latest implementation and evidence update, 6 December 2026
 
@@ -154,8 +154,8 @@ The T01–T18 identifiers follow the consolidated decisions. T19–T24 cover rec
 
 | Status | Tests |
 | --- | --- |
-| PASS (executed cases) — 24 | T01, T02, T03, T04, T05, T06, T07, T09, T10, T11, T12, T13, T14, T15, T16, T18, T19, T20, T21, T23, T24, T25, T26, T27 |
-| PARTIAL — 2 | T17, T22 |
+| PASS (executed cases) — 25 | T01, T02, T03, T04, T05, T06, T07, T09, T10, T11, T12, T13, T14, T15, T16, T18, T19, T20, T21, T22, T23, T24, T25, T26, T27 |
+| PARTIAL — 1 | T17 |
 | NOT APPLICABLE — 1 | T08 (the server accepts only revision 1, so no new revision can be published) |
 
 ### 3.1 Identity and access-control tests
@@ -471,7 +471,7 @@ The linked files are archived observations. Where a single requirement relies on
 
 **Criteria.** Pass for exercised surfaces when secrets and sensitive file values are absent and audit fields are scoped. Fail on sensitive disclosure or unexpected visibility.
 
-**Observation.** PARTIAL. Security suite has five skips and audit projection controls passed. Producer fields/IP retention and artefact review remain separate. [security.txt](evidence/2026-11-30/security.txt) · [controls-results.json](evidence/2026-12-01-complete-demo/controls-results.json)
+**Observation.** PARTIAL. Security suite has five skips and audit projection controls passed. T22 on 2026-12-06: the `main-protection` ruleset was active but targeted no branch; it now applies to `main` (no deletion or force-push, a PR with one approval, and four required checks). A direct push to `main` was refused, and a probe branch with a syntax error failed the Source quality job ([t22](evidence/2026-12-06-t22-ruleset.txt)). Producer fields/IP retention and artefact review remain separate. [security.txt](evidence/2026-11-30/security.txt) · [controls-results.json](evidence/2026-12-01-complete-demo/controls-results.json)
 
 ### SR-15 No threshold bypass
 
