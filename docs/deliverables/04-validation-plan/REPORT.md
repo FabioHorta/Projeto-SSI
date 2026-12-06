@@ -221,6 +221,10 @@ For assumptions, objectives and residual risks, see Deliverable 2 section 5. For
 | AT-21 | SR-08/SR-09/SR-18 | M-05/M-08 · T09/T17/T26 | Web role cannot advance a deletion; stale approvals invalidated; owner signature verified at request time, not re-verified by the worker (residual risk, Deliverable 2). |
 | AT-22 | SR-09 | M-05 · T09/T10 | Accepted limit: material released before deletion is outside the guarantee; no response bodies logged. |
 | AT-23 | SR-04/SR-06 | M-03/M-11 · T03/T18 | Vault encrypted at rest, keys cleared on logout/expiry; PBKDF2 cost on real devices not yet measured. |
+| AT-24 | SR-06/SR-22/SR-26 | M-06 · T11/T11-b | Pre-authentication session fixation/theft is mitigated by fresh server-side session identifiers and five-minute state expiry; rotation and expiry remain unexecuted. |
+| AT-25 | SR-21 | M-06 · T12 | Single-use, 24-hour invitations limit enrolment abuse; one person can still hold several credentials. |
+| AT-26 | SR-09 | M-05/M-07 · T10/T17 | KMS unavailability and recovery-material loss are bounded by the 2-of-3 recovery design; independent custody and restore testing remain open. |
+| AT-27 | SR-22 | M-06 · T11 | Token validation detects malformed or invalid issuer responses, but a compromised trusted IdP remains outside application control. |
 
 ## 5. Available evidence
 

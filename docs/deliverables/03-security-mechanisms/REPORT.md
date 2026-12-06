@@ -476,13 +476,13 @@ The assignment originally expects the mechanisms to be aligned with what was tau
 | Reference monitor, complete mediation, access control, audit | Lecture 5, section 2, PDF page 5 | Taught; the application is not formally proved to satisfy every property. |
 | System and attacker modelling, requirements, attack trees | Lecture 9, PDF pages 1–2 | Taught; used in Deliverable 2. |
 | AES-GCM | Not taught explicitly in the lectures | Standard authenticated encryption, native in Web Crypto, preferred to CBC and CFB (section 10.2). |
-| SHA-256 | In lecture notes, and practical 1 | Standard hash, native in Web Crypto and Python, with no practical collision attack. |
-| PBKDF2 | Practical 3 | Native password-based derivation; the weakness against offline guessing is stated (section 4). |
-| TLS | Practical 3 | The standard transport protocol; versions and certificate handling in section 9.3. |
+| SHA-256 | Lecture 1, PDF pages 14–15; Practical 1, PDF page 5 | Hash/HMAC foundation is taught; the project uses SHA-256 for digests, signatures and the audit chain. |
+| PBKDF2 | Practical 3, PDF pages 1–2 | Password-based derivation is exercised through OpenSSL; the project uses the browser-native PBKDF2-HMAC-SHA-256 construction. |
+| TLS | Practical 3, PDF pages 2–4 | TLS/SSL connections, certificates, versions and HTTPS are exercised with OpenSSL. |
 | OIDC and PKCE | Not taught in the lectures | Standard delegated login for institutional users (section 7.1). |
-| AES block cipher modes (CBC, CFB, GCM) | Lecture/lab reference: to be confirmed by the team | Block-cipher modes are used as background for the choice of GCM over CBC/CFB (sections 2 and 10.2). |
-| Hash chains | Lecture/lab reference: to be confirmed by the team | Audit chain H_i = SHA-256(H_(i−1) \|\| R_i) with signed checkpoints (section 8.1). |
-| PKI, certificates and the project CA (TLS) | Lecture/lab reference: to be confirmed by the team | Certificates of the internal services are issued by the project CA and verified by hostname (sections 9.1 and 9.3). |
+| AES block cipher modes (CBC, CFB, GCM) | Practical 1, PDF pages 2–4 (AES/ECB/CBC/CTR); GCM is not explicit | The course covers the block-cipher and mode background; GCM is the project’s additional authenticated-encryption choice (sections 2 and 10.2). |
+| Hash chains | Lecture 1, PDF pages 14–15 (hash/HMAC foundation) | The chained audit construction is a project design built from the taught hash/MAC primitives (section 8.1). |
+| PKI, certificates and the project CA (TLS) | Practical 3, PDF pages 2–4 | Certificate chains, verification and TLS are exercised; the project CA and service identities are implementation choices (sections 9.1 and 9.3). |
 | JCS (RFC 8785) | Not taught in the lectures | Needed for identical signed bytes in two languages (section 10.1). |
 
 The course slides are not redistributed with the repository. Beyond them, the technical sources are the standards listed in the references.

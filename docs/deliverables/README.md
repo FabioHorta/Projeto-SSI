@@ -23,7 +23,7 @@ The assignment and professor's clarification define outcomes; later accepted spr
 Done:
 
 - [x] Identity-escrow question decided: no escrow (Deliverable 2, §6; Benedita's confirmation of 2026-12-05 in Deliverable 5, §6).
-- [x] Lecture coverage for primitives and protocols stated in Deliverable 3 (items without lecture coverage are justified in its §10).
+- [x] Lecture coverage for primitives and protocols stated in Deliverable 3 (items without lecture coverage are justified in its §10/§11).
 - [x] Review entries of Benedita, Chloe, Daniel and Matilde recorded in Deliverable 5, §6.
 
 Still open (human input needed):
