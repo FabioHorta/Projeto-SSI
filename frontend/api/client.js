@@ -71,7 +71,11 @@ export const anonymousApi = {
 // ---- key registration (injected into owner-flow.registerNewKeyPair) ---------
 export const keyApi = {
     requestKeyChallenge: body => json('/auth/keys/challenge', body).then(r => r.body),
-    submitKeyProof: body => json('/auth/keys', body).then(r => r.body)
+    submitKeyProof: async body => {
+        const result = await json('/auth/keys', body)
+        csrfToken = result.body.csrf_token
+        return result.body
+    }
 }
 
 // ---- owner files --------------------------------------------------------------
@@ -96,7 +100,7 @@ const PIN_PREFIX = 'ssi-key-pin:'
 /** Trust on first use: remember each account's public keys in this browser and refuse a later swap,
  * so a server that substitutes directory keys is detected after the first contact (AT-20 residual). */
 export function pinDirectoryEntry(entry, storage = globalThis.localStorage) {
-    if (!storage) return entry
+    if (!storage) throw new ApiError(503, 'KEY_PIN_UNAVAILABLE', 'Key verification storage is unavailable. Restore browser storage before continuing.')
     const keyOf = jwk => JSON.stringify([jwk.kty, jwk.crv ?? null, jwk.n ?? jwk.x, jwk.e ?? jwk.y])
     const seen = JSON.stringify([keyOf(entry.rsa.public_jwk), keyOf(entry.signing.public_jwk)])
     const pinned = storage.getItem(PIN_PREFIX + entry.id)

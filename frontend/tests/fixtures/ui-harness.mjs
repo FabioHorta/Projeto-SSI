@@ -19,6 +19,7 @@ export function uiHarness(overrides = {}) {
     const context = vm.createContext({
         document: { getElementById: () => root, createElement: tag => new Element(tag) },
         createIndexedDbKeyStore: () => ({}), api, uploadUntilActive, setTimeout: () => {},
+        verifyContactForUse: async entry => entry,
         ...overrides
     })
     const source = readFileSync(new URL('../../main.js', import.meta.url), 'utf8')

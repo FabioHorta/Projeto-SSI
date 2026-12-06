@@ -410,7 +410,8 @@ class SqlUploadRepository:
         """Normalize database timestamps before comparing signed UTC expiries."""
         return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
 
-    def request_owner_deletion(self, owner_id, file_id, *, authorization=None, request_expires_at=None):
+    def request_owner_deletion(self, owner_id, file_id, *, authorization=None, request_expires_at=None,
+                               canonical_authorization=None, authorization_signature=None):
         """Block access, record intent and fix the KE generation in one transaction; idempotent per file.
         The caller must have verified the owner's signed request; collective files need sharing first."""
         with self._transaction() as db:
@@ -443,6 +444,8 @@ class SqlUploadRepository:
             db.add(FileDeletion(
                 file_id=file_id, owner_id=owner_id, revision=file.revision, key_version=int(version.group(1)),
                 state="KE_DESTRUCTION_PENDING", requested_at=now, updated_at=now,
+                canonical_authorization=canonical_authorization,
+                authorization_signature=authorization_signature,
             ))
             db.flush()
             return "KE_DESTRUCTION_PENDING"
@@ -634,6 +637,22 @@ class SqlUploadRepository:
         ):
             raise UploadDependencyUnavailable()
         return row
+
+    def verify_owner_deletion_authorization(self, context):
+        from .owner_deletion_proof import verify_owner_deletion_proof
+
+        with self._transaction() as db:
+            row = db.get(FileDeletion, context.file_id)
+            file = db.get(EncryptedFile, context.file_id)
+            if row is None or file is None or row.owner_id != context.requested_by:
+                return False
+            return verify_owner_deletion_proof(
+                canonical=row.canonical_authorization, signature=row.authorization_signature,
+                owner_id=file.owner_id, file_id=file.id, revision=file.revision,
+                manifest=file.canonical_manifest, accepted_at=row.requested_at,
+                resolve_key=lambda owner, identifier: resolve_historical_public_key(
+                    db, owner, identifier, "ecdsa-signing"),
+            )
 
     def deletion_context(self, lease):
         """Facts the deletion authoriser re-checks before any irreversible KMS step."""

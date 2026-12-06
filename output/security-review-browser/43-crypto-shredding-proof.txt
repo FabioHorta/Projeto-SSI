@@ -1,0 +1,12 @@
+$ psql -c "select state from file_deletions where file_id = 'a09f1e8f-edbf-4642-ad00-ab38b7d52cfc'"
+  state = DELETED   (updated 2026-12-06 17:42:33 UTC)
+  file status = TOMBSTONED
+
+$ bao read transit/keys/file-a09f1e8f-edbf-4642-ad00-ab38b7d52cfc
+  HTTP 404  -> per-file KMS key (KE) does not exist: destroyed
+
+$ mc stat cloud-ciphertext/files/a09f1e8f-edbf-4642-ad00-ab38b7d52cfc/1/content.bin
+  ciphertext removed
+
+Deletion is complete, the file row is tombstoned/deleted, its KE is absent and its ciphertext is absent.
+Old copies of material wrapped by this destroyed KE can no longer be unwrapped.

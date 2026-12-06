@@ -13,9 +13,12 @@ RUN python -m pip install --no-cache-dir -r requirements.txt -r requirements-sto
     && useradd --uid 10001 --gid 10001 --no-create-home backend
 
 COPY app/ ./app/
-COPY scripts/container_guard.py scripts/run_lifecycle_worker.py ./scripts/
+COPY scripts/container_guard.py scripts/run_lifecycle_worker.py scripts/recover_audit.py ./scripts/
 RUN python scripts/container_guard.py --source-only \
-    && chmod -R a-w /app
+    && chmod -R a-w /app \
+    && mkdir -p /var/lib/ssi-audit \
+    && chown 10001:10001 /var/lib/ssi-audit \
+    && chmod 700 /var/lib/ssi-audit
 
 USER 10001:10001
 EXPOSE 8000

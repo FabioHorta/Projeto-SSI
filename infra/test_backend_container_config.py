@@ -44,7 +44,7 @@ class BackendContainerConfigTests(unittest.TestCase):
         copies = [line for line in dockerfile.splitlines() if line.startswith('COPY ')]
         self.assertEqual(copies, ['COPY requirements.txt requirements-storage.txt ./',
                                   'COPY app/ ./app/',
-                                  'COPY scripts/container_guard.py scripts/run_lifecycle_worker.py ./scripts/'])
+                                 'COPY scripts/container_guard.py scripts/run_lifecycle_worker.py scripts/recover_audit.py ./scripts/'])
         self.assertNotIn('!app/**\n', (ROOT / 'backend/.dockerignore').read_text())
         self.assertIn('!app/**/*.py', (ROOT / 'backend/.dockerignore').read_text())
 

@@ -3,6 +3,9 @@
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
+import json
+
+import pytest
 
 from cryptography.hazmat.primitives.asymmetric import ec
 
@@ -115,3 +118,55 @@ def test_full_rewrite_is_detected_by_checkpoint():
     rewritten = build_chain(["file.upload", "file.download.denied", "file.share", "x", "y"])
     assert verify_chain(rewritten).ok  # a consistent forged chain passes the chain check alone
     assert "rewritten" in verify_checkpoint(checkpoint, key.public_key(), rewritten)
+
+
+def test_chain_rejects_repeated_or_decreasing_ids_even_when_event_hashes_match():
+    rows = build_chain(ACTIONS)
+    rows[2] = replace(rows[2], id=rows[1].id)
+    assert not verify_chain(rows).ok
+
+
+def test_checkpoint_checks_actual_event_content_not_only_stored_hashes():
+    key = ec.generate_private_key(ec.SECP256R1())
+    rows = build_chain(ACTIONS)
+    checkpoint = create_checkpoint(verify_chain(rows), chain_id='audit-main', sequence=0, private_key=key)
+    rows[0] = replace(rows[0], action='attacker.rewritten')
+    assert verify_checkpoint(checkpoint, key.public_key(), rows) is not None
+
+
+@pytest.mark.parametrize('document', [b'[]', b'null', b'42', b'{"checkpoint":[],"signature":"00"}'])
+def test_malformed_checkpoint_is_rejected_without_exception(document):
+    key = ec.generate_private_key(ec.SECP256R1())
+    assert verify_checkpoint(document, key.public_key(), build_chain(ACTIONS)) is not None
+
+
+def test_signed_checkpoint_with_missing_fields_is_rejected():
+    from cryptography.hazmat.primitives import hashes
+    key = ec.generate_private_key(ec.SECP256R1())
+    body = {'domain': 'ssi-audit-checkpoint-v1'}
+    canonical = json.dumps(body, sort_keys=True, separators=(',', ':')).encode()
+    document = json.dumps(dict(checkpoint=body,
+                               signature=key.sign(canonical, ec.ECDSA(hashes.SHA256())).hex())).encode()
+    assert verify_checkpoint(document, key.public_key(), build_chain(ACTIONS)) is not None
+
+
+def test_checkpoint_trust_policy_refuses_wrong_chain_old_sequence_and_stale_reference():
+    key = ec.generate_private_key(ec.SECP256R1())
+    rows = build_chain(ACTIONS)
+    document = create_checkpoint(verify_chain(rows), chain_id='audit-main', sequence=4, private_key=key)
+    created = datetime.fromisoformat(json.loads(document)['checkpoint']['created_at'])
+    policy = dict(expected_chain_id='audit-main', minimum_sequence=4, max_age_seconds=60, now=created)
+    assert verify_checkpoint(document, key.public_key(), rows, **policy) is None
+    assert 'chain' in verify_checkpoint(document, key.public_key(), rows, **{**policy, 'expected_chain_id': 'other'})
+    assert 'sequence' in verify_checkpoint(document, key.public_key(), rows, **{**policy, 'minimum_sequence': 5})
+    assert 'stale' in verify_checkpoint(document, key.public_key(), rows, **{**policy, 'now': created + timedelta(seconds=61)})
+    assert 'future' in verify_checkpoint(document, key.public_key(), rows, **{**policy, 'now': created - timedelta(seconds=31)})
+
+
+def test_checkpoint_rejects_divergence_from_independently_retained_same_sequence():
+    key = ec.generate_private_key(ec.SECP256R1())
+    rows = build_chain(ACTIONS)
+    document = create_checkpoint(verify_chain(rows), chain_id='audit-main', sequence=4, private_key=key)
+    body = json.loads(document)['checkpoint']
+    assert verify_checkpoint(document, key.public_key(), rows, expected_last_hash=body['last_hash']) is None
+    assert 'conflict' in verify_checkpoint(document, key.public_key(), rows, expected_last_hash='a' * 64)

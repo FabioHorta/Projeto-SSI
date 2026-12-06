@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt">
+<head><meta charset="utf-8"><title>Guia de validação — demonstração SSI</title>
+<style>
+body{font-family:Arial,sans-serif;background:#071116;color:#e5f3f5;margin:0;padding:32px;line-height:1.45}h1{color:#b8ead1}h2{color:#9edce4;margin-top:34px}.flow{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:20px 0}.box{border:1px solid #47717d;border-radius:10px;padding:15px;background:#10242b;min-width:145px;text-align:center}.arrow{font-size:28px;color:#91e6b5}table{border-collapse:collapse;width:100%;font-size:14px}th,td{border:1px solid #34515b;padding:9px;vertical-align:top}th{background:#15303a;text-align:left}.pass{color:#91e6b5;font-weight:bold}.partial{color:#ffd28b;font-weight:bold}.pending{color:#ffb6b6;font-weight:bold}.note{background:#10242b;border-left:4px solid #91e6b5;padding:14px;margin:18px 0}.small{color:#a7c3ca;font-size:13px}</style></head>
+<body>
+<h1>Guia de validação da aplicação</h1>
+<p>Material de apoio ao vídeo: mostra o funcionamento normal, o modelo de ataque e o estado real da validação. Os casos não executados estão identificados como tal.</p>
+<h2>Fluxo funcional</h2>
+<div class="flow"><div class="box">SSO / identidade anónima</div><div class="arrow">→</div><div class="box">PBKDF2 + AES-GCM<br>desbloquear chaves</div><div class="arrow">→</div><div class="box">Cifrar no browser</div><div class="arrow">→</div><div class="box">Upload de ciphertext</div><div class="arrow">→</div><div class="box">Download + verificação</div></div>
+<h2>Fluxo atacante</h2>
+<div class="flow"><div class="box">Atacante altera pedido, chave, ciphertext ou sessão</div><div class="arrow">→</div><div class="box">Servidor/client verifica<br>sessão, AAD, assinatura, quorum</div><div class="arrow">→</div><div class="box">Recusa / 401 / 403 / 404 / 503</div><div class="arrow">→</div><div class="box">Sem plaintext ou operação autorizada</div></div>
+<div class="note"><b>Como ler:</b> “PASSOU” significa que existe teste/evidência executada; “PARCIAL” significa que há implementação ou evidência limitada; “NÃO EXECUTADO” e “LIMITAÇÃO” não são apresentados como sucessos.</div>
+<h2>AT-01 a AT-27</h2>
+<table><tr><th>ID</th><th>Tentativa do atacante</th><th>Proteção explicada</th><th>Estado</th></tr>
+<tr><td>AT-01</td><td>Trocar IDs para ler dados de outro utilizador.</td><td>Autorização por identidade e lookup com scope.</td><td class="pass">PASSOU</td></tr>
+<tr><td>AT-02</td><td>Injetar HTML/JavaScript em nomes e erros.</td><td>Renderização textual e CSP.</td><td class="partial">PARCIAL</td></tr>
+<tr><td>AT-03</td><td>SQL, shell ou path injection.</td><td>Schemas, queries parametrizadas e argumentos fixos.</td><td class="pass">PASSOU</td></tr>
+<tr><td>AT-04</td><td>Alterar ciphertext, manifest ou wrapper.</td><td>AES-GCM, AAD, hashes e assinaturas.</td><td class="pass">PASSOU</td></tr>
+<tr><td>AT-05</td><td>Repetir callback OIDC, challenge ou aprovação.</td><td>State, nonce, PKCE, purpose, expiração e consumo atómico.</td><td class="pass">PASSOU</td></tr>
+<tr><td>AT-06</td><td>Abrir coletivo com menos de k shares.</td><td>Shamir k-of-n e shares distintas.</td><td class="pass">PASSOU</td></tr>
+<tr><td>AT-07</td><td>Restaurar KE após eliminação.</td><td>Depende de custody/backup independente.</td><td class="pending">NÃO EXECUTADO</td></tr>
+<tr><td>AT-08</td><td>Editar, truncar ou reescrever auditoria.</td><td>Assinaturas, sequência e checkpoints.</td><td class="partial">PARCIAL</td></tr>
+<tr><td>AT-09</td><td>Race entre retry, recovery e delete.</td><td>Locks, fencing, tombstones e reconciliação.</td><td class="partial">PARCIAL</td></tr>
+<tr><td>AT-10</td><td>Esgotar recursos com multipart/challenges.</td><td>Limites e rate limiting.</td><td class="pass">PASSOU</td></tr>
+<tr><td>AT-11</td><td>Roubar secrets ou abusar de privilégios.</td><td>Separação runtime/provisioning/deletion.</td><td class="partial">PARCIAL</td></tr>
+<tr><td>AT-12</td><td>Replay de revisão ou binding antigo.</td><td>Manifestos versionados e trusted state.</td><td class="partial">PARCIAL</td></tr>
+<tr><td>AT-13</td><td>Frontend malicioso na mesma origem.</td><td>Limitação de confiança no código entregue.</td><td class="pending">LIMITAÇÃO</td></tr>
+<tr><td>AT-14</td><td>Correlacionar pseudónimo com pessoa.</td><td>Minimização; não garante resistência a traffic analysis.</td><td class="partial">PARCIAL</td></tr>
+<tr><td>AT-15</td><td>Operar durante indisponibilidade da auditoria.</td><td>Contingência e suspensão de operações críticas.</td><td class="pending">NÃO EXECUTADO</td></tr>
+<tr><td>AT-16</td><td>Race/cleanup parcial na eliminação.</td><td>Estado pendente até confirmação completa.</td><td class="pass">PASSOU</td></tr>
+<tr><td>AT-17</td><td>Phishing de credenciais institucionais.</td><td>Depende do IdP/MFA.</td><td class="partial">REVIEW</td></tr>
+<tr><td>AT-18</td><td>Perder private key/dispositivo.</td><td>Vault cifrado; sem recovery automático.</td><td class="pending">LIMITAÇÃO</td></tr>
+<tr><td>AT-19</td><td>Abusar de acesso de auditor.</td><td>Acesso separado e operações append-only.</td><td class="partial">PARCIAL</td></tr>
+<tr><td>AT-20</td><td>Substituir chave pública.</td><td>Pinning e assinatura de pedido.</td><td class="partial">PARCIAL</td></tr>
+<tr><td>AT-21</td><td>Destruir KE sem autorização.</td><td>Worker, assinatura do owner e quorum.</td><td class="partial">PARCIAL</td></tr>
+<tr><td>AT-22</td><td>Guardar wrapper e decifrar após eliminação.</td><td>Limite: material já libertado não é recuperável.</td><td class="pending">LIMITAÇÃO</td></tr>
+<tr><td>AT-23</td><td>Vault oracle ou brute-force offline.</td><td>PBKDF2-HMAC-SHA-256 + AES-GCM + password policy.</td><td class="pending">LIMITAÇÃO</td></tr>
+<tr><td>AT-24</td><td>Fixar/roubar sessão antes do login.</td><td>Token novo no login e revogação no logout.</td><td class="partial">PARCIAL</td></tr>
+<tr><td>AT-25</td><td>Reutilizar convite anónimo.</td><td>Convite single-use, hash e expiração.</td><td class="pending">LIMITAÇÃO</td></tr>
+<tr><td>AT-26</td><td>KMS indisponível ou recovery perdido.</td><td>Quorum OpenBao 2-of-3; custody é risco residual.</td><td class="pending">LIMITAÇÃO</td></tr>
+<tr><td>AT-27</td><td>IdP comprometido emite tokens arbitrários.</td><td>Trust assumption fora do controlo da app.</td><td class="pending">LIMITAÇÃO</td></tr>
+</table>
+<p class="small">Os vídeos reais separados mostram a app a funcionar e o login com password errada. Este guia serve para explicar os restantes cenários e não substitui evidência de execução onde o relatório marca “não executado”.</p>
+</body></html>

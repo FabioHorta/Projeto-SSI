@@ -14,6 +14,7 @@ import { createOwnerDeletionAuthorization } from './crypto/src/deletion.js'
 import { checkManifest } from './crypto/src/signatures.js'
 import { enrollAnonymous, loginAnonymous } from './crypto/src/anonymous-auth.js'
 import * as shared from './shared-flow.js'
+import { confirmContactKeys, contactFingerprints, vaultFingerprints, verifyContactForUse } from './key-trust.js'
 
 const root = document.getElementById('app')
 const store = createIndexedDbKeyStore()
@@ -272,7 +273,38 @@ function download(filename, bytes) {
 
 async function verifiedMeta(fileId) {
     const meta = await api.sharedMetadata(fileId)
-    return shared.verifySharedMetadata(meta, await api.keyDirectory(meta.manifest.owner_id))
+    return shared.verifySharedMetadata(meta, await trustedDirectory(meta.manifest.owner_id))
+}
+
+async function trustedDirectory(userId) {
+    return verifyContactForUse(await api.keyDirectory(userId), vault)
+}
+
+async function contactKeyPanel() {
+    const own = await vaultFingerprints(vault)
+    const name = el('input', { cls: 'input', attrs: { 'aria-label': 'Contact sharing name' } })
+    const rsa = el('input', { cls: 'input', attrs: { 'aria-label': 'Expected contact RSA fingerprint' } })
+    const signing = el('input', { cls: 'input', attrs: { 'aria-label': 'Expected contact signing fingerprint' } })
+    const preview = el('p', { cls: 'label', attrs: { style: 'overflow-wrap:anywhere' } })
+    return el('section', { cls: 'card_section' }, [
+        el('h2', { cls: 'sub_title', text: 'Contact key verification' }),
+        el('p', { cls: 'label', text: 'Exchange both full fingerprints through an independent trusted channel, in person or using an already authenticated contact. Values shown by this server alone do not authenticate the contact.' }),
+        el('p', { cls: 'label', attrs: { style: 'overflow-wrap:anywhere', 'data-testid': 'own-key-fingerprints' },
+            text: `My local SHA-256 SPKI fingerprints — RSA: ${own.rsa}; signing: ${own.signing}` }),
+        el('label', { cls: 'label', text: 'Contact sharing name:' }), name,
+        button('Inspect contact keys', 'button_small', async () => {
+            const entry = await api.keyDirectoryByName(name.value.trim())
+            const pair = await contactFingerprints(entry)
+            preview.textContent = `Unverified directory candidate — account ${entry.id}; RSA: ${pair.rsa}; signing: ${pair.signing}`
+        }), preview,
+        el('label', { cls: 'label', text: 'RSA fingerprint obtained from the contact:' }), rsa,
+        el('label', { cls: 'label', text: 'Signing fingerprint obtained from the contact:' }), signing,
+        button('Verify contact keys', 'button_action', async () => {
+            const entry = await api.keyDirectoryByName(name.value.trim())
+            await confirmContactKeys(entry, { rsa: rsa.value.trim(), signing: signing.value.trim() })
+            status(`Contact keys independently verified for ${entry.name || entry.pseudonym || entry.id}.`)
+        })
+    ])
 }
 
 async function sharedFilesPanel(mode = 'threshold') {
@@ -296,7 +328,7 @@ async function sharedFilesPanel(mode = 'threshold') {
                 row.append(button('Open direct file', 'button_small', async () => {
                     const meta = await api.sharedMetadata(f.file_id)
                     const file = await shared.openDirectFile({ vault, fileId: f.file_id, meta,
-                        ownerDirectoryEntry: await api.keyDirectory(meta.manifest.owner_id),
+                        ownerDirectoryEntry: await trustedDirectory(meta.manifest.owner_id),
                         envelope: await api.directEnvelope(f.file_id), content: await api.sharedContent(f.file_id) })
                     download(file.filename, file.bytes)
                     status(`${file.filename} decrypted in this browser; no approvals needed.`)
@@ -352,7 +384,7 @@ async function sharedFilesPanel(mode = 'threshold') {
     async function approve(request) {
         const fileId = request.signed_request.file_id
         const meta = await verifiedMeta(fileId)
-        const initiatorDirectoryEntry = await api.keyDirectory(request.signed_request.initiator_id)
+        const initiatorDirectoryEntry = await trustedDirectory(request.signed_request.initiator_id)
         const body = await shared.createApproval({ vault, request, meta, initiatorDirectoryEntry,
             shareEnvelope: await api.shareEnvelope(fileId) })
         return api.approveOpenRequest(request.request_id, body)
@@ -371,6 +403,7 @@ async function sharedFilesPanel(mode = 'threshold') {
             const file = picker.files[0]
             if (!file) throw new Error('Choose a file first.')
             const participants = await shared.resolveParticipants(session.id, others.value, api)
+            await Promise.all(participants.map(entry => verifyContactForUse(entry, vault)))
             if (participants.length < 2 || participants.length > 10)
                 throw new Error('Choose 1 to 9 other recipients; you are included automatically.')
             if (!direct && (!Number.isInteger(Number(k.value)) || Number(k.value) < 2 || Number(k.value) > participants.length))
@@ -440,7 +473,7 @@ async function mainScreen() {
     ])
     const page = el('div', { cls: 'main_container main_page_layout' }, [header, statusLine])
     show(page)
-    if (vault) page.append(await filesPanel(), await sharedFilesPanel('direct'), await sharedFilesPanel())
+    if (vault) page.append(await contactKeyPanel(), await filesPanel(), await sharedFilesPanel('direct'), await sharedFilesPanel())
     else page.append(await keyPanel(mainScreen))
     if (['ADMIN', 'AUDITOR'].includes(session.role)) page.append(await auditPanel())
 }

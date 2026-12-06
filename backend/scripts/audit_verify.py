@@ -37,7 +37,18 @@ def main(argv=None):
     parser.add_argument("--out")
     parser.add_argument("--chain-id", default="audit-main")
     parser.add_argument("--sequence", type=int, default=0)
+    parser.add_argument("--expected-chain-id", help="Chain identity from independent verifier custody")
+    parser.add_argument("--minimum-sequence", type=int, help="Minimum sequence retained independently")
+    parser.add_argument("--max-age-seconds", type=int, help="Reject stale checkpoints; does not prove an unanchored tail")
+    parser.add_argument("--expected-last-hash", help="Exact anchored hash retained independently")
     args = parser.parse_args(argv)
+    if args.minimum_sequence is not None and args.minimum_sequence < 0:
+        parser.error("--minimum-sequence must be non-negative")
+    if args.max_age_seconds is not None and args.max_age_seconds <= 0:
+        parser.error("--max-age-seconds must be positive")
+    if args.action == "verify" and not args.checkpoint and any(value is not None for value in (
+            args.expected_chain_id, args.minimum_sequence, args.max_age_seconds, args.expected_last_hash)):
+        parser.error("Checkpoint trust options require --checkpoint and --public-key")
 
     if args.action == "keygen":
         private, public = generate_key_pem()
@@ -61,7 +72,11 @@ def main(argv=None):
         print(f"Signed checkpoint written for record {report.last_id}.")
     elif args.checkpoint:
         key = serialization.load_pem_public_key(Path(args.public_key).read_bytes())
-        problem = verify_checkpoint(Path(args.checkpoint).read_bytes(), key, rows)
+        problem = verify_checkpoint(Path(args.checkpoint).read_bytes(), key, rows,
+                                    expected_chain_id=args.expected_chain_id,
+                                    minimum_sequence=args.minimum_sequence,
+                                    max_age_seconds=args.max_age_seconds,
+                                    expected_last_hash=args.expected_last_hash)
         if problem:
             print(f"FAIL: {problem}")
             return 1

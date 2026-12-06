@@ -1,7 +1,13 @@
 """KE provisioning and cryptographic deletion workers against a disposable PostgreSQL *_test database."""
 
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+import hashlib
+import rfc8785
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import ec, utils
+from app.auth.key_models import RegisteredKey
+from app.auth.key_registry import encode64
 from uuid import uuid4
 
 import pytest
@@ -135,11 +141,34 @@ def test_provisioner_ignores_tombstoned_failed_and_inactive_owner_files(env):
 
 # ---- Deletion ----------------------------------------------------------------------------------
 
+
+def signed_delete(repo, sessions, owner, file_id):
+    """Use a genuine registered ECDSA proof and the real repository worker path."""
+    key = ec.generate_private_key(ec.SECP256R1())
+    public = key.public_key().public_numbers()
+    jwk = dict(kty="EC", crv="P-256", x=encode64(public.x.to_bytes(32, 'big')),
+               y=encode64(public.y.to_bytes(32, 'big')))
+    key_id, now = uuid4(), datetime.now(timezone.utc)
+    with sessions.begin() as db:
+        file = db.get(EncryptedFile, file_id)
+        digest = hashlib.sha256(file.canonical_manifest).hexdigest()
+        db.add(RegisteredKey(id=key_id, owner_id=owner, purpose='ecdsa-signing', public_jwk=jwk,
+                            fingerprint=hashlib.sha256(rfc8785.dumps(jwk)).hexdigest(),
+                            status='active', created_at=now))
+    payload = dict(domain='ssi-delete-request-v1', action='delete', request_id=str(uuid4()),
+                   owner_id=str(owner), file_id=str(file_id), signing_key_id=str(key_id), revision=1,
+                   file_manifest_sha256=digest, nonce='A' * 43,
+                   expires_at=(now + timedelta(minutes=4)).isoformat())
+    canonical = rfc8785.dumps(payload)
+    r, s = utils.decode_dss_signature(key.sign(canonical, ec.ECDSA(hashes.SHA256())))
+    return repo.request_owner_deletion(owner, file_id, canonical_authorization=canonical,
+                                      authorization_signature=r.to_bytes(32, 'big') + s.to_bytes(32, 'big'))
+
 def test_owner_deletion_runs_to_deleted_with_confirmed_steps_and_audit(env):
     repo, sessions, owner, events = env
     storage, keys = FakeStorage(), FakeTransitKeys()
     file_id = active_file(sessions, owner, storage, keys)
-    assert repo.request_owner_deletion(owner, file_id) == "KE_DESTRUCTION_PENDING"
+    assert signed_delete(repo, sessions, owner, file_id) == "KE_DESTRUCTION_PENDING"
     assert repo.get_file(owner, file_id) is None, "access is blocked in the same transaction as the intent"
     assert repo.request_owner_deletion(owner, file_id) == "KE_DESTRUCTION_PENDING", "idempotent"
     worker = DeletionWorker(repository=repo, destroyer=keys, storage=storage)
@@ -158,7 +187,7 @@ def test_unconfirmed_ke_destruction_keeps_file_blocked_and_storage_untouched(env
     repo, sessions, owner, _ = env
     storage, keys = FakeStorage(), FakeTransitKeys()
     file_id = active_file(sessions, owner, storage, keys)
-    repo.request_owner_deletion(owner, file_id)
+    signed_delete(repo, sessions, owner, file_id)
     keys.fail = True
     worker = DeletionWorker(repository=repo, destroyer=keys, storage=storage)
     assert worker.run_once() is None
@@ -173,7 +202,7 @@ def test_unconfirmed_cleanup_stays_cleanup_pending(env):
     repo, sessions, owner, _ = env
     storage, keys = FakeStorage(), FakeTransitKeys()
     file_id = active_file(sessions, owner, storage, keys)
-    repo.request_owner_deletion(owner, file_id)
+    signed_delete(repo, sessions, owner, file_id)
     worker = DeletionWorker(repository=repo, destroyer=keys, storage=storage)
     worker.run_once()
     storage.ignore_delete = True
@@ -234,7 +263,7 @@ def test_ke_is_not_destroyed_while_a_provisioning_call_could_still_land(env):
     storage, keys = FakeStorage(), FakeTransitKeys()
     file_id = active_file(sessions, owner, storage, keys)
     recent_operation(sessions, owner, file_id)
-    repo.request_owner_deletion(owner, file_id)
+    signed_delete(repo, sessions, owner, file_id)
     worker = DeletionWorker(repository=repo, destroyer=keys, storage=storage)
     assert worker.run_once() is None and file_id in keys.keys, "deferred inside the grace window"
     with sessions.begin() as db:
@@ -248,7 +277,7 @@ def test_cleanup_destroys_a_key_that_reappeared_after_destruction(env):
     repo, sessions, owner, _ = env
     storage, keys = FakeStorage(), FakeTransitKeys()
     file_id = active_file(sessions, owner, storage, keys)
-    repo.request_owner_deletion(owner, file_id)
+    signed_delete(repo, sessions, owner, file_id)
     worker = DeletionWorker(repository=repo, destroyer=keys, storage=storage)
     assert worker.run_once() == "CLEANUP_PENDING"
     keys.keys.add(file_id)  # a delayed create landed after the first destruction
@@ -267,3 +296,23 @@ def test_deletion_is_refused_when_authorisation_fails(env):
 
     worker = DeletionWorker(repository=repo, destroyer=keys, storage=storage, authorizer=Deny())
     assert worker.run_once() is None and file_id in keys.keys and file_id in storage.objects
+
+
+@pytest.mark.parametrize('tamper', ['missing', 'signature', 'manifest'])
+def test_at21_worker_keeps_key_when_persisted_authorization_is_missing_or_changed(env, tamper):
+    repo, sessions, owner, _ = env
+    storage, keys = FakeStorage(), FakeTransitKeys()
+    file_id = active_file(sessions, owner, storage, keys)
+    if tamper == 'missing':
+        repo.request_owner_deletion(owner, file_id)
+    else:
+        signed_delete(repo, sessions, owner, file_id)
+        with sessions.begin() as db:
+            if tamper == 'signature':
+                db.get(FileDeletion, file_id).authorization_signature = b'x' * 64
+            else:
+                db.get(EncryptedFile, file_id).canonical_manifest = b'{"changed":true}'
+    worker = DeletionWorker(repository=repo, destroyer=keys, storage=storage)
+    assert worker.run_once() is None
+    assert file_id in keys.keys and file_id in storage.objects
+    assert repo.deletion_state(owner, file_id) == 'KE_DESTRUCTION_PENDING'

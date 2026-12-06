@@ -111,3 +111,5 @@ class FileDeletion(Base):
     requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    canonical_authorization: Mapped[bytes | None] = mapped_column(LargeBinary)
+    authorization_signature: Mapped[bytes | None] = mapped_column(LargeBinary)

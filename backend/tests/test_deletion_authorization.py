@@ -13,11 +13,13 @@ def context(mode="owner_only", requester=None, owner=None, status="TOMBSTONED"):
 
 
 def test_owner_only_requires_the_owner_and_a_blocked_file():
-    rules = DeletionAuthorization()
+    rules = DeletionAuthorization(owner_verifier=lambda ctx: True)
     assert rules.authorize(context()) is True
     assert rules.authorize(context(requester=uuid4())) is False
     assert rules.authorize(context(status="ACTIVE")) is False
     assert rules.authorize(context(mode="unknown")) is False
+    assert DeletionAuthorization().authorize(context()) is False
+    assert DeletionAuthorization(owner_verifier=lambda ctx: "yes").authorize(context()) is False
 
 
 def test_collective_files_are_refused_until_a_quorum_verifier_exists():

@@ -1,0 +1,216 @@
+{
+  "origin": "https://localhost:18443",
+  "started_at": "2026-12-06T17:39:49.889Z",
+  "tests": [
+    {
+      "name": "SSO A and browser key registration/unlock",
+      "passed": true,
+      "detail": "ssi-file-demo-user-provafabior6a"
+    },
+    {
+      "name": "SSO B in an isolated browser profile",
+      "passed": true,
+      "detail": "ssi-file-demo-user-provabeneditar6a"
+    },
+    {
+      "name": "Anonymous identity creation or signed re-login",
+      "passed": true,
+      "detail": "anon-ry2wlFkWiaRHUSJG"
+    },
+    {
+      "name": "Session cookies are Secure and HttpOnly; invalid CSRF is refused",
+      "passed": true,
+      "detail": {
+        "cookie": "__Host-session",
+        "secure": true,
+        "httpOnly": true,
+        "sameSite": "Lax",
+        "invalid_csrf_status": 403
+      }
+    },
+    {
+      "name": "Owner encrypted upload and verified download equals original bytes",
+      "passed": true,
+      "detail": {
+        "filename": "owner-mxc4mi9t.txt",
+        "bytes": 3688,
+        "sha256": "a5aa2a28fa73e18978ee775e0869bcec9b11574aa814c2fc9e26254b1efed13c"
+      }
+    },
+    {
+      "name": "Other authenticated accounts cannot read owner metadata or ciphertext",
+      "passed": true,
+      "detail": {
+        "B": 404,
+        "B/content": 404,
+        "C": 404,
+        "C/content": 404
+      }
+    },
+    {
+      "name": "Database and MinIO storage contain encrypted metadata and ciphertext",
+      "passed": true,
+      "detail": {
+        "file_id": "a09f1e8f-edbf-4642-ad00-ab38b7d52cfc"
+      }
+    },
+    {
+      "name": "Direct sharing A to B; B opens independently without approvals",
+      "passed": true,
+      "detail": {
+        "filename": "direct-mxc4mi9t.txt",
+        "bytes": 54,
+        "sha256": "9859d6e5ff5ce2206e06d169648336596f50f5228b9b4a485f378f730773ae0b"
+      }
+    },
+    {
+      "name": "Anonymous non-recipient is denied all direct-file read endpoints",
+      "passed": true,
+      "detail": {
+        "metadata": 404,
+        "content": 404,
+        "direct-envelope": 404
+      }
+    },
+    {
+      "name": "Direct recipient rejects a changed ciphertext and releases no download",
+      "passed": true,
+      "detail": {
+        "manipulation": "one response byte changed by browser interception, storage unchanged",
+        "downloads": 0,
+        "status": "Encrypted file does not match the signed manifest."
+      }
+    },
+    {
+      "name": "Collective 2-of-3 upload by participant names",
+      "passed": true,
+      "detail": {
+        "file_id": "9b3daa9b-d9b8-4396-b435-063e2541efcb",
+        "threshold": 2,
+        "participants": 3
+      }
+    },
+    {
+      "name": "Collective 2-of-3 refuses opening with only requester share",
+      "passed": true,
+      "detail": {
+        "request_id": "53c09e91-650b-4130-b5fc-36a5cd37a0f9",
+        "shares": 1
+      }
+    },
+    {
+      "name": "B approves collective 2-of-3 for A",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "Collective 2-of-3 opens when quorum is reached; exact bytes",
+      "passed": true,
+      "detail": {
+        "filename": "collective2-mxc4mi9t.txt",
+        "bytes": 43,
+        "sha256": "365220d8e516efe7dc55d084e94f3acaed553fdc27753a08669b3d165011c1e7"
+      }
+    },
+    {
+      "name": "Approval of 2-of-3 does not let the approver retrieve requester's bundle",
+      "passed": true,
+      "detail": {
+        "other_request_bundle_status": 404
+      }
+    },
+    {
+      "name": "B opens the same 2-of-3 file through a separate request approved by C",
+      "passed": true,
+      "detail": {
+        "filename": "collective2-mxc4mi9t.txt",
+        "bytes": 43,
+        "sha256": "365220d8e516efe7dc55d084e94f3acaed553fdc27753a08669b3d165011c1e7"
+      }
+    },
+    {
+      "name": "Collective 3-of-3 upload by participant names",
+      "passed": true,
+      "detail": {
+        "file_id": "c78e5489-28c8-427e-81e4-51e4d89258d4",
+        "threshold": 3,
+        "participants": 3
+      }
+    },
+    {
+      "name": "Collective 3-of-3 refuses opening with only requester share",
+      "passed": true,
+      "detail": {
+        "request_id": "545c585a-a576-4062-87fc-d2de733b6649",
+        "shares": 1
+      }
+    },
+    {
+      "name": "B approves collective 3-of-3 for A",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "Collective 3-of-3 still refuses k-1 shares",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "Collective 3-of-3 opens when quorum is reached; exact bytes",
+      "passed": true,
+      "detail": {
+        "filename": "collective3-mxc4mi9t.txt",
+        "bytes": 43,
+        "sha256": "b0fe0a8ab1421e71930061856c4727cec50c3222884990b236e6b34995314fcf"
+      }
+    },
+    {
+      "name": "Approval of 3-of-3 does not let the approver retrieve requester's bundle",
+      "passed": true,
+      "detail": {
+        "other_request_bundle_status": 404
+      }
+    },
+    {
+      "name": "Owner rejects actual MinIO ciphertext tampering",
+      "passed": true,
+      "detail": {
+        "file_id": "a09f1e8f-edbf-4642-ad00-ab38b7d52cfc",
+        "downloads": 0,
+        "http_status": 503,
+        "status": "A required service is unavailable. (HTTP 503 SERVICE_UNAVAILABLE)",
+        "boundary": "server rejected the altered stored ciphertext; direct-file interception separately tests client validation"
+      }
+    },
+    {
+      "name": "Owner crypto-shredding reaches DELETED; KMS key and ciphertext absent",
+      "passed": true,
+      "detail": {
+        "file_id": "a09f1e8f-edbf-4642-ad00-ab38b7d52cfc",
+        "state": "DELETED"
+      }
+    },
+    {
+      "name": "Anonymous wrong local password refused; correct signed re-login preserves identity",
+      "passed": true,
+      "detail": {
+        "same_identity": true
+      }
+    },
+    {
+      "name": "Old application cookie cannot be replayed after logout",
+      "passed": true,
+      "detail": {
+        "replay_status": 401
+      }
+    }
+  ],
+  "files": {
+    "owner": "a09f1e8f-edbf-4642-ad00-ab38b7d52cfc",
+    "direct": "7ad1d24c-749a-42f7-bbb6-c9917b4e31ca",
+    "collective2": "9b3daa9b-d9b8-4396-b435-063e2541efcb",
+    "collective3": "c78e5489-28c8-427e-81e4-51e4d89258d4"
+  },
+  "finished_at": "2026-12-06T17:42:46.519Z",
+  "page_errors": []
+}

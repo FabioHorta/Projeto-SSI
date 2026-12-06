@@ -4,9 +4,28 @@
 **Course:** Computer Systems Security, University of Beira Interior, 2026/27  
 **Coordinator:** Benedita  
 **Contributors:** Fábio, Chloe  
-**Version:** 2026-12-05
+**Version:** 2026-12-06
 
 **AI usage declaration:** Benedita used ChatGPT and OpenAI Codex to develop and critically review the architectural decisions and to prepare, translate and consolidate this revision. Fábio used Codex to consolidate the earlier draft from the assignment, team decisions and repository documentation. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document ([record](../05-ai-usage/fabio-interactions/2026-11-27-claude-code-session.md)). This document is not evidence of independent human review. The interactions, limitations and remaining reviews are described in [Deliverable 5](../05-ai-usage/REPORT.md).
+
+## Implementation update, 6 December 2026
+
+The current UI adds **Contact key verification** before cross-user cryptographic
+operations. Participants exchange both complete SHA-256 SPKI fingerprints through
+an independently authenticated channel. Each value is computed in the browser;
+the user's own fingerprints come from the unlocked local vault. Unverified or
+changed contacts cannot be used for sharing, opening or approval. This requires
+an additional user step and does not replace trust in the delivered client.
+
+Owner-only deletion now persists its signed authorization and the worker verifies
+it again before destroying the KE and cleaning up ciphertext. Audit verification
+also checks record ordering and actual event content. When configured, a separate
+persistent contingency journal retains unconfirmed audit-write failures and blocks
+new auditable operations pending explicit recovery. The local demo mounts this
+journal in `file_demo_audit_contingency`; it is sensitive operational data, not a
+public artifact. Later commit failures outside the writer and independent
+checkpoint scheduling/monitoring remain open. Details and tests are in Deliverables
+3 and 4; older design discussions below must be read with this dated update.
 
 ## List of Abbreviations
 
@@ -514,7 +533,7 @@ The application is a proof of concept. The table separates what is implemented a
 | Owner-only and collective deletion (crypto-shredding) | Implemented; exercised, including fault injection with OpenBao and MinIO stopped |
 | Hash-chained audit, signed checkpoints, auditor view | Implemented; tampering, reordering and forks detected |
 | External checkpoint anchoring | Supabase insert-only permissions and MinIO Object Lock tested separately; scheduled publication not integrated |
-| Audit outage contingency (durable outbox and suspension) | Design only |
+| Audit outage contingency (durable outbox and suspension) | Failed-write journal, suspension and idempotent explicit recovery implemented and tested; full producer/commit-boundary coverage remains partial |
 | Backup/restore test of crypto-shredding; independent custody of OpenBao unseal shares | Not executed |
 | Revocation with re-encryption of future revisions | Partially tested offline |
 

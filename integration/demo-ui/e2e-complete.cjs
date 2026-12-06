@@ -183,6 +183,23 @@ function commandEvidence(action, id) {
             await shot('C', '03-anonymous-identity'); return actors.C.session.pseudonym
         })
         await check('Session cookies are Secure and HttpOnly; invalid CSRF is refused', async () => {
+            // Exchange fingerprints from each participant's local vault, not from the untrusted directory.
+            const fingerprints = {}
+            for (const [name, actor] of Object.entries(actors)) {
+                const own = await actor.page.getByTestId('own-key-fingerprints').innerText()
+                const match = /RSA: ([a-f0-9]{64}); signing: ([a-f0-9]{64})/.exec(own)
+                assert.ok(match, 'Local vault fingerprints must be available')
+                fingerprints[name] = { rsa: match[1], signing: match[2] }
+            }
+            for (const [name, actor] of Object.entries(actors)) for (const peer of Object.keys(actors)) {
+                if (peer === name) continue
+                await actor.page.getByRole('textbox', { name: 'Contact sharing name', exact: true })
+                    .fill(actors[peer].session.name || actors[peer].session.pseudonym)
+                await actor.page.getByRole('textbox', { name: 'Expected contact RSA fingerprint', exact: true }).fill(fingerprints[peer].rsa)
+                await actor.page.getByRole('textbox', { name: 'Expected contact signing fingerprint', exact: true }).fill(fingerprints[peer].signing)
+                await actor.page.getByRole('button', { name: 'Verify contact keys', exact: true }).click()
+                await waitStatus(actor.page, /independently verified/)
+            }
             const cookie = (await actors.A.context.cookies()).find(value => value.name === '__Host-session')
             assert.ok(cookie?.secure && cookie.httpOnly)
             assert.equal((await api('A', '/auth/logout', { method: 'POST', headers: { Origin: ORIGIN, 'X-CSRF-Token': 'invalid' } })).status, 403)

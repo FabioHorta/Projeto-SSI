@@ -4,9 +4,35 @@
 **Course:** Computer Systems Security, University of Beira Interior, 2026/27  
 **Coordinator:** Daniel  
 **Contributors:** Alessandra, Matilde, Fábio  
-**Version:** 2026-12-04
+**Version:** 2026-12-06
 
 **AI usage declaration:** Fábio used Codex to consolidate planned validation and recorded test evidence. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document ([record](../05-ai-usage/fabio-interactions/2026-11-27-claude-code-session.md)). Procedures and expectations are plans; observations have a separate evidence reference. Fábio also used OpenAI Codex to write up Daniel's audit and validation analysis ([record](../05-ai-usage/2026-12-01-daniel-documentation-review.md)). See [Deliverable 5](../05-ai-usage/REPORT.md).
+
+## Latest implementation and evidence update, 6 December 2026
+
+This dated update supersedes earlier implementation-status snapshots, which are
+retained for traceability. Tests in `test_audit_contingency.py` exercise durable
+failed-write retention, restart, suspension, conflicting event IDs and recovery
+after a crash between SQL commit and journal acknowledgement. This is partial
+T25 coverage, not acceptance of every transaction-commit failure or producer.
+`test_audit_verify.py` adds trusted chain, minimum sequence, anchored-hash and
+maximum-age checks; independent reference custody and timed monitoring remain open.
+
+The frontend requires both independently obtained SHA-256 SPKI fingerprints before
+using another account's keys. `key-trust.test.mjs` and the UI regression cover
+unverified contacts, incorrect fingerprints, key substitution and no-upload on
+failed verification. Own directory keys must match the local vault. The browser
+E2E now exchanges fingerprints from each participant's local vault through the
+verification UI before cross-user operations.
+
+The earlier hardening run passed 451 backend tests, 162 frontend tests, 78
+infrastructure tests, 31 real disposable-service checks and 26 browser checks.
+Those counts describe that run, not automatically the latest changes. The latest
+run passed 456 backend tests and 25 subtests, 166 frontend tests, 78 infrastructure
+tests and all 26 browser checks, including independent contact-key confirmation.
+The latest disposable real-service run passed 34 checks, including enabled durable
+contingency, suspension after audit-write failure and explicit validated recovery.
+No result extends to scenarios explicitly listed as pending.
 
 ## List of Abbreviations
 
@@ -88,8 +114,8 @@ The T01–T18 identifiers follow the consolidated decisions. T19–T24 cover rec
 | Status | Tests |
 | --- | --- |
 | PASS (executed cases) — 7 | T06, T07, T09, T12, T20, T26, T27 |
-| PARTIAL — 17 | T01, T02, T03, T04, T05, T08, T11, T13, T14, T15, T17, T18, T19, T21, T22, T23, T24 |
-| NOT EXECUTED — 3 | T10 (backup/restore after deletion), T16 (monitoring alerts), T25 (audit outage contingency) |
+| PARTIAL — 19 | T01, T02, T03, T04, T05, T08, T10, T11, T13, T14, T15, T17, T18, T19, T21, T22, T23, T24, T25 |
+| NOT EXECUTED — 1 | T16 (complete timed monitoring alerts) |
 
 ### 3.1 Identity and access-control tests
 
@@ -129,7 +155,7 @@ Each security requirement is summarised in section 4.0 and detailed in Appendix 
 
 ### 4.0 Coverage summary
 
-Every security requirement of Deliverable 2 has at least one test. Deliverable 2 numbers its security requirements SR-01 to SR-26; SR-16 was withdrawn there and is not counted, leaving 25 active requirements in this summary. Of those 25, **8 are PASS** for their executed cases, **16 are PARTIAL** and **1 (SR-17) is NOT EXECUTED**. **PASS** means the executed cases met their criteria; it does not extend to cases listed as open in Appendix A. The demonstration application is used only as evidence for these design requirements.
+Every security requirement of Deliverable 2 has at least one test. Deliverable 2 numbers its security requirements SR-01 to SR-26; SR-16 was withdrawn there and is not counted, leaving 25 active requirements in this summary. Of those 25, **8 are PASS** for their executed cases and **17 are PARTIAL**, including the newly tested SR-17 subset. **PASS** means the executed cases met their criteria; it does not extend to cases listed as open in Appendix A. The demonstration application is used only as evidence for these design requirements.
 
 | SR | Status | Main evidence |
 | --- | --- | --- |
@@ -149,7 +175,7 @@ Every security requirement of Deliverable 2 has at least one test. Deliverable 2
 | SR-14 Secret hygiene | PARTIAL | [Final collection](evidence/2026-12-03/INDEX.md) |
 | SR-15 No threshold bypass | PARTIAL | [3-of-5](evidence/2026-12-01-complete-demo/90-shamir-3of5-exhaustive.txt) |
 | SR-16 | Withdrawn in Deliverable 2 (see its design constraints) | — |
-| SR-17 Audit continuity | NOT EXECUTED (declared limitation) | Appendix A |
+| SR-17 Audit continuity | PARTIAL: durable failed-write retention, suspension, conflicting IDs and idempotent recovery tested | `backend/tests/test_audit_contingency.py`; Appendix A |
 | SR-18 Deletion states | PASS (executed matrix) | [Controls, fault injection](evidence/2026-12-01-final-demo/controls-results.json) |
 | SR-19 Limited institutional session | PASS (executed cases) | [Probes](evidence/2026-12-01-complete-demo/89-security-probes.txt) |
 | SR-20 Minimum coalition r ≥ k | PASS (executed cases) | [3-of-5](evidence/2026-12-01-complete-demo/90-shamir-3of5-exhaustive.txt) · [browser run](evidence/2026-12-01-final-demo/results.json) |
@@ -217,11 +243,11 @@ For assumptions, objectives and residual risks, see Deliverable 2 section 5. For
 | AT-17 | SR-04/SR-22 | M-03/M-06 · T03/T11 | An IdP session without the vault password opens no file. |
 | AT-18 | SR-04 | M-03 · T03 | Wrong or missing vault password recovers no key; the loss is reported, not bypassed. |
 | AT-19 | SR-14/SR-24 | M-07/M-11 · T15/T17 | Auditor view exposes no filename, IP or civil identity; ordinary users denied. |
-| AT-20 | SR-02/SR-04/SR-20 | M-02/M-03/M-04 · T05/T07/T21 | Registration variant: unregistered or substituted key refused. Ephemeral-key swap refused: participants verify the initiator signature before forwarding a share ([live browser run and unit tests, 2026-12-06](evidence/2026-12-06-at20-ephemeral/INDEX.md)). Directory substitution (no fingerprint check) remains. |
-| AT-21 | SR-08/SR-09/SR-18 | M-05/M-08 · T09/T17/T26 | Web role cannot advance a deletion; stale approvals invalidated; owner signature verified at request time, not re-verified by the worker (residual risk, Deliverable 2). |
+| AT-20 | SR-02/SR-04/SR-20 | M-02/M-03/M-04 · T05/T07/T21 | Signed-request verification now combines with mandatory independent first-contact confirmation of both key fingerprints in the UI. Unverified contacts are refused before encryption/upload; correctness of the independent human exchange remains a trust assumption. |
+| AT-21 | SR-08/SR-09/SR-18 | M-05/M-08 · T09/T17/T26 | Web role cannot advance deletion; worker re-verifies persisted owner signature, owner/file/revision, manifest and acceptance-time validity. Missing or altered proofs keep KE and ciphertext intact (2026-12-06 hardening). |
 | AT-22 | SR-09 | M-05 · T09/T10 | Accepted limit: material released before deletion is outside the guarantee; no response bodies logged. |
 | AT-23 | SR-04/SR-06 | M-03/M-11 · T03/T18 | Vault encrypted at rest, keys cleared on logout/expiry; PBKDF2 cost on real devices not yet measured. |
-| AT-24 | SR-06/SR-22/SR-26 | M-06 · T11/T11-b | Pre-authentication session fixation/theft is mitigated by fresh server-side session identifiers and five-minute state expiry; rotation and expiry remain unexecuted. |
+| AT-24 | SR-06/SR-22/SR-26 | M-06 · T11/T11-b | OIDC-route tests now confirm cookie rotation, revocation of the previous server session, and refusal to promote an attacker-chosen pre-login cookie. Session-expiry tests also run in the backend suite; full timed browser and key-association rotation evidence remains open. |
 | AT-25 | SR-21 | M-06 · T12 | Single-use, 24-hour invitations limit enrolment abuse; one person can still hold several credentials. |
 | AT-26 | SR-09 | M-05/M-07 · T10/T17 | KMS unavailability and recovery-material loss are bounded by the 2-of-3 recovery design; independent custody and restore testing remain open. |
 | AT-27 | SR-22 | M-06 · T11 | Token validation detects malformed or invalid issuer responses, but a compromised trusted IdP remains outside application control. |
@@ -237,12 +263,12 @@ The final evidence is listed below; Appendix B keeps the earlier collections for
 
 ## 6. Conclusion
 
-The plan defines 27 test scenarios that cover every functional requirement, every security requirement and every attack scenario of Deliverable 2. Of the 25 active security requirements, 8 are PASS for their executed cases, 16 are PARTIAL (a named subset was observed and the open cases are listed in Appendix A) and 1 is NOT EXECUTED. The executed tests show that the main guarantees hold in the demonstration environment: content and filenames reach the server only encrypted; tampered content is rejected before decryption; a collective file opens with `k` distinct approvals and never with fewer; deletion destroys the per-file KE and stays blocked rather than reporting false success when OpenBao or MinIO fail; logins reject replayed callbacks and challenges; and the audit verifier detects modified, missing, reordered and forked history.
+The plan defines 27 test scenarios that cover every functional requirement, every security requirement and every attack scenario of Deliverable 2. Of the 25 active security requirements, 8 are PASS for their executed cases and 17 are PARTIAL (a named subset was observed and the open cases are listed in Appendix A). The executed tests show that the main guarantees hold in the demonstration environment: content and filenames reach the server only encrypted; tampered content is rejected before decryption; a collective file opens with `k` distinct approvals and never with fewer; deletion destroys the per-file KE and stays blocked rather than reporting false success when OpenBao or MinIO fail; logins reject replayed callbacks and challenges; and the audit verifier detects modified, missing, reordered and forked history.
 
 The remaining work, in order of priority:
 
 1. **T10** — restore an application backup after deletion, and document the effect of a KMS snapshot (SR-09).
-2. **T25 / T16** — implement and test the audit outage contingency and freshness alerts (SR-17, SR-10).
+2. **T25 / T16** — extend the implemented failed-write contingency to every producer/outer-transaction commit boundary and complete independent freshness alerts (SR-17, SR-10).
 3. Automatic publication of checkpoints to Supabase and a test with an independently held latest commitment (SR-10).
 4. Full CSP and rendering-sink review (SR-06), and producer-by-producer audit field review (SR-14, SR-24).
 5. Live revocation with re-encryption of a new revision (T08).
@@ -419,7 +445,7 @@ The linked files are archived observations. Where a single requirement relies on
 
 **Criteria.** Pass if required evidence survives, no unaudited action succeeds, resumption follows validation and a conflict is reported. Fail on evidence loss, premature success or a silent conflict.
 
-**Observation.** NOT EXECUTED as a complete scenario. Backend aggregate supports narrower transactional behavior only. [82-final-backend-with-audit.txt](evidence/2026-12-01-complete-demo/82-final-backend-with-audit.txt)
+**Observation.** PARTIAL. The 2026-12-06 contingency tests cover durable failed-write retention, restart, suspension, changed event IDs and recovery after SQL commit but before local acknowledgement. Full producer coverage, later outer-transaction commit failure and independent recovery custody remain open. See `backend/tests/test_audit_contingency.py`; the older aggregate remains historical evidence: [82-final-backend-with-audit.txt](evidence/2026-12-01-complete-demo/82-final-backend-with-audit.txt).
 
 ### SR-18 Deletion state and failure semantics
 
@@ -509,7 +535,7 @@ The linked files are archived observations. Where a single requirement relies on
 
 **Criteria.** Pass if the identifier changes at login and privilege change, expired and logged-out sessions are rejected and the server-side record is gone. Fail if an old identifier or cookie is accepted.
 
-**Observation.** PARTIAL. Logout invalidation and old-cookie replay (401) passed in the final browser run (see SR-22 record). Identifier rotation and idle/absolute expiry are NOT EXECUTED. [results.json](evidence/2026-12-01-final-demo/results.json) · [89-security-probes.txt](evidence/2026-12-01-complete-demo/89-security-probes.txt)
+**Observation.** PARTIAL. Logout and revoked-cookie replay passed in the browser. The 2026-12-06 OIDC-route regressions confirm cookie rotation, revocation of the previous server session and rejection of an attacker-chosen pre-login cookie; backend tests also cover idle/absolute expiry. Rotation after key association and a complete timed browser matrix remain open. The older evidence is retained for traceability: [results.json](evidence/2026-12-01-final-demo/results.json) · [89-security-probes.txt](evidence/2026-12-01-complete-demo/89-security-probes.txt).
 
 ## Appendix B. Earlier evidence collections
 

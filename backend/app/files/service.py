@@ -124,6 +124,8 @@ class OwnerFileService:
                     "file_manifest_sha256": request.file_manifest_sha256,
                 },
                 request_expires_at=expiry,
+                canonical_authorization=canonical,
+                authorization_signature=_decode_canonical_base64url(signed.signature, decoded_length=64),
             )
         except UploadReservationConflict:
             raise FileServiceError(ErrorCode.INVALID_REQUEST) from None

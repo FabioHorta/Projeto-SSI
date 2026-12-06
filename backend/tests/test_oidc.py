@@ -206,6 +206,31 @@ def test_replay_rejected_without_second_exchange(flow):
     assert provider.calls == 1
 
 
+def test_at24_oidc_login_rotates_cookie_and_revokes_previous_server_session(flow):
+    client, factory, _, _, _ = flow
+    assert finish(client, start(client)).status_code == 303
+    first = client.cookies.get('__Host-session')
+    assert first
+    assert finish(client, start(client)).status_code == 303
+    second = client.cookies.get('__Host-session')
+    assert second and second != first
+    with factory() as db:
+        assert db.get(AuthSession, hash_token(first)).revoked_at is not None
+        assert db.get(AuthSession, hash_token(second)).revoked_at is None
+
+
+def test_at24_attacker_supplied_prelogin_cookie_is_never_promoted(flow):
+    client, factory, _, _, _ = flow
+    planted = 'attacker-chosen-preauthentication-token'
+    client.cookies.set('__Host-session', planted, domain='testserver.local', path='/')
+    response = finish(client, start(client))
+    assert response.status_code == 303
+    assert planted not in response.headers['set-cookie']
+    with factory() as db:
+        assert db.get(AuthSession, hash_token(planted)) is None
+        assert db.scalar(select(func.count()).select_from(AuthSession)) == 1
+
+
 def test_wrong_browser_and_unknown_state_rejected(flow):
     client, _, provider, _, _ = flow
     state = start(client)

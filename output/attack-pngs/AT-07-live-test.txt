@@ -1,0 +1,33 @@
+PASS key registration challenge issued
+PASS keys registered with proof of possession
+PASS upload stays pending (202) while the per-file KE does not exist yet
+PASS pending file is not readable
+PASS provisioner prepared the KE in real OpenBao
+PASS retry of the same upload activates it (201)
+PASS file listed for its owner
+PASS metadata and content released to the owner
+PASS browser recovers byte-identical plaintext
+PASS browser recovers the original filename
+PASS a user without registered keys is refused file routes
+PASS another user with registered keys is denied metadata and content
+PASS request without CSRF token is rejected
+PASS storage holds only ciphertext
+PASS database holds no filename, DEK or pre-Transit wrapper
+PASS audit write outage prevents content release
+PASS audit write outage rolls back deletion intent
+PASS content release resumes after audit write recovery
+PASS deletion request recorded and file blocked
+PASS web runtime role cannot advance deletion states
+PASS deletion waits while a just-finished upload's provisioning could still land
+PASS deleter destroyed the KE
+PASS KE no longer exists in OpenBao
+PASS ciphertext cleaned up
+PASS object no longer exists in MinIO
+PASS deleted file stays inaccessible
+PASS application ciphertext backup can be restored byte for byte
+PASS restored ciphertext and saved database envelope cannot recover a destroyed KE
+PASS each participant unwraps only their own envelope
+PASS an envelope presented as another participant's is refused by OpenBao
+PASS destroying the KE makes every participant's envelope unreadable
+
+E2E RESULT: 31/31 checks passed

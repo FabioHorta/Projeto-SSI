@@ -328,3 +328,32 @@ def test_logout_database_failure_gives_503(client, session_factory, live, monkey
     assert "simulated" not in r.text
     assert "set-cookie" not in r.headers
     assert read_row(session_factory, live["sid"]).revoked_at is None
+
+
+def test_key_registration_rotates_session_and_csrf_atomically(client, session_factory, live):
+    import base64
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import ec, rsa, utils
+    from app.auth.key_registry import encode64
+    private = ec.generate_private_key(ec.SECP256R1())
+    e = private.public_key().public_numbers()
+    r = rsa.generate_private_key(public_exponent=65537, key_size=3072).public_key().public_numbers()
+    headers = unsafe(live['raw'], live['csrf'])
+    challenge = client.post('/auth/keys/challenge', headers=headers, json={
+        'rsa_jwk': {'kty': 'RSA', 'n': encode64(r.n.to_bytes(384, 'big')), 'e': 'AQAB'},
+        'signing_jwk': {'kty': 'EC', 'crv': 'P-256', 'x': encode64(e.x.to_bytes(32, 'big')), 'y': encode64(e.y.to_bytes(32, 'big'))}})
+    assert challenge.status_code == 200
+    body = challenge.json()
+    association = base64.urlsafe_b64decode(body['association'] + '==')
+    a, b = utils.decode_dss_signature(private.sign(association, ec.ECDSA(hashes.SHA256())))
+    response = client.post('/auth/keys', headers=headers, json={
+        'challenge_id': body['challenge_id'], 'proof': encode64(a.to_bytes(32, 'big') + b.to_bytes(32, 'big'))})
+    assert response.status_code == 200
+    fresh = client.cookies.get(COOKIE)
+    assert fresh and fresh != live['raw']
+    assert read_row(session_factory, live['sid']).revoked_at is not None
+    assert client.get('/auth/session', headers=cookie(live['raw'])).status_code == 401
+    active = client.get('/auth/session', headers=cookie(fresh))
+    assert active.status_code == 200
+    assert active.json()['csrf_token'] == response.json()['csrf_token'] != live['csrf']
+    assert client.post('/auth/logout', headers=unsafe(fresh, live['csrf'])).status_code == 403

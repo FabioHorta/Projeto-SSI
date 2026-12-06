@@ -2,13 +2,14 @@
 
 import uuid
 from datetime import datetime
-from sqlalchemy import DateTime, ForeignKey, String, Text, JSON, CheckConstraint
+from sqlalchemy import DateTime, ForeignKey, String, Text, JSON, CheckConstraint, Index
 from sqlalchemy.orm import Mapped, mapped_column
 from app.models import Base
 
 
 class AnonymousInvitation(Base):
     __tablename__ = "anonymous_invitations"
+    __table_args__ = (Index("ix_anonymous_invitations_expires_at", "expires_at"),)
     token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -20,7 +21,8 @@ class AnonymousInvitation(Base):
 class AnonymousLoginChallenge(Base):
     __tablename__ = "anonymous_login_challenges"
     __table_args__ = (CheckConstraint("attempt_count >= 0 AND attempt_count <= 5",
-                                      name="attempt_count_valid"),)
+                                      name="attempt_count_valid"),
+                      Index("ix_anonymous_login_challenges_expires_at", "expires_at"))
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     invitation_hash: Mapped[str | None] = mapped_column(ForeignKey("anonymous_invitations.token_hash"))
     canonical_payload: Mapped[str] = mapped_column(Text)

@@ -228,6 +228,7 @@ def setup(work):
                                        "policy": f"cloud-kms-{role}", "max_ttl": workloads.role_config(role)["token_ttl"]}))
         profiles[role] = profile
     return {"pg_port": pg_port, "minio_port": minio_port, "bao_port": bao_port, "ca": ca, "profiles": profiles,
+            "contingency_path": work / "audit-contingency.sqlite3",
             "bucket": restricted.BUCKET}
 
 
@@ -237,6 +238,7 @@ def flow(env):
         "POSTGRES_USER": "cloud_app", "POSTGRES_PASSWORD": SECRETS["pg_app"], "POSTGRES_DB": "e2e_files",
         "POSTGRES_HOST": "127.0.0.1", "POSTGRES_PORT": str(env["pg_port"]), "JWT_SECRET_KEY": SECRETS["jwt"],
         "PUBLIC_ORIGIN": origin, "ALLOW_PASSWORD_PROTOTYPE": "false", "FILE_SERVICE_ENABLED": "true",
+        "AUDIT_CONTINGENCY_PATH": str(env["contingency_path"]),
         "MINIO_ENDPOINT": f"https://127.0.0.1:{env['minio_port']}", "MINIO_BUCKET": env["bucket"],
         "MINIO_ACCESS_KEY": "cloud_app_storage", "MINIO_SECRET_KEY": SECRETS["minio_app"],
         "MINIO_CA_BUNDLE": str(env["ca"]), "KMS_ENDPOINT": f"https://127.0.0.1:{env['bao_port']}",
@@ -294,6 +296,8 @@ def flow(env):
                            json={"challenge_id": challenge["challenge_id"], "proof": sign(unb64(challenge["association"]))})
     ok("keys registered with proof of possession", response.status_code == 200)
     keys = response.json()
+    headers = {**headers, 'Cookie': '__Host-session=' + client.cookies.get('__Host-session'),
+               'X-CSRF-Token': keys['csrf_token']}
 
     # Browser: encrypt and sign locally (owner-only contract v1).
     plaintext = b"Perdeu-se na Cloud synthetic e2e document " + secrets.token_bytes(4096)
@@ -371,8 +375,11 @@ def flow(env):
                         "y": b64(other_en.y.to_bytes(32, "big"))}})
     other_challenge = response.json()
     r, s = utils.decode_dss_signature(other_ec.sign(unb64(other_challenge["association"]), ec.ECDSA(hashes.SHA256())))
-    client.post("/auth/keys", headers=other_headers, json={
+    other_registration = client.post("/auth/keys", headers=other_headers, json={
         "challenge_id": other_challenge["challenge_id"], "proof": b64(r.to_bytes(32, "big") + s.to_bytes(32, "big"))})
+    ok("other participant key association rotates its session", other_registration.status_code == 200)
+    other_headers = {**other_headers, 'Cookie': '__Host-session=' + client.cookies.get('__Host-session'),
+                     'X-CSRF-Token': other_registration.json()['csrf_token']}
     ok("another user with registered keys is denied metadata and content",
        client.get(f"/files/{file_id}", headers=other_headers).status_code == 404
        and client.get(f"/files/{file_id}/content", headers=other_headers).status_code == 404)
@@ -393,8 +400,46 @@ def flow(env):
 
     # Deletion (DEC4): the web runtime records the request; only the worker identity advances it.
     app_repo = SqlUploadRepository(SessionLocal, lease_seconds=60, max_pending=1, max_active=1)
+    deletion_payload = {
+        "domain": "ssi-delete-request-v1", "action": "delete", "request_id": str(uuid4()),
+        "file_id": str(file_id), "revision": 1, "owner_id": str(owner),
+        "signing_key_id": str(keys["signing_key_id"]),
+        "file_manifest_sha256": hashlib.sha256(rfc8785.dumps(manifest)).hexdigest(),
+        "nonce": b64(secrets.token_bytes(32)),
+        "expires_at": (datetime.now(timezone.utc) + timedelta(minutes=4)).isoformat(),
+    }
+    signed_deletion = {"signed_request": deletion_payload,
+                       "signature": sign(rfc8785.dumps(deletion_payload))}
+    # AT-15 subset: fault-inject only the disposable runtime's audit INSERT privilege.
+    def audit_permission(statement):
+        run(["docker", "exec", f"{PREFIX}-postgres", "psql", "-v", "ON_ERROR_STOP=1",
+             "-U", "e2e_admin", "-d", "e2e_files", "-c", statement])
+
+    audit_permission("REVOKE INSERT ON TABLE audit_log FROM cloud_app")
+    try:
+        blocked_read = client.get(f"/files/{file_id}/content", headers=headers)
+        ok("audit write outage prevents content release", blocked_read.status_code == 503
+           and content not in blocked_read.content)
+        blocked_delete = client.post(f"/files/{file_id}/deletion", headers=headers, json=signed_deletion)
+        ok("audit write outage rolls back deletion intent", blocked_delete.status_code == 503
+           and app_repo.get_file(owner, file_id).status == "ACTIVE"
+           and app_repo.deletion_state(owner, file_id) is None)
+    finally:
+        audit_permission("GRANT INSERT ON TABLE audit_log TO cloud_app")
+    from app.audit_contingency import AuditContingencyJournal, recover_pending
+    journal = AuditContingencyJournal(env["contingency_path"])
+    ok("audit failure survives journal reopening and keeps operations suspended",
+       journal.blocked() and client.get(f"/files/{file_id}/content", headers=headers).status_code == 503)
+    with worker_repo.sessions() as recovery_db:
+        ok("explicit recovery validates and acknowledges the durable event",
+           recover_pending(recovery_db, journal) == 1)
+    ok("confirmed recovery clears the contingency gate", not journal.blocked())
+    ok("content release resumes after audit write recovery",
+       client.get(f"/files/{file_id}/content", headers=headers).status_code == 200)
+    deletion_response = client.post(f"/files/{file_id}/deletion", headers=headers,
+                                    json=signed_deletion)
     ok("deletion request recorded and file blocked",
-       app_repo.request_owner_deletion(owner, file_id) == "KE_DESTRUCTION_PENDING"
+       deletion_response.status_code == 202
        and client.get(f"/files/{file_id}", headers=headers).status_code == 404)
     try:
         app_repo.claim_deletion()
@@ -425,6 +470,21 @@ def flow(env):
         gone = True
     ok("object no longer exists in MinIO", gone)
     ok("deleted file stays inaccessible", client.get(f"/files/{file_id}/content", headers=headers).status_code == 404)
+
+    # AT-07/T10 subset: restore saved object bytes; the saved DB envelope still needs the destroyed KE.
+    from app.kms import KmsUnavailable, TransitKms
+    runtime_after_deletion = TransitKms(endpoint=kms_endpoint, ca_file=ca,
+                                       token_provider=session_for("runtime").get_token)
+    root_s3.put_object(Bucket=env["bucket"], Key=object_key(file_id), Body=stored)
+    ok("application ciphertext backup can be restored byte for byte",
+       root_s3.get_object(Bucket=env["bucket"], Key=object_key(file_id))["Body"].read() == stored)
+    try:
+        runtime_after_deletion.unwrap(file_id, dump[2])
+        recovered = True
+    except KmsUnavailable:
+        recovered = False
+    ok("restored ciphertext and saved database envelope cannot recover a destroyed KE", not recovered)
+    root_s3.delete_object(Bucket=env["bucket"], Key=object_key(file_id))
 
     # Multi-recipient envelopes for sharing: per-participant binding and deletion of all at once.
     from types import SimpleNamespace

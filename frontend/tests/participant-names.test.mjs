@@ -28,8 +28,40 @@ test('unknown participants abort sharing', async () => {
     }), /Unknown account/)
 })
 
+test('sharing UI blocks encryption and upload before independently verifying a contact', async () => {
+    let prepared = false, uploaded = false
+    const { run } = uiHarness({
+        api: { ApiError: api.ApiError, listSharedFiles: async () => [], uploadShared: async () => { uploaded = true } },
+        shared: { resolveParticipants: async () => [{ id: 'owner' }, { id: 'unverified' }],
+            prepareDirectUpload: async () => { prepared = true; return { body: {} } } },
+        verifyContactForUse: async entry => {
+            if (entry.id === 'unverified') throw new Error('Contact is not independently verified.')
+            return entry
+        }
+    })
+    run("session = { id: 'owner', name: 'owner' }; statusLine = { style: {} }")
+    const section = await run("sharedFilesPanel('direct')")
+    const all = nodes(section)
+    all.find(n => n.attrs['aria-label'] === 'File to share directly').files = [{}]
+    await all.find(n => n.textContent === 'Encrypt and share directly').listeners.click()
+    assert.equal(prepared, false)
+    assert.equal(uploaded, false)
+    assert.match(run('statusLine.textContent'), /not independently verified/)
+})
+
 test('name directory uses an encoded query and preserves pseudonym casing', async t => {
-    const entry = { id: 'person', name: 'a+b@example.test' }
+    const savedStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+    const pins = new Map()
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+        getItem: key => pins.get(key) ?? null, setItem: (key, value) => pins.set(key, value)
+    } })
+    t.after(() => {
+        if (savedStorage) Object.defineProperty(globalThis, 'localStorage', savedStorage)
+        else delete globalThis.localStorage
+    })
+    const entry = { id: 'person', name: 'a+b@example.test',
+        rsa: { public_jwk: { kty: 'RSA', n: 'synthetic-modulus', e: 'AQAB' } },
+        signing: { public_jwk: { kty: 'EC', crv: 'P-256', x: 'synthetic-x', y: 'synthetic-y' } } }
     t.mock.method(globalThis, 'fetch', async (url, options) => {
         assert.equal(url, '/auth/keys/directory?name=a%2Bb%40example.test')
         assert.equal(options.credentials, 'same-origin')

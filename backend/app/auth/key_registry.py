@@ -276,7 +276,7 @@ class KeyRegistry:
             _rollback(self.db)
             raise
 
-    def register(self, owner_id, session_id, challenge_id, proof):
+    def register(self, owner_id, session_id, challenge_id, proof, *, commit=True):
         if not isinstance(proof, str) or len(proof) != 86:
             raise KeyRegistrationRejected()
         now = datetime.now(timezone.utc)
@@ -329,7 +329,10 @@ class KeyRegistry:
                 event_metadata={"key_ids": [x["id"] for x in payload["keys"]]},
                 commit=False,
             )
-            self.db.commit()
+            if commit:
+                self.db.commit()
+            else:
+                self.db.flush()
             return {"rsa_key_id": payload["keys"][0]["id"], "signing_key_id": payload["keys"][1]["id"]}
         except SQLAlchemyError:
             _rollback(self.db)

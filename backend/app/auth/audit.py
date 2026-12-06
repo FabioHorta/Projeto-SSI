@@ -5,9 +5,11 @@ import json
 from datetime import datetime, timezone
 from typing import Any
 from uuid import UUID
+from uuid import uuid4
 
 from sqlalchemy import desc, select, text
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.models import AuditLog, AuditOutcome
 
@@ -41,7 +43,7 @@ def chain_hash(previous_hash: str, event_bytes: bytes) -> str:
     return hashlib.sha256(bytes.fromhex(previous_hash) + event_bytes).hexdigest()
 
 
-def record_audit_event(
+def _append_audit_event(
     db: Session,
     *,
     actor_id: UUID | None,
@@ -92,3 +94,25 @@ def record_audit_event(
     else:
         db.flush()
     return entry
+
+
+def record_audit_event(db: Session, **values) -> AuditLog:
+    from app.audit_contingency import configured_journal, track_transaction_event
+    journal = configured_journal()
+    if journal is not None and journal.blocked():
+        raise SQLAlchemyError('Audit contingency pending; auditable operations are suspended.')
+    identifier = str(uuid4())
+    payload = None
+    try:
+        if journal is not None:
+            payload = canonical_event_bytes(
+                event_timestamp=datetime.now(timezone.utc),
+                **{name: values.get(name) for name in (
+                    'actor_id', 'actor_label', 'action', 'resource_type', 'resource_id',
+                    'outcome', 'event_metadata', 'ip_address', 'request_id')})
+            track_transaction_event(db, journal, identifier, payload)
+        return _append_audit_event(db, **values)
+    except SQLAlchemyError:
+        if journal is not None and payload is not None:
+            journal.record(identifier, payload)
+        raise

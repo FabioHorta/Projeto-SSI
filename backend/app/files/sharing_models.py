@@ -2,7 +2,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import DateTime, ForeignKey, Integer, JSON, LargeBinary, String, Text, UniqueConstraint, Uuid
+from sqlalchemy import DateTime, ForeignKey, Integer, JSON, LargeBinary, String, Text, UniqueConstraint, Uuid, Index
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models import Base
@@ -12,6 +12,7 @@ class SharedFile(Base):
     __tablename__ = "shared_files"
     __table_args__ = (
         UniqueConstraint("owner_id", "file_id", "revision", name="uq_shared_files_owner_revision"),
+        Index("ix_shared_files_owner_status", "owner_id", "status"),
     )
     file_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
     owner_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
@@ -39,7 +40,6 @@ class SharedFile(Base):
 class SharedRecipient(Base):
     __tablename__ = "shared_recipients"
     __table_args__ = (
-        UniqueConstraint("file_id", "participant_id", name="uq_shared_recipients_participant"),
         UniqueConstraint("file_id", "share_index", name="uq_shared_recipients_share_index"),
     )
     file_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("shared_files.file_id", ondelete="RESTRICT"), primary_key=True)
@@ -53,6 +53,8 @@ class SharedRecipient(Base):
 
 class OpeningRequest(Base):
     __tablename__ = "shared_open_requests"
+    __table_args__ = (Index("ix_shared_open_requests_file", "file_id", "created_at"),
+                      Index("ix_shared_open_requests_expiry", "expires_at", "state"))
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
     file_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("shared_files.file_id", ondelete="RESTRICT"), nullable=False)
     initiator_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
@@ -79,6 +81,8 @@ class OpeningApproval(Base):
 
 class CollectiveDeletionRequest(Base):
     __tablename__ = "shared_deletion_requests"
+    __table_args__ = (Index("ix_shared_deletion_file", "file_id", "created_at"),
+                      Index("ix_shared_deletion_expiry", "expires_at", "state"))
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
     file_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("shared_files.file_id", ondelete="RESTRICT"), nullable=False)
     owner_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
@@ -106,6 +110,7 @@ class CollectiveDeletionApproval(Base):
 
 class SharedFileDeletion(Base):
     __tablename__ = "shared_file_deletions"
+    __table_args__ = (Index("ix_shared_file_deletions_state", "state"),)
     file_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("shared_files.file_id", ondelete="RESTRICT"), primary_key=True)
     owner_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
     request_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("shared_deletion_requests.id", ondelete="RESTRICT"), nullable=False)

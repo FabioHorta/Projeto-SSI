@@ -10,7 +10,10 @@ from app.limits import PROVISIONING_GRACE_SECONDS
 
 
 class OwnerOnlyAuthorization:
-    """An owner-only file may be deleted by its owner; the request was verified when it was recorded."""
+    """Recheck the persisted signed request at every destruction/cleanup boundary."""
+
+    def __init__(self, verifier=None):
+        self.verifier = verifier
 
     def authorize(self, context):
         return (
@@ -18,6 +21,8 @@ class OwnerOnlyAuthorization:
             and context.file_owner is not None
             and context.requested_by == context.file_owner
             and context.file_status == "TOMBSTONED"
+            and self.verifier is not None
+            and self.verifier(context) is True
         )
 
 
@@ -37,8 +42,8 @@ class CollectiveQuorumAuthorization:
 class DeletionAuthorization:
     """Route each deletion to the rule for its sharing mode; unknown modes are refused."""
 
-    def __init__(self, quorum_verifier=None):
-        self.owner_only = OwnerOnlyAuthorization()
+    def __init__(self, quorum_verifier=None, owner_verifier=None):
+        self.owner_only = OwnerOnlyAuthorization(owner_verifier)
         self.collective = CollectiveQuorumAuthorization(quorum_verifier)
 
     def authorize(self, context):
@@ -54,7 +59,10 @@ class DeletionWorker:
                  provisioning_grace_seconds=PROVISIONING_GRACE_SECONDS):
         self.repository, self.destroyer, self.storage = repository, destroyer, storage
         verifier = getattr(repository, "verify_shared_deletion_quorum", None)
-        self.authorizer = authorizer or DeletionAuthorization(quorum_verifier=verifier)
+        self.authorizer = authorizer or DeletionAuthorization(
+            quorum_verifier=verifier,
+            owner_verifier=getattr(repository, "verify_owner_deletion_authorization", None),
+        )
         self.provisioning_grace_seconds = provisioning_grace_seconds
         self._prefer_shared = True
 

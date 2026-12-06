@@ -2,7 +2,7 @@
 
 from uuid import UUID
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.exc import SQLAlchemyError
 from app.db import get_db
@@ -12,6 +12,8 @@ from app.auth.key_models import RegisteredKey
 from app.models import User
 from app.auth.session_dependencies import get_csrf_protected_session, get_session_context
 from app.auth.key_registry import KeyRegistry, KeyRegistrationLimit, KeyRegistrationRejected
+from app.auth.sessions import create_session, set_session_cookie
+from app.config import settings
 
 router = APIRouter(prefix="/auth/keys", tags=["keys"])
 
@@ -64,8 +66,22 @@ def challenge(body: ChallengeRequest, loaded=Depends(get_csrf_protected_session)
 
 
 @router.post("")
-def register(body: RegistrationRequest, loaded=Depends(get_csrf_protected_session), db=Depends(get_db)):
-    return _invoke(lambda: KeyRegistry(db).register(loaded.user.id, loaded.session.id, body.challenge_id, body.proof))
+def register(body: RegistrationRequest, request: Request, response: Response,
+             loaded=Depends(get_csrf_protected_session), db=Depends(get_db)):
+    def associate_and_rotate():
+        try:
+            result = KeyRegistry(db).register(loaded.user.id, loaded.session.id,
+                                               body.challenge_id, body.proof, commit=False)
+            raw, session = create_session(db, loaded.user, auth_method=loaded.session.auth_method,
+                previous_token=request.cookies.get(settings.session_cookie_name), commit=False)
+            fresh_csrf = session.csrf_token
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        set_session_cookie(response, raw)
+        return {**result, 'csrf_token': fresh_csrf}
+    return _invoke(associate_and_rotate)
 
 
 @router.get("/directory")

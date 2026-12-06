@@ -187,7 +187,7 @@ http {
     add_header Strict-Transport-Security "max-age=300" always;
     # Only the browser application files are served; tests and manifests are not.
     location = / { root /usr/share/nginx/frontend; try_files /index.html =404; }
-    location ~ ^/(index\.html|main\.js|shared-flow\.js|style\.css)$ { root /usr/share/nginx/frontend; }
+    location ~ ^/(index\.html|main\.js|shared-flow\.js|key-trust\.js|style\.css)$ { root /usr/share/nginx/frontend; }
     location ~ ^/api/[a-z-]+\.js$ { root /usr/share/nginx/frontend; }
     location /crypto/src/ { root /usr/share/nginx/frontend; }
     location /crypto/vendor/ { root /usr/share/nginx/frontend; }
@@ -388,6 +388,8 @@ def up():
     storage()
     run(COMPOSE + ["up", "-d", "--build", "--wait", "files-backend"], timeout=900)
     run(COMPOSE + ["up", "-d", "files-provisioner", "files-deleter", "files-ingress"], timeout=600)
+    # Reload generated static-module routes and upstream addresses even when compose keeps nginx running.
+    run(COMPOSE + ["restart", "files-ingress"], timeout=120)
     status()
 
 

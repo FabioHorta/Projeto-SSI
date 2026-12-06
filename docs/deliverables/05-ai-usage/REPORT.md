@@ -4,7 +4,7 @@
 **Course:** Computer Systems Security, University of Beira Interior, 2026/27  
 **Coordinator:** Benedita and Fábio  
 **Contributors:** Matilde, Chloe, Alessandra, Daniel (critical review)  
-**Version:** 2026-12-05
+**Version:** 2026-12-06
 
 ## List of Abbreviations
 
@@ -438,6 +438,20 @@ Entries use explicit **accepted / corrected / rejected** outcomes with reasons, 
 The [Fábio interaction index](fabio-interactions/README.md) links the available implementation records. The [Benedita record](benedita-interactions/2026-11-25-owner-only-schemas-permissions.md) was preserved from the available Contract reference; it is not a merge of her branch or proof that all her AI work is documented. Benedita supplied the retrospective selection of architecture interactions included in §4.8, confirmed the original six architectural dispositions in §5.1 on 2026-12-03 and added R07 after the 2026-12-05 review. This confirmation does not establish that every historical interaction was selected or that every specialist area in reports 2–5 was independently reviewed.
 
 Before submission: compare quotations and summaries with the original conversations; add representative exact response excerpts where useful without dumping unrelated conversation; complete human critical reviews; redact sensitive output; check all links and final PDF readability; and ensure the AI declarations in Deliverables 1–4 and the presentation accurately describe the actual assistance. Exact historical model versions, reviewer names/dates and unrecorded results must remain unknown until supplied.
+
+## Additional AI-assisted hardening, 6 December 2026
+
+At Fabio's request, Codex implemented and tested worker-side owner-deletion proof
+verification, stricter audit verification, independently confirmed contact keys,
+and a configurable durable audit failed-write contingency with explicit recovery.
+It also updated OIDC session-fixation tests and disposable-service restore/outage
+checks, and revised these reports/PDFs. The assistant used synthetic accounts and
+files. These edits are AI-assisted implementation and documentation, not evidence
+of specialist human acceptance. No reviewer endorsement or full acceptance of all
+27 attacks is inferred. Automatic independent audit publication/monitoring,
+outer-transaction commit failures, key custody, device recovery and IdP compromise
+remain explicitly limited or pending. Earlier video compositions were unusable;
+they do not constitute accepted validation evidence.
 
 ## 8. Conclusion
 

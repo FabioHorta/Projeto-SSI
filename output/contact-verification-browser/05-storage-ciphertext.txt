@@ -1,0 +1,21 @@
+$ psql -c "select * from encrypted_files where id = 'a333e024-a3d9-4442-aa49-1d1b60ab0a00'"
+  id                 a333e024-a3d9-4442-aa49-1d1b60ab0a00
+  owner_id           33295cbc-71f8-47e2-9a09-b2f8b903f33f
+  status/mode        ACTIVE / owner_only
+  object_key         files/a333e024-a3d9-4442-aa49-1d1b60ab0a00/1/content.bin            <- opaque name, no filename
+  canonical_metadata {format_version: 1, nonce: 1RMutbsTCQvKnbUA, ciphertext: raZRGNxbaridH_va3wiIZvuOOyEMJBfy...}   <- filename/MIME encrypted
+  protected_envelope vault:v1:/MqEvF+CKH0VA0g79dinIEK59PNfgmD...   <- RSA-wrapped DEK, wrapped again by the per-file KMS key
+  plaintext filename/DEK columns: none
+
+$ mc cat cloud-ciphertext/files/a333e024-a3d9-4442-aa49-1d1b60ab0a00/1/content.bin | xxd | head -6        (3704 bytes stored in MinIO)
+  00000000: 4f a4 1e c7 89 75 d9 db f1 76 a6 3a 75 d5 d3 2a  O....u...v.:u..*
+  00000010: ed ef 23 81 04 5c 07 aa d9 fb 2e 85 f0 66 0a 3d  ..#..\.......f.=
+  00000020: 08 96 43 22 8d 80 1c ce 03 3a 5f 5b b9 a0 81 e4  ..C".....:_[....
+  00000030: 22 ef 20 3a 0e 56 f3 2c c3 02 76 6c a3 c6 93 63  ". :.V.,..vl...c
+  00000040: 49 07 e5 07 aa 3e be b8 c9 ec fe 7f a9 a0 b5 48  I....>.........H
+  00000050: 0c f0 b3 19 e6 e9 41 c5 b3 25 98 a6 46 bf 44 88  ......A..%..F.D.
+  Shannon entropy of stored object: 7.95 bits/byte (random data ~8; the original English text ~4.3)
+  search 'Confidential' in stored object: not found
+  search 'Synthetic' in stored object: not found
+  search 'source-report' in stored object: not found
+  search '.txt' in stored object: not found

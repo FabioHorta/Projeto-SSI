@@ -2,6 +2,7 @@
 Tamper-evident, not tamper-proof: events after the last external checkpoint rely on the chain alone."""
 
 import json
+import math
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
@@ -36,6 +37,9 @@ def verify_chain(rows) -> ChainReport:
     """Recompute every hash in id order; report the first record that does not fit the chain."""
     previous, last_id, count = GENESIS_HASH, None, 0
     for row in rows:
+        if type(row.id) is not int or row.id <= 0 or (last_id is not None and row.id <= last_id):
+            return ChainReport(False, count, last_id, previous,
+                               "record ids are repeated or not increasing", row.id)
         if row.prev_hash != previous:
             return ChainReport(False, count, last_id, previous,
                                "record is not linked to the previous one (deleted or inserted record)", row.id)
@@ -63,18 +67,54 @@ def create_checkpoint(report: ChainReport, *, chain_id: str, sequence: int, priv
     return _canonical({"checkpoint": body, "signature": signature.hex()})
 
 
-def verify_checkpoint(document: bytes, public_key, rows) -> str | None:
+def verify_checkpoint(document: bytes, public_key, rows, *, expected_chain_id=None,
+                      minimum_sequence=None, max_age_seconds=None, now=None,
+                      expected_last_hash=None) -> str | None:
     """None if the checkpoint is authentic and the current chain still contains it, else the problem."""
+    if minimum_sequence is not None and (type(minimum_sequence) is not int or minimum_sequence < 0):
+        raise ValueError("A non-negative trusted sequence is required.")
+    if max_age_seconds is not None and (type(max_age_seconds) not in {int, float}
+                                       or not math.isfinite(max_age_seconds) or max_age_seconds <= 0):
+        raise ValueError("A positive finite checkpoint age is required.")
     try:
         parsed = json.loads(document)
+        if not isinstance(parsed, dict):
+            return "checkpoint is malformed"
         body, signature = parsed["checkpoint"], bytes.fromhex(parsed["signature"])
+        if not isinstance(body, dict):
+            return "checkpoint is malformed"
         if body.get("domain") != CHECKPOINT_DOMAIN:
             return "not an audit checkpoint"
+        required = {"domain", "chain_id", "sequence", "last_id", "last_hash", "records", "created_at"}
+        if (set(body) != required or not isinstance(body["chain_id"], str) or not body["chain_id"]
+                or type(body["sequence"]) is not int or body["sequence"] < 0
+                or type(body["last_id"]) is not int or body["last_id"] <= 0
+                or type(body["records"]) is not int or body["records"] <= 0
+                or not isinstance(body["last_hash"], str) or len(body["last_hash"]) != 64
+                or len(bytes.fromhex(body["last_hash"])) != 32
+                or datetime.fromisoformat(body["created_at"]).utcoffset() is None):
+            return "checkpoint is malformed"
         public_key.verify(signature, _canonical(body), ec.ECDSA(hashes.SHA256()))
     except InvalidSignature:
         return "checkpoint signature is invalid (forged or altered checkpoint)"
     except (ValueError, KeyError, TypeError):
         return "checkpoint is malformed"
+    if expected_chain_id is not None and body["chain_id"] != expected_chain_id:
+        return "checkpoint belongs to another chain"
+    if minimum_sequence is not None and body["sequence"] < minimum_sequence:
+        return "checkpoint sequence is older than the independently trusted reference"
+    if expected_last_hash is not None and body["last_hash"] != expected_last_hash:
+        return "checkpoint conflicts with the independently trusted last hash"
+    if max_age_seconds is not None:
+        current = now or datetime.now(timezone.utc)
+        if current.tzinfo is None:
+            raise ValueError("An aware verifier clock is required.")
+        age = (current - datetime.fromisoformat(body["created_at"])).total_seconds()
+        if age < -30:
+            return "checkpoint timestamp is in the future"
+        if age > max_age_seconds:
+            return "checkpoint is stale; current audit integrity is not established"
+    rows = list(rows)
     by_id = {row.id: row for row in rows}
     anchored = by_id.get(body["last_id"])
     if anchored is None:
@@ -83,6 +123,9 @@ def verify_checkpoint(document: bytes, public_key, rows) -> str | None:
         return f"record {body['last_id']} differs from the checkpoint (rewritten log)"
     if sum(1 for row in rows if row.id <= body["last_id"]) != body["records"]:
         return "number of records up to the checkpoint changed"
+    report = verify_chain(rows)
+    if not report.ok:
+        return f"audit chain is invalid: {report.problem}"
     return None
 
 

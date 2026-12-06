@@ -180,4 +180,5 @@ test('AT-20 residual: a directory key swap after first contact is refused', asyn
     pinDirectoryEntry(entry('a'), storage)
     pinDirectoryEntry(entry('a'), storage)
     assert.throws(() => pinDirectoryEntry(entry('b'), storage), /changed since this browser first saw them/)
+    assert.throws(() => pinDirectoryEntry(entry('a'), null), /storage.*unavailable/i)
 })
