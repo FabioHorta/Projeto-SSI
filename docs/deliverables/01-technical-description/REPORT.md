@@ -99,7 +99,7 @@ This section justifies the choices at architectural level. Deliverable 2 develop
 
 ### 3.5 DEC-05 — Institutional authentication and traceable pseudonymous identities
 
-**Problem and origin (R-D; supporting R-E).** The assignment requires unified authentication for one user group and anonymity with traceability for another. Institutional staff have known identities, whereas confidential sources should not necessarily reveal a civil identity to the application. One nominal identity model does not address both cases.
+**Problem and origin (R-D; supporting R-E).** The assignment requires unified authentication for one user group and anonymity with traceability for another. Institutional staff have known identities, whereas confidential sources should not necessarily reveal a civil identity to the application. One nominal identity model does not address both cases. "The current design does not include identity escrow (see Deliverable 2, section 6)
 
 **Decision and rationale.** Institutional access is delegated to Authentik using OIDC Authorization Code with PKCE. Pseudonymous access uses invitation-based registration and proof of possession of an ECDSA signing key through one-time challenges. A pseudonymous identity has persistent continuity, allowing actions to be attributed to the same entity without requiring a civil-identity mapping. Both methods lead to backend-managed sessions governed by the same file-authorisation policies, separating authentication method from permissions.
 
@@ -282,13 +282,13 @@ During a collective opening, each participant's share is **re-encapsulated for t
 
 ### 7.5 Pseudonymous authentication
 
-A pseudonymous account uses a persistent opaque identifier and separate RSA and ECDSA keys. Invitation-controlled enrolment binds trusted public-key versions through proof of possession. Later login uses a fresh, purpose-bound, short-lived signed challenge; it proves control of the credential rather than civil identity. Audit events refer to the persistent credential. Invitation expiry of 24 hours and challenge expiry of 2 minutes are baseline prototype values; challenge consumption/failure semantics require reconciliation between source documents before implementation.
+A pseudonymous account uses a persistent opaque identifier and separate RSA and ECDSA keys. Invitation-controlled enrolment binds trusted public-key versions through proof of possession. Later login uses a fresh, purpose-bound, short-lived signed challenge; it proves control of the credential rather than civil identity. Audit events refer to the persistent credential. Invitation expiry of 24 hours and challenge expiry of 2 minutes are baseline prototype values. Challenge consumption: a valid proof consumes the challenge; the fifth invalid proof also consumes it.
 
 ### 7.6 Cryptographic deletion
 
 Deleting an object is not the deletion guarantee. The proposal destroys the corresponding per-file KE, preventing recovery of retained RSA wrappers from normal application backups. Individual deletion requires the owner; collective deletion requires the owner plus `k−1` other authorised participants, with signed authorisation, durable intent and result records. It does not require reconstructing the DEK merely to authorise deletion.
 
-Deletion is conditional: it cannot revoke previously copied plaintext, DEKs, unwrapped RSA ciphertext or recoverable historical KE snapshots. Physical cleanup, tombstones, recovery-worker fencing and a tested KMS recovery policy are necessary. **Implementation status:** owner-only deletion is implemented as a separate worker with a `file_deletions` state machine and was exercised against real disposable OpenBao/MinIO; collective deletion, the signed deletion request and its HTTP route are not implemented.
+Deletion is conditional: it cannot revoke previously copied plaintext, DEKs, unwrapped RSA ciphertext or recoverable historical KE snapshots. Physical cleanup, tombstones, recovery-worker fencing and a tested KMS recovery policy are necessary. **Implementation status:** owner-only deletion is implemented as a separate worker with a `file_deletions` state machine and was exercised against real disposable OpenBao/MinIO; owner-only deletion and the signed deletion/approval routes exist in the repository; their validation status is recorded in Deliverable 4 (SR-18).
 
 The implemented owner-only states are shown below. Every transition is performed by the separate deletion worker under a fenced lease. The web role can only insert the request.
 
@@ -352,7 +352,48 @@ If a security problem happens, the interface stops the action and shows a clear 
 | Collective request | Purpose, participant set, threshold, expiry, nonce, signatures and consumed/rejected state |
 | Audit/checkpoint | Event/chain IDs, sequence, commitment, signer/key version, durable status and external anchoring evidence |
 
-The first API includes authentication/session routes, `POST /files`, `GET /files`, `GET /files/{id}`, `GET /files/{id}/content` and `GET /uploads/{operation_id}`. `GET /files` is paginated (`limit` 1–100, opaque `cursor`, `next_cursor`). Errors have a stable code, safe English message and request ID. Routes for collective sharing/deletion are not frozen by this owner-only report.
+The API routes below are extracted from the routers wired in `backend/app/main.py` (automatic FastAPI documentation routes omitted). The table describes repository code; it does not confirm that each route is active or validated in a deployment. Errors have a stable code, safe English message and request ID. `GET /files` is paginated (`limit` 1–100, opaque `cursor`, `next_cursor`).
+
+| Method | Route | Function and access |
+| --- | --- | --- |
+| GET | `/` | Basic service response. |
+| GET | `/health/db` | Checks the database connection. |
+| POST | `/auth/invitations` | Creates a pseudonymous registration invitation; requires an administrator session and CSRF. |
+| POST | `/auth/anonymous/challenge` | Creates a pseudonymous registration or login challenge. |
+| POST | `/auth/anonymous/login` | Validates the signed proof and establishes a pseudonymous session. |
+| GET | `/auth/oidc/login` | Starts the OIDC flow with PKCE. |
+| GET | `/auth/callback` | Validates the OIDC callback and establishes an institutional session. |
+| GET | `/auth/session` | Returns the current session data and CSRF token. |
+| POST | `/auth/logout` | Revokes the server-side session; requires session and CSRF. |
+| GET | `/auth/me` | Returns the current user (cookie session in the normal configuration). |
+| POST | `/auth/keys/challenge` | Creates a key-association challenge; requires session and CSRF. |
+| POST | `/auth/keys` | Registers public keys after verifying the proof; requires session and CSRF. |
+| GET | `/auth/keys/directory` | Looks up an account's directory entry; requires session. |
+| GET | `/auth/keys/directory/{user_id}` | Returns an account's active public keys; requires session. |
+| POST | `/files` | Uploads the owner's encrypted file; requires file session and CSRF. Returns 201 if active, 202 if pending. |
+| POST | `/files/{file_id}/deletion` | Submits the owner's signed deletion request; requires file session and CSRF. |
+| GET | `/files` | Lists the authenticated owner's active files (`limit`, `cursor`). |
+| GET | `/files/{file_id}` | Returns metadata and encrypted envelope of an authorised file. |
+| GET | `/files/{file_id}/content` | Downloads the authorised encrypted content. |
+| GET | `/uploads/{operation_id}` | Returns the state of the authenticated owner's upload operation. |
+| POST | `/shared-files` | Uploads an encrypted file with direct or threshold sharing; requires file session and CSRF. |
+| GET | `/shared-files` | Lists active shared files in which the user participates. |
+| GET | `/shared-files/{file_id}/metadata` | Returns metadata and policy of an authorised shared file. |
+| GET | `/shared-files/{file_id}/content` | Downloads the encrypted content of an authorised shared file. |
+| GET | `/shared-files/{file_id}/direct-envelope` | Returns the participant's direct-sharing envelope. |
+| GET | `/shared-files/{file_id}/share-envelope` | Returns the participant's share envelope. |
+| POST | `/shared-files/{file_id}/open-requests` | Creates a signed collective-opening request; requires participant session and CSRF. |
+| GET | `/open-requests` | Lists pending or ready opening requests for the user's files. |
+| GET | `/open-requests/{request_id}` | Returns state and approval count, checking participation. |
+| POST | `/open-requests/{request_id}/approvals` | Submits a participant's signed approval; requires session and CSRF. |
+| GET | `/open-requests/{request_id}/bundle` | Returns the opening bundle when ready; only for the requester. |
+| POST | `/shared-files/{file_id}/deletion-requests` | Creates a signed deletion request for a shared file; requires session and CSRF. |
+| POST | `/deletion-requests/{request_id}/approvals` | Submits a signed approval for collective deletion; requires session and CSRF. |
+| GET | `/audit/events` | Queries audit events; requires an ADMIN or AUDITOR session. |
+| POST | `/auth/register` | Local password registration; only when `allow_password_prototype` is enabled. |
+| POST | `/auth/login` | Local password login; only when `allow_password_prototype` is enabled. |
+
+With `allow_password_prototype` enabled, that router also replaces the normal `GET /auth/me` handler with the prototype's. The two password routes must be removed or isolated before the design is presented as final (Deliverable 3, section 7.1).
 
 ## 9. Deployment and operations
 
