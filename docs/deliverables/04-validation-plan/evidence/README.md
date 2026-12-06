@@ -1,0 +1,19 @@
+# Evidence index
+
+Deliverable 4 cites the files below. All data is synthetic.
+
+| Folder | What it holds | Index |
+| --- | --- | --- |
+| [2026-11-30](2026-11-30/) | First automated collection | [INDEX.md](2026-11-30/INDEX.md) |
+| [2026-12-01](2026-12-01/) | Automated collection before the browser runs | [INDEX.md](2026-12-01/INDEX.md) |
+| [2026-12-01-demo-ui](2026-12-01-demo-ui/) | Screenshots of the demo interface (storage, access denial, crypto-shredding, audit) | [INDEX.md](2026-12-01-demo-ui/INDEX.md) |
+| [2026-12-01-complete-demo](2026-12-01-complete-demo/) | First complete browser run (started 02:08 UTC) plus command-line attack and audit checks (`05`, `40`–`43`, `80`–`91`) | See below |
+| [2026-12-01-final-demo](2026-12-01-final-demo/) | Final browser run (started 22:02 UTC); canonical source for the browser results (`results.json`, `controls-results.json`) | See below |
+| [2026-12-01-supabase-checkpoints.md](2026-12-01-supabase-checkpoints.md) | Supabase insert-only checkpoint permissions | — |
+| [2026-12-03](2026-12-03/) | Final automated collection (backend, infra, security, frontend, quality gate) | [INDEX.md](2026-12-03/INDEX.md) |
+
+## The two browser runs of 2026-12-01
+
+`complete-demo` and `final-demo` are two separate executions of the same browser script, not copies. Use `final-demo` for the browser results. `complete-demo` stays because the Appendix A observations and the command-line checks (`80`–`91`) were recorded during that run.
+
+In `complete-demo`, `attempt-01`…`attempt-04-results.json`, `attempt-01/02-controls-results.json` and `failure-A/B/C.png` are earlier runs that each stopped at one failing step, kept for traceability. The `results.json` of this run also records one failed step; the final run passes all 26 steps.

@@ -149,9 +149,27 @@ export async function createOpenRequest({ vault, meta }) {
         ephemeralPrivateKey: ephemeral.privateKey }
 }
 
-/** Participant: decrypt own share, check it, re-encrypt it to the request's ephemeral key, sign the approval. */
-export async function createApproval({ vault, request, shareEnvelope }) {
+/**
+ * Before a share leaves this browser: the request must be signed by the initiator's registered key and
+ * bound to the verified manifest, so a backend cannot swap in its own ephemeral key (AT-20).
+ */
+async function verifyOpenRequest(signed, signature, meta, initiator) {
+    if (!signature || !meta?.manifest || !initiator?.signing)
+        throw new Error('Open request cannot be verified.')
+    if (signed.initiator_id !== initiator.id || signed.initiator_signing_key_id !== initiator.signing.id)
+        throw new Error('Open request is not signed by the initiator key.')
+    if (!(await verify(await importEcdsa(initiator.signing.public_jwk), canonicalBytes(signed), fromBase64Url(signature))))
+        throw new Error('Invalid initiator signature on the open request.')
+    if (signed.domain !== 'ssi-open-request-v1' || signed.action !== 'open' || signed.revision !== REVISION
+        || signed.file_id !== meta.manifest.file_id || signed.policy_digest !== meta.manifest.policy_digest)
+        throw new Error('Open request does not match the signed manifest.')
+    if (!(Date.parse(signed.expires_at) > Date.now())) throw new Error('Open request has expired.')
+}
+
+/** Participant: verify the request, decrypt own share, check it, re-encrypt it to the request's ephemeral key, sign the approval. */
+export async function createApproval({ vault, request, shareEnvelope, meta, initiatorDirectoryEntry }) {
     const signed = request.signed_request
+    await verifyOpenRequest(signed, request.signature, meta, initiatorDirectoryEntry)
     const shareIndex = shareEnvelope.share_index
     const share = await openShareEnvelope({ envelope: fromBase64Url(shareEnvelope.envelope),
         rsaPrivateKey: vault.rsaPrivateKey, context: { fileId: signed.file_id, revision: REVISION, shareIndex },

@@ -13,7 +13,7 @@ It compiles with a local `latexmk` when installed, otherwise inside the `texlive
 
 ## Overleaf
 
-Every build also refreshes `overleaf/` and `overleaf.zip`: the five `.tex` files, `ssi-report.cls` and `figures/`,
+Every build also refreshes the staging directory `build/overleaf/` and the submission archive `overleaf.zip`: the five `.tex` files, `ssi-report.cls` and `figures/`,
 self-contained. In Overleaf: **New Project → Upload Project → `overleaf.zip`**, then **Menu → Settings**:
 Compiler = pdfLaTeX, Main document = the report to build. Edits made in Overleaf are not copied back; the
 Markdown stays the source, so regenerate after changing it.

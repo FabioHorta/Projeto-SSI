@@ -8,7 +8,7 @@ A separate Compose project (`perdeu-se-file-demo`, [deploy/file-demo.yaml](../de
 
 | Service | Role | Exposure |
 | --- | --- | --- |
-| `files-ingress` (nginx, TLS) | Serves `index.html`, `app.js`, `style.css`, `crypto/src/` and proxies `/auth`, `/files`, `/uploads` on the **same origin** | `127.0.0.1:18443` |
+| `files-ingress` (nginx, TLS) | Serves `index.html`, `main.js`, `shared-flow.js`, `style.css`, `crypto/src/` and proxies `/auth`, `/files`, `/uploads` on the **same origin** | `127.0.0.1:18443` |
 | `files-backend` | Real backend image behind `container_guard.py`, `FILE_SERVICE_ENABLED=true`, restricted `cloud_app` / `cloud_app_storage` | internal only |
 | `files-provisioner`, `files-deleter` | Lifecycle workers ([LIFECYCLE-WORKERS.md](../backend/docs/LIFECYCLE-WORKERS.md)) | internal only |
 | `files-db` | PostgreSQL 17 | `127.0.0.1:15432`, for migrations and administration only |

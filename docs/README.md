@@ -7,7 +7,7 @@ Start here for current project information. Historical documents are preserved s
 | Five assignment reports | [Deliverables](deliverables/README.md) |
 | Accepted technical decisions | [Architecture decisions](architecture/DECISIONS.md) |
 | Owner-only wire format and access policy | [Owner-only contract](architecture/OWNER-ONLY-CONTRACT.md) |
-| Integrated branches, limitations and next work | [Current integration](sprints/CURRENT-INTEGRATION.md) |
+| Requirement status, tests and evidence | [Validation plan](deliverables/04-validation-plan/REPORT.md) |
 | Infrastructure procedures | [Operations manual](../infra/OPERATIONS.md) |
 | Pending human recovery custody | [Custody record](operations/OPENBAO-CUSTODY-RECORD.md) |
 | CI and security checks | [CI guide](../security/CI.md) |

@@ -19,7 +19,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 SOURCES = ROOT / "docs" / "deliverables"
 BUILD, OUT, FIGURES = HERE / "build", HERE / "out", HERE / "figures"
-OVERLEAF = HERE / "overleaf"
+OVERLEAF = BUILD / "overleaf"
 TEX_IMAGE = "texlive/texlive:latest-medium"
 MERMAID_IMAGE = "minlag/mermaid-cli:11.4.2"
 
@@ -63,12 +63,18 @@ def inline(text, source):
     return "".join(parts)
 
 
+def slug(heading):
+    """GitHub-style anchor of a heading, kept ASCII so it is also a safe LaTeX label."""
+    text = re.sub(r"[^a-z0-9 _-]", "", heading.strip().lower().encode("ascii", "ignore").decode())
+    return text.replace(" ", "-")
+
+
 def link(label, target, source):
     text = inline(label, source)
     if re.match(r"https?://", target):
         return r"\href{" + target.replace("%", r"\%").replace("#", r"\#") + "}{" + text + "}"
-    if target.startswith("#"):
-        return text
+    if target.startswith("#"):  # a heading of the same report
+        return r"\hyperref[" + re.sub(r"[^a-z0-9_-]", "", target[1:]) + "]{" + text + "}"
     path = (source.parent / target.split("#")[0]).resolve()
     try:
         shown = path.relative_to(ROOT).as_posix()
@@ -86,22 +92,49 @@ def table(lines, source):
     header, rows = split_row(lines[0]), [split_row(line) for line in lines[2:]]
     count = len(header)
     rows = [(row + [""] * count)[:count] for row in rows]
-    # Each column gets at least the width of its longest word (about 0.0135 of the line per character
-    # in \small), and the remaining width is shared in proportion to the amount of text.
-    usable = 0.97 - count * 0.028
+    # Tables whose cells are paragraphs read badly in narrow columns. The same rule applies to every
+    # report: a compact summary table (first column plus the short columns), then one card per row
+    # with the long columns as labelled fields.
+    def visible(text):
+        return re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
+    prose = sum(len(visible("".join(row[1:]))) for row in rows) / max(1, len(rows))
+    if count >= 3 and prose > 220:
+        short = [i for i in range(1, count)
+                 if sum(len(visible(r[i])) for r in rows) / max(1, len(rows)) < 40]
+        out = []
+        if short:
+            summary = [[header[0]] + [header[i] for i in short]] + [[r[0]] + [r[i] for i in short] for r in rows]
+            md = ["| " + " | ".join(summary[0]) + " |", "|" + " --- |" * len(summary[0])]
+            md += ["| " + " | ".join(c.replace("|", r"\|") for c in r) + " |" for r in summary[1:]]
+            out += table(md, source)
+        for row in rows:
+            out.append(r"\begin{ssicard}{" + inline(row[0], source) + "}")
+            out += [r"\cardfield{" + inline(header[i], source) + "}{" + inline(row[i], source) + "}"
+                    for i in range(1, count) if i not in short and row[i].strip()]
+            out.append(r"\end{ssicard}")
+        return out
+    # Each column gets at least the width of its longest word (about 0.0105 of the line per character
+    # in \footnotesize), and the remaining width is shared in proportion to the average amount of text
+    # per cell, so prose columns get room and short code/ID columns stay narrow.
+    usable = 0.975 - count * 0.018
     floors, weights = [], []
     for i in range(count):
         cells = [re.sub(r"[`*]", "", r[i]) for r in [header] + rows]
         longest_word = max((len(w) for c in cells for w in c.split()), default=1)
-        floors.append(min(0.3, 0.0135 * longest_word + 0.01))
-        weights.append(min(60, max(8, max(len(c) for c in cells))))
+        floors.append(min(0.25, 0.0105 * longest_word + 0.008))
+        body_cells = [re.sub(r"[`*]", "", r[i]) for r in rows] or cells
+        weights.append(max(4.0, sum(len(c) for c in body_cells) / len(body_cells)))
     spare = max(0.0, usable - sum(floors))
     shares = [spare * w / sum(weights) for w in weights]
     widths = [floor + share for floor, share in zip(floors, shares)]
     scale = usable / sum(widths)
     spec = "".join(r">{\raggedright\arraybackslash}p{%.3f\linewidth}" % (w * scale) for w in widths)
     head = " & ".join(r"\tableheader{" + inline(cell, source) + "}" for cell in header)
-    out = [r"{\small", r"\begin{longtable}{" + spec + "}", r"\tablestart", head + r" \\", r"\tablemid", r"\endhead"]
+    out = [r"{\footnotesize", r"\begin{longtable}{" + spec + "}"]
+    if any(cell.strip() for cell in header):
+        out += [r"\tablestart", head + r" \\", r"\tablemid", r"\endhead"]
+    else:  # header-less key/value sheet, such as the scenario sheets of Deliverable 2
+        out.append(r"\toprule")
     out += [" & ".join(inline(cell, source) for cell in row) + r" \\" for row in rows]
     return out + [r"\tableend", r"\end{longtable}}"]
 
@@ -130,11 +163,27 @@ def code_block(language, body, stem, counter):
     if language == "mermaid":
         counter[0] += 1
         figure = FIGURES / f"{stem}-{counter[0]}.pdf"
+        caption = next((l.strip()[len("%% caption:"):].strip() for l in body
+                        if l.strip().startswith("%% caption:")), None)
         if figure.exists():
-            return [r"\begin{center}", r"\includegraphics[width=\linewidth,height=0.45\textheight,keepaspectratio]"
-                    r"{" + figure.relative_to(HERE).as_posix() + "}", r"\end{center}"]
+            out = [r"\begin{center}", r"\includegraphics[width=\linewidth,height=0.45\textheight,keepaspectratio]"
+                   r"{" + figure.relative_to(HERE).as_posix() + "}"]
+            if caption:
+                out.append(r"\captionof{figure}{" + escape_prose(caption) + "}")
+            return out + [r"\end{center}"]
         print(f"  note: {figure.name} missing; run with --diagrams to render it (source shown instead)")
     return [r"\begin{lstlisting}"] + body + [r"\end{lstlisting}"]
+
+
+def image(caption, target, source):
+    """A Markdown image on its own line becomes a numbered, captioned figure (copied into figures/)."""
+    src = (source.parent / target).resolve()
+    dest = FIGURES / ("shot-" + src.parent.name + "-" + src.name)
+    if not dest.exists() or dest.stat().st_mtime < src.stat().st_mtime:
+        shutil.copy(src, dest)
+    return [r"\begin{center}", r"\includegraphics[width=0.82\linewidth,height=0.36\textheight,keepaspectratio]"
+            r"{" + dest.relative_to(HERE).as_posix() + "}", r"\captionof{figure}{" + inline(caption, source) + "}",
+            r"\end{center}"]
 
 
 def convert(markdown, source, stem):
@@ -167,7 +216,20 @@ def convert(markdown, source, stem):
             i += 1
         elif m := re.match(r"^(#{2,4})\s+(.*)$", stripped):
             command = {2: "section", 3: "subsection", 4: "subsubsection"}[len(m.group(1))]
-            body.append("\\" + command + "{" + inline(NUMBERING.sub("", m.group(2)), source) + "}")
+            if command == "section" and (a := re.match(r"^Appendix\s+[A-Z]\.?\s+(.*)$", m.group(2))):
+                if r"\appendix" not in body:
+                    body.append(r"\appendix")
+                body.append(r"\section{" + inline(a.group(1), source) + "}")
+                i += 1
+                continue
+            if command == "section" and m.group(2) in ("List of Abbreviations", "References"):
+                # Front/back matter: unnumbered, but listed in the contents.
+                heading = inline(m.group(2), source)
+                body.append(r"\section*{" + heading + r"}\addcontentsline{toc}{section}{" + heading + "}")
+                i += 1
+                continue
+            body.append("\\" + command + "{" + inline(NUMBERING.sub("", m.group(2)), source) + r"}\label{"
+                        + slug(m.group(2)) + "}")
             i += 1
         elif m := AUTHORS.match(stripped):
             body.append(r"\sectionauthors{" + escape(m.group(1)) + "}{" + escape(m.group(2)) + "}")
@@ -194,6 +256,9 @@ def convert(markdown, source, stem):
                 block.append(lines[i].strip()[1:].strip())
                 i += 1
             body.append(r"\ssiquote{" + inline(" ".join(block), source) + "}")
+        elif m := re.fullmatch(r"!\[(.*)\]\((\S+)\)", stripped):
+            body += image(m.group(1), m.group(2), source)
+            i += 1
         elif re.fullmatch(r"-{3,}|\*{3,}", stripped):
             body.append(r"\par\noindent\rule{\linewidth}{0.4pt}")
             i += 1
@@ -274,7 +339,7 @@ def overleaf(texts):
         "Edits made in Overleaf are not copied back: change docs/deliverables/*/REPORT.md and regenerate,\n"
         "or tell the team which text you changed.\n", encoding="utf-8")
     archive = shutil.make_archive(str(HERE / "overleaf"), "zip", OVERLEAF)
-    print(f"  {Path(archive).relative_to(HERE).as_posix()} (and overleaf/)")
+    print(f"  {Path(archive).relative_to(HERE).as_posix()}")
 
 
 def main(argv):

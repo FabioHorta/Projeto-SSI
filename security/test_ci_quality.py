@@ -22,20 +22,20 @@ class QualityGateTests(unittest.TestCase):
 
     def test_javascript_empty_tests_and_missing_suite_are_blocked(self):
         self.assertTrue(quality.inspect_javascript_test('frontend/crypto/tests/crypto.test.js', ''))
-        self.assertTrue(quality.javascript_test_requirements(['frontend/app.js']))
+        self.assertTrue(quality.javascript_test_requirements(['frontend/main.js']))
         self.assertFalse(quality.javascript_test_requirements([
-            'frontend/app.js', 'frontend/tests/app.test.js']))
+            'frontend/main.js', 'frontend/tests/main.test.js']))
         self.assertFalse(quality.javascript_test_requirements(['security/check-crypto-contract.mjs']))
 
     def test_missing_or_whitespace_javascript_tests_are_not_passes(self):
-        self.assertTrue(quality.inspect_javascript_test('frontend/tests/app.test.js', '  \n'))
+        self.assertTrue(quality.inspect_javascript_test('frontend/tests/main.test.js', '  \n'))
         self.assertFalse(quality.inspect_javascript_test('frontend/src/module.js', ''))
 
     def test_javascript_url_strings_do_not_hide_test_calls(self):
         self.assertFalse(quality.inspect_javascript_test(
-            'frontend/tests/app.test.js', "const origin = 'https://testserver'; test('ok', () => {});"))
+            'frontend/tests/main.test.js', "const origin = 'https://testserver'; test('ok', () => {});"))
         self.assertTrue(quality.inspect_javascript_test(
-            'frontend/tests/app.test.js', "const label = 'test(fake)'; // test('fake', () => {})"))
+            'frontend/tests/main.test.js', "const label = 'test(fake)'; // test('fake', () => {})"))
 
     def test_tracked_symlink_is_refused_before_source_read(self):
         with tempfile.TemporaryDirectory() as folder:

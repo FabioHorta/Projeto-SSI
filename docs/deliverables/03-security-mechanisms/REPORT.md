@@ -1,16 +1,43 @@
 # Deliverable 3 — Security Technologies, Mechanisms and Protocols
 
-**Project:** Perdeu-se na Cloud  
-**Coordinator:** Alessandra; contributors: Fábio, Matilde and Daniel  
-**Version:** Working draft, 2026-12-03. Cryptographic and human review pending.
+**Project:** Perdeu-se na Cloud — Secure Cloud File Storage with Advanced Sharing  
+**Course:** Computer Systems Security, University of Beira Interior, 2026/27  
+**Coordinator:** Alessandra  
+**Contributors:** Fábio, Matilde, Daniel  
+**Version:** 2026-12-04
 
-**AI usage declaration:** Fábio used Codex to consolidate this mechanism analysis from team decisions and technical documentation. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document ([record](../05-ai-usage/fabio-interactions/2026-11-27-claude-code-session.md)). It does not establish that the described controls are all implemented or independently reviewed. See [Deliverable 5](../05-ai-usage/REPORT.md). Daniel used OpenAI Codex for drafting and editorial review.
+**AI usage declaration:** Fábio used Codex to consolidate this mechanism analysis from team decisions and technical documentation. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document ([record](../05-ai-usage/fabio-interactions/2026-11-27-claude-code-session.md)). It does not establish that the described controls are all implemented or independently reviewed. See [Deliverable 5](../05-ai-usage/REPORT.md). Fábio also used OpenAI Codex to write up Daniel's audit and validation analysis ([record](../05-ai-usage/2026-12-01-daniel-documentation-review.md)).
+
+## List of Abbreviations
+
+| Term | Meaning |
+| --- | --- |
+| AAD | Additional authenticated data: context (file ID, revision, purpose) bound to a ciphertext without being encrypted |
+| AES-GCM | AES in Galois/Counter Mode: authenticated encryption giving confidentiality and integrity |
+| CSRF | Cross-site request forgery: a foreign page making requests with the user's session |
+| DEK | Data encryption key: random AES-256 key generated in the browser for one file |
+| ECDSA | Elliptic-curve digital signature algorithm (P-256), used for manifests, approvals, challenges and checkpoints |
+| IDOR | Insecure direct object reference: accessing another user's resource by changing its identifier |
+| IdP | Identity provider (Authentik), which authenticates institutional users |
+| JCS | JSON canonicalisation scheme (RFC 8785): identical bytes for signing in JavaScript and Python |
+| KE | Per-file key-encryption key held in OpenBao; destroying it makes the file unrecoverable (crypto-shredding) |
+| KMS | Key-management service (OpenBao Transit in this project) |
+| MFA | Multi-factor authentication |
+| OIDC / PKCE | OpenID Connect login delegated to the identity provider / proof key that binds the login to the browser that started it |
+| PBKDF2 | Password-based key derivation function protecting the browser key vault |
+| RSA-OAEP | RSA encryption with optimal asymmetric padding, used to wrap a DEK or share for one user |
+| S3 / MinIO | Object-storage interface / the self-hosted S3-compatible server that holds the ciphertext |
+| SHA-256 | Cryptographic hash function used for integrity digests and the audit chain |
+| Shamir (k-of-n) | Secret sharing in which any `k` of `n` shares rebuild the DEK and fewer reveal nothing |
+| STRIDE | Threat categories: spoofing, tampering, repudiation, information disclosure, denial of service, elevation of privilege |
+| TLS | Transport Layer Security, the protocol behind HTTPS |
+| WORM / Object Lock | Write once, read many: storage that refuses changes or deletion during a retention period |
+| XSS | Cross-site scripting: injecting script into a page through untrusted text |
+| FR / SR / AT / T / M | Functional requirement, security requirement, attack scenario, test and mechanism identifiers used across Deliverables 2–4 |
 
 ## 1. Mechanism selection and traceability
 
-**Implementation update, 2026-11-27:** the [backend completion](../../../backend/docs/BACKEND-COMPLETION.md) adds OIDC/PKCE, trusted public-key registration, actual RFC 8785/ECDSA verification and persistent owner-only service/audit binding. [Disposable tests](../../reviews/BACKEND-COMPLETION-VALIDATION-2026-11-27.md) support these bounded claims. Browser key protection/encryption, live provider/storage/KMS integration and the full sharing/deletion design below are not thereby demonstrated.
-
-The M identifiers are cross-references for the existing controls. The requirement, threat, test and decision identifiers are retained.
+Each mechanism (M-01 to M-11) is listed with the security requirements of Deliverable 2 it satisfies and the section that specifies it.
 
 | Mechanism | Requirements | Design and boundary |
 | --- | --- | --- |
@@ -26,6 +53,19 @@ The M identifiers are cross-references for the existing controls. The requiremen
 | M-10 | SR-10/SR-17/SR-23 | Durable outbox, suspension/recovery and monitoring (section 8). The target control deliberately trades availability for integrity. |
 | M-11 | SR-06/SR-07/SR-11/SR-12/SR-14 | Safe rendering, input/receipt bounds, retries and redacted errors/testing (section 9 and Deliverable 1 section 7.8). Gates and tests demonstrate their exercised cases. |
 
+### 1.1 Cryptographic parameters
+
+| Purpose | Algorithm and parameters | Implementation | Reason for the choice |
+| --- | --- | --- | --- |
+| File content and metadata | AES-256-GCM, 96-bit random nonce, 128-bit tag, AAD = file ID, revision, format version, purpose | Web Crypto API | Authenticated encryption; native in browsers |
+| DEK wrapping for a user | RSA-OAEP, 3072-bit modulus, SHA-256, MGF1-SHA-256 | Web Crypto API | Hybrid encryption taught in the course; ~128-bit security |
+| Signatures (manifest, approvals, challenges, checkpoints) | ECDSA P-256 with SHA-256, raw 64-byte `r‖s` | Web Crypto API; Python `cryptography` | Short signatures; available on both sides |
+| Private-key vault | PBKDF2-HMAC-SHA-256, 600 000 iterations, 128-bit salt; AES-256-GCM | Web Crypto API, IndexedDB | Native; avoids a WebAssembly dependency |
+| Threshold sharing | Shamir over GF(256), 2 ≤ k ≤ n ≤ 10 | `shamir-secret-sharing` 0.0.4 | Any `k` of `n`; reviewed library instead of own code |
+| Per-file KE (outer layer) | OpenBao Transit `aes256-gcm96`, one key per file | OpenBao | Selective destruction of one file's envelopes |
+| Hashing and audit chain | SHA-256; RFC 8785 canonical JSON | Web Crypto; Python `hashlib`, `rfc8785` | Same bytes in JavaScript and Python |
+| Transport | TLS with hostname verification | Nginx, MinIO, OpenBao | Authenticated channel to each service |
+
 ## 2. Content encryption and authenticated context
 
 Each file receives a fresh random 256-bit DEK. Content and filename/MIME metadata use AES-GCM with separate 96-bit nonces and 128-bit tags. Nonces and tags are stored with ciphertext and are not secret. A nonce must never repeat under the same key. The implementation must enforce context separation, not assume two random values always differ.
@@ -35,6 +75,10 @@ AES-GCM provides confidentiality and authentication of ciphertext and AAD. It do
 AAD binds `file_id`, `revision`, `format_version` and a distinct `purpose` (`content`/`metadata`). This prevents exchanging authenticated data across purposes or files when checks are correct. It does not independently detect a replayed older valid revision; the client also needs a trusted latest revision reference.
 
 Ciphertext carries its 16-byte tag appended. The initial 10 MiB plaintext ceiling limits browser memory use. The 12 MiB total request ceiling is conservative envelope/multipart headroom, not cryptographic expansion: the content operation itself adds 16 tag bytes, with its nonce sent separately. The exact five-part limits are normative in the owner-only contract.
+
+**Worked example.** When Fábio uploads `classified-report.txt`, the browser sends five parts: the ciphertext, the encrypted filename/MIME envelope, the signed manifest, its signature and the RSA-wrapped DEK. The figure below is what an administrator sees afterwards. The database row has an opaque object key (`files/<file-id>/1/content.bin`) instead of the filename; the metadata column holds a nonce and ciphertext; the key column holds the RSA-wrapped DEK wrapped again by the per-file KE (`vault:v1:…`). The 5 968-byte object in MinIO has an entropy of 7.97 bits/byte, close to random data, and none of the words of the report or its name appear in it.
+
+![What PostgreSQL and MinIO actually store for classified-report.txt: an opaque object name, encrypted metadata, a doubly wrapped key and a random-looking object in which the original words are not found.](../04-validation-plan/evidence/2026-12-01-demo-ui/30-storage-only-ciphertext.png)
 
 ## 3. Representation, hashes and signatures
 
@@ -56,19 +100,40 @@ Argon2id via WebAssembly is a memory-hard alternative. Native PBKDF2 was selecte
 
 For direct sharing, the DEK is protected for the authorised recipient's registered RSA key. For threshold sharing, the DEK is divided into n shares using Shamir, with reconstruction threshold k. The accepted application range is 2 ≤ k ≤ n ≤ 10; 3-of-5 is an example, not the only configuration.
 
-Conceptually, Shamir encodes the secret as the constant term of a degree k−1 polynomial over an appropriate finite field, with fresh random remaining coefficients. Each participant receives a distinct nonzero evaluation point. Any k valid shares reconstruct the secret; fewer reveal no information about it under the construction's mathematical assumptions. The library, field and byte encoding are stated in the next paragraph; test vectors are still to be added with the adapter.
+Conceptually, Shamir encodes the secret as the constant term of a degree k−1 polynomial over an appropriate finite field, with fresh random remaining coefficients. Each participant receives a distinct nonzero evaluation point. Any k valid shares reconstruct the secret; fewer reveal no information about it under the construction's mathematical assumptions. The library, field and byte encoding are stated in the next paragraph.
 
 Each share is RSA-protected for its participant and additionally protected with the file's KE before persistence. Collective approvals bind participant identity, file/revision, policy version, request purpose, nonce, expiry and authorised destination. Reconstruction takes place locally after sufficient distinct valid contributions. The backend must reject duplicate/mixed/replayed contributions; plain Shamir does not authenticate shares or by itself detect malicious ones.
 
-**Library choice *(agreed by the team)*.** The project rule is to use reviewed libraries and not to write cryptographic primitives. For the threshold path we therefore use `shamir-secret-sharing` **0.0.4**, copied into the repository with its version, licence and SHA-256 recorded (the frontend has no bundler) and used through a small validated adapter (`frontend/crypto/src/shamir-library.js`). Checked on a temporary install: 0.0.4 is the latest version, its licence is Apache-2.0, and split/combine round-trip. Its documentation links security audits by Cure53 and Zellic; **we did not verify those claims**, and an audit of the library does not certify our integration or every release. Our own implementation (`sharing.js`) is a small GF(256) teaching prototype with no review, so it stays in the repository for teaching and tests but is not the production path. Like the library, it does not authenticate shares: a wrong or malicious share silently gives a wrong DEK, and only the signed share commitment (which detects substitution, but is not verifiable secret sharing) and the AES-GCM tag of the content catch it.
+**Library choice *(agreed by the team)*.** The project rule is to use reviewed libraries and not to write cryptographic primitives. For the threshold path we therefore use `shamir-secret-sharing` **0.0.4**, copied into the repository with its version, licence and SHA-256 recorded (the frontend has no bundler) and used through a small validated adapter (`frontend/crypto/src/shamir-library.js`). Version 0.0.4 is the latest release, under the Apache-2.0 licence. Its documentation reports security audits by Cure53 and Zellic; the team did not inspect those audits, and an audit of the library would not cover our integration. Our own implementation (`sharing.js`) is a small GF(256) teaching prototype with no review, so it stays in the repository for teaching and tests but is not the production path. Like the library, it does not authenticate shares: a wrong or malicious share silently gives a wrong DEK, and only the signed share commitment (which detects substitution, but is not verifiable secret sharing) and the AES-GCM tag of the content catch it.
 
-Consequences of the library's format, observed on one test run and therefore to be treated as strong hints rather than proof: shares are 33 bytes (32 + 1), no threshold is stored inside a share, and the last byte looked random (not 1..n). So the share bytes are treated as opaque, `share_index` is a label assigned by us (position + 1) in the signed recipient list, and the threshold `k` must come from the signed policy and be passed when combining. The envelope code already treats shares as opaque; only the builder is specific (`buildShareEnvelopesLib`).
+Each share produced by the library is 33 bytes (32 bytes of share data plus a one-byte evaluation point chosen by the library) and does not contain the threshold. The share bytes are therefore treated as opaque, `share_index` is a label assigned by us (position + 1) in the signed recipient list, and the threshold `k` must come from the signed policy and be passed when combining. The envelope code already treats shares as opaque; only the builder is specific (`buildShareEnvelopesLib`).
 
 **Course notation:** Lecture 4, section 3, PDF pages 3–4, uses `k` for the polynomial degree and therefore requires `k+1` points. This project uses `k` for the reconstruction threshold and a degree `k−1` polynomial. The construction is consistent; the symbol has a different meaning. A 3-of-5 project example therefore uses degree 2, not degree 3.
 
 The owner is one participant and cannot keep an alternative complete DEK wrapper for a collective file. Opening with k participants does not require the owner in every coalition unless policy says so; the accepted **deletion** policy separately requires the owner plus k−1 others. Revocation of a participant for future access requires a reviewed new version/distribution and, where needed, a fresh DEK and reciphering. Previously copied plaintext/shares cannot be recalled.
 
-In a collective opening, each share is re-encapsulated for the requesting browser, and each contribution is bound to the collaboration session and the request. The server validates one contribution per participant from distinct origins before closing the quorum; otherwise the request expires without access. For direct sharing, revocation requires a new DEK and revision. Threshold opening is exercised in the December demo. Revocation of future revisions is tracked separately in T08.
+In a collective opening, each share is re-encapsulated for the requesting browser, and each contribution is bound to the collaboration session and the request. The server validates one contribution per participant from distinct origins before closing the quorum; otherwise the request expires without access. For direct sharing, revocation requires a new DEK and revision. Threshold opening is implemented and was exercised in the browser (Deliverable 4, SR-20). Revocation of future revisions is validated in T08.
+
+The collective opening protocol is shown below for a 2-of-3 file.
+
+```mermaid
+sequenceDiagram
+    %% caption: Collective opening protocol for a 2-of-3 file.
+    participant R as Requester browser
+    participant A as FastAPI
+    participant P as Participant browser
+    R->>R: Generate ephemeral RSA key pair in memory
+    R->>A: POST /shared-files/{id}/open-requests (signed: file, revision, policy, ephemeral key, expiry)
+    A->>A: Verify signature, policy, participant; store request
+    P->>A: GET /open-requests (pending requests)
+    P->>A: GET share envelope (KE layer removed by OpenBao)
+    P->>P: Unwrap own share, re-encrypt for ephemeral key, sign approval
+    P->>A: POST /open-requests/{id}/approvals
+    A->>A: Verify signature, distinct participant, not expired, not replayed
+    R->>A: GET /open-requests/{id}/bundle (only when k approvals)
+    A-->>R: k re-encrypted shares
+    R->>R: Decrypt shares, combine, verify GCM tag, decrypt file
+```
 
 ## 6. KMS layer and cryptographic deletion
 
@@ -82,6 +147,7 @@ The layers protecting one file key are shown below. The browser applies the inne
 
 ```mermaid
 flowchart TB
+    %% caption: Layers protecting one file key: inner RSA-OAEP per participant, outer per-file KE in OpenBao.
     DEK[File DEK, AES-256-GCM, browser only] --> R1[RSA-OAEP-3072 for participant 1]
     DEK --> R2[RSA-OAEP-3072 for participant 2]
     DEK -. threshold sharing .-> SH[Shamir shares, each RSA-wrapped per participant]
@@ -94,7 +160,7 @@ flowchart TB
     DEL[Deletion worker destroys KE] -. all envelopes unreadable .-> DB
 ```
 
-**Read path (implemented).** Daniel confirmed on 2026-12-01 that he supports keeping the metadata route separate from the content download. Alessandra's confirmation remains pending. The metadata endpoint verifies the signed file/owner/revision context and metadata/wrapper digests after removing the KE layer. It does not need to fetch the ciphertext. The conditions are ciphertext-digest verification on every content release and browser validation of the signed context and GCM before releasing plaintext. Each route must independently check the live session, ownership/recipient scope and active revision. Both should report release authorisation with opaque IDs. A metadata audit event is no evidence of a content delivery or client decryption. Keep original name and MIME encrypted to the browser. The service and ingress still observe access identifiers, timing and potentially sizes. A successful metadata read establishes only the integrity of the returned artifacts. It gives no assurance that the separately stored ciphertext is available or intact. Metadata browsing can survive a ciphertext-only storage fault. Missing or corrupt content must be reported when opening the file. KMS or audit failures that prevent a required check must block the corresponding release.
+**Read path.** Metadata and content are served by separate routes. The metadata endpoint verifies the signed file/owner/revision context and metadata/wrapper digests after removing the KE layer. It does not need to fetch the ciphertext. The conditions are ciphertext-digest verification on every content release and browser validation of the signed context and GCM before releasing plaintext. Each route must independently check the live session, ownership/recipient scope and active revision. Both should report release authorisation with opaque IDs. A metadata audit event is no evidence of a content delivery or client decryption. Keep original name and MIME encrypted to the browser. The service and ingress still observe access identifiers, timing and potentially sizes. A successful metadata read establishes only the integrity of the returned artifacts. It gives no assurance that the separately stored ciphertext is available or intact. Metadata browsing can survive a ciphertext-only storage fault. Missing or corrupt content must be reported when opening the file. KMS or audit failures that prevent a required check must block the corresponding release.
 
 The alternative is to fetch and verify the ciphertext during metadata reads. It detects storage faults earlier but adds work proportional to the file size and a content dependency to metadata browsing, and content verification is still necessary when the object is actually released. The archived benchmark used in-memory service doubles. The regression tests cover the split and reject tampered stored artifacts. [Regression tests](../../../backend/tests/test_owner_file_service.py) · [Decision record](../../architecture/OWNER-ONLY-CONTRACT.md)
 
@@ -106,9 +172,13 @@ The deletion state machine is fail-safe:
 - approvals become invalid if the revision or policy changed;
 - access blocking, the intent record, the tombstone and the KE generation are fixed in one transaction, and a late upload cannot recreate the key;
 - unconfirmed KE destruction keeps the file blocked for reconciliation;
-- incomplete S3 cleanup is marked `LIMPEZA_PENDENTE` and retried before `ELIMINADO` is confirmed. *(Added from the corrected DEC4 diagram, 2026-11-27, pending review by the DEC owner. The owner-only state machine is implemented and was exercised against real OpenBao/MinIO; the collective quorum rules are not.)*
+- incomplete S3 cleanup is marked `CLEANUP_PENDING` and retried before `DELETED` is confirmed. Owner-only and collective deletion share this state machine; both were exercised against real OpenBao and MinIO, including fault injection (Deliverable 4, SR-18). The worker re-verifies collective quorums; for owner-only files it relies on the signature check done when the request was recorded (Deliverable 2, AT-21).
 
 The guarantee fails for material already copied outside that boundary: plaintext, DEKs, RSA wrappers returned after removal of the KE layer, private keys combined with those wrappers, and recoverable historical KMS state. Full host administrators can retain material; this academic deployment cannot promise unconditional erasure against them.
+
+**Worked example.** After the deletion of `classified-report.txt` completes, three independent checks give the result below: the deletion row is `DELETED` and the file `TOMBSTONED`; OpenBao answers 404 for `transit/keys/file-<id>`, so the KE no longer exists; and MinIO no longer holds the object. A backup taken before the deletion would contain only the envelope `vault:v1:…`, which nobody can unwrap any more.
+
+![After deletion: the deletion state, the per-file KE (HTTP 404 in OpenBao, destroyed) and the stored object (not found).](../04-validation-plan/evidence/2026-12-01-demo-ui/33-crypto-shredding-proof.png)
 
 OpenBao's operator unseal/recovery quorum is **2-of-3** in the current setup. It is unrelated to application Shamir file thresholds. Independent custody is still pending: all staged shares being on one PC does not establish separation of custodians. Bootstrap-root retirement was recorded after authorised recovery tests; these are historical results, not a fresh live-state check.
 
@@ -124,7 +194,7 @@ Allowed complete redirect URIs, IdP reachability and the MFA policy must be stat
 
 ### 7.2 Sessions and CSRF
 
-Local sessions use random, unpredictable identifiers that carry no personal data. The identifier is stored in a cookie with the `Secure`, `HttpOnly` and `SameSite=Lax` attributes. A session expires after 15 minutes of inactivity or 8 hours in total; pre-authentication state expires after 5 minutes (SR-26). The identifier is regenerated after authentication and after relevant privilege changes. On logout the session is invalidated on the server and the cookie is deleted on the client. An earlier December run reported an old-cookie rejection failure; it was traced to the test harness, and the [corrected browser rerun](../04-validation-plan/evidence/2026-12-01-final-demo/results.json) rejected reuse after logout in the tested setup (Deliverable 4, SR-22).
+Local sessions use random, unpredictable identifiers that carry no personal data. The identifier is stored in a cookie with the `Secure`, `HttpOnly` and `SameSite=Lax` attributes. A session expires after 15 minutes of inactivity or 8 hours in total; pre-authentication state expires after 5 minutes. The identifier is regenerated after authentication and after relevant privilege changes. On logout the session is invalidated on the server and the cookie is deleted on the client. The [final browser run](../04-validation-plan/evidence/2026-12-01-final-demo/results.json) confirmed that an old cookie is rejected after logout (Deliverable 4, SR-22).
 
 Every state-changing request must be protected against CSRF: the backend checks a CSRF token bound to the session and the `Origin` header. Read requests never change state. `SameSite` is an additional layer and does not replace the token check. `HttpOnly` prevents scripts from reading the cookie but not from acting through the session, so safe rendering and CSP remain separate controls (AT-02, SR-06).
 
@@ -150,18 +220,27 @@ Invitations limit enrolment but do not prevent one person from holding several c
 Identity is always derived from the validated session, never from a client-supplied field. Every lookup checks ownership or recipient policy and active state. For owner-only files the signed `owner_id` must match the session. Missing and inaccessible resources return the same generic response to limit enumeration (SR-03, AT-01).
 
 ## 8. Audit integrity and independent verification
-<!-- author: Daniel (AI-assisted draft); reviewer: pending -->
+<!-- author: Daniel (analysis), text written by Fábio with Codex; reviewer: pending -->
 
-**Local chain (FR-08, SR-10).** In the demo baseline, the event writer serialises appends in PostgreSQL and computes SHA-256 over the preceding 32-byte digest followed by the UTF-8 bytes of a deterministically serialised event, starting at an all-zero digest. Local consistency is checked using the same serialiser. The DEC-06 formula in the report guide is H_i = SHA-256(i || H_(i−1) || R_i), where i is the ordered event sequence and R_i is the canonical record. A portable encoding uses an unsigned 64-bit big-endian sequence, 32 raw predecessor bytes and UTF-8 bytes of RFC 8785 canonical JSON. A versioned contract and independent vectors are required before advertising interoperability. The prototype formula above has no explicit sequence prefix. Python key sorting is evidence of this implementation's internal agreement, and does not establish RFC 8785 compatibility. Audit may store labels and IPs. The role-limited view drops raw IPs, actor IDs and event metadata, and hides email-shaped institutional usernames. Validate the wider event producers and retention before making an anonymity or minimisation claim. [Writer](../../../backend/app/auth/audit.py) · [Verifier](../../../backend/app/audit_verify.py)
+### 8.1 Hash chain (FR-08, SR-10)
 
-**Checkpoint and alternatives.** The CLI signs a commitment to chain ID, checkpoint sequence, last event ID/hash and count with ECDSA P-256/SHA-256. A recomputed chain can look internally valid after a local rewrite. Per-row hashes alone leave order and deletion unbound. A signed local-only checkpoint can disappear with the database, and sharing an HMAC signing secret with verifiers would let them issue commitments. The public verification key allows separate read-only verification, with independent custody of the private key and last observed state. A distributed consensus ledger would introduce operational and governance dependencies beyond this design's trust model. The observed local result is real and the external boundary remains a separate test. [Checkpoint verification guide](../../../backend/docs/AUDIT-VERIFY.md)
+The event writer serialises appends in PostgreSQL and computes SHA-256 over the preceding 32-byte digest followed by the UTF-8 bytes of a deterministically serialised event, starting at an all-zero digest. Local consistency is checked using the same serialiser. **Implemented formula:** H_i = SHA-256(H_(i−1) || R_i), with H_0 = 32 zero bytes and R_i the event serialised as JSON with sorted keys. The order of events is bound by the chain itself. **Design formula (DEC-06):** H_i = SHA-256(i || H_(i−1) || R_i), with `i` an unsigned 64-bit big-endian sequence and R_i in RFC 8785 canonical form; this adds an explicit sequence number and portable canonicalisation and is the target for an independent verifier written in another language. Audit may store labels and IPs. The role-limited view drops raw IPs, actor IDs and event metadata, and hides email-shaped institutional usernames. Validate the wider event producers and retention before making an anonymity or minimisation claim. [Writer](../../../backend/app/auth/audit.py) · [Verifier](../../../backend/app/audit_verify.py)
+
+### 8.2 Signed checkpoints and alternatives
+
+The CLI signs a commitment to chain ID, checkpoint sequence, last event ID/hash and count with ECDSA P-256/SHA-256. A recomputed chain can look internally valid after a local rewrite. Per-row hashes alone leave order and deletion unbound. A signed local-only checkpoint can disappear with the database, and sharing an HMAC signing secret with verifiers would let them issue commitments. The public verification key allows separate read-only verification, with independent custody of the private key and last observed state. A distributed consensus ledger would introduce operational and governance dependencies beyond this design's trust model. The observed local result is real and the external boundary remains a separate test. [Checkpoint verification guide](../../../backend/docs/AUDIT-VERIFY.md)
+
+### 8.3 External store (Supabase)
 
 The independently administered Free project ssi-audit has a private bucket. Its permission test demonstrated insert-only upload, separate read access and intact signed fixture bytes after denied mutation. Production scheduling and freshness remain integration work. [Hosted permission evidence](../04-validation-plan/evidence/2026-12-01-supabase-checkpoints.md). The first of 20 confirmed events or one minute triggers the proposed cadence. Volume-based checkpoints limit the number of unanchored events during bursts. The time bound limits the delay when events are sparse. Both bounds depend on successful external confirmation. Retention until assessment plus 30 days is a proposed operational baseline. Supabase Storage uses RLS to restrict insertion, updates and deletion. This does not confer native WORM retention and an external administrator can change the policies or remove the history. [Supabase Storage access control](https://supabase.com/docs/guides/storage/security/access-control)
 
-**Write-once adapter and retention demo (2026-11-29):** as an alternative or complement to Supabase, checkpoints can be written to a MinIO bucket with Object Lock in COMPLIANCE mode. The anchor writer can only put objects, named `chain/sequence-sha256.json`. In the demonstration, rewriting the checkpoint, deleting the locked version (also with the governance bypass) and shortening the retention were all refused, including for the MinIO administrator, and the original bytes stayed intact (evidence `demo-worm.txt`). This protects against the storage administrator, not against someone who controls the host disks. A later demo verifies separately generated signed checkpoints. The two records do not establish an integrated independently administered writer, cadence or full DEC6 recovery. [Retention evidence](../04-validation-plan/evidence/2026-12-01-complete-demo/85-kms-envelopes-worm.txt) · [Signature evidence](../04-validation-plan/evidence/2026-12-01-complete-demo/86-live-audit-chain.txt)
+### 8.4 Write-once bucket (MinIO Object Lock)
+
+As an alternative or complement to Supabase, checkpoints can be written to a MinIO bucket with Object Lock in COMPLIANCE mode. The anchor writer can only put objects, named `chain/sequence-sha256.json`. In the demonstration, rewriting the checkpoint, deleting the locked version (also with the governance bypass) and shortening the retention were all refused, including for the MinIO administrator, and the original bytes stayed intact (evidence `demo-worm.txt`). This protects against the storage administrator, not against someone who controls the host disks. A later demo verifies separately generated signed checkpoints. The two records do not establish an integrated independently administered writer, cadence or full DEC6 recovery. [Retention evidence](../04-validation-plan/evidence/2026-12-01-complete-demo/85-kms-envelopes-worm.txt) · [Signature evidence](../04-validation-plan/evidence/2026-12-01-complete-demo/86-live-audit-chain.txt)
 
 ```mermaid
 flowchart LR
+    %% caption: Audit checkpoints: signed commitments stored in a write-once bucket and in the external Supabase store.
     E[Audit events, SHA-256 chain] --> C[Signed checkpoint]
     C -->|put only, no overwrite| L[(Object Lock bucket, COMPLIANCE)]
     C -.->|insert only| SB[(Supabase)]
@@ -169,14 +248,18 @@ flowchart LR
     V[Independent verifier] -->|read and verify signature and chain| L
 ```
 
+### 8.5 Verification
+
 M-09's verifier checks the expected chain ID, event linkage and covered count, signature under a trusted key version, monotonic checkpoint sequence and the hash at a previously observed sequence. Missing, stale, unexpected-key or conflicting checkpoints are reported as such. Availability may still be lost under an external administrator. If the signer is compromised, an attacker can issue new authentic-looking statements. Separately retained pre-compromise observations remain useful detection references, subject to the verifier's key history and custody. Recovery requires key replacement and an explicit trusted continuity reference. This scheme is tamper-evident relative to observed state. In a fully rewritten but locally consistent log, the trust difference comes from the independently retained commitment. Events after that commitment and events never emitted may be impossible to reconstruct or detect.
 
-Audit availability is handled fail-closed:
+### 8.6 Behaviour when the audit service fails
 
-- critical operations record an `INTENCAO` (intent) event and a linked `RESULTADO` (result) event, and execute idempotently;
+Audit availability is designed to be handled fail-closed. The current writer records events transactionally with the operation; the outbox, suspension, receipts, `PENDING`/`ANCHORED` states and monitor below are the target design and were not executed (Deliverable 4, T16 and T25):
+
+- critical operations record an `INTENT` event and a linked `RESULT` event, and execute idempotently;
 - if the audit service is unavailable, events go to a durable contingency/outbox and new auditable operations are suspended until the contingency is recovered and validated;
 - an existing event ID with identical content returns the original receipt, and with different content it is rejected and raised as an incident;
-- checkpoints are signed with the service ECDSA key and stored externally without replacement; they stay `PENDENTE` until externally confirmed and become `ANCORADO` after confirmation;
+- checkpoints are signed with the service ECDSA key and stored externally without replacement; they stay `PENDING` until externally confirmed and become `ANCHORED` after confirmation;
 - the monitor alerts on delay, divergence or an intent without a result.
 
 For M-10, transient retry alone can discard required evidence on restart, and failing open can allow unrecorded actions. A persisted contingency with explicit suspension is chosen so recovery validates retained records before processing more actions. A scheduled comparison against an independent verifier, with alerting for late checkpoints, unpaired intents and absent heartbeats, is stronger than marking a local upload successful. T16 uses proposed thresholds of three minutes for stale anchoring and five minutes for an orphan intent. These are design values subject to operational review. The availability cost is lost service while the verifier or durable logging cannot establish safety.
@@ -191,7 +274,7 @@ Authenticated TLS verifies intended names and trusted issuers for exposed/intern
 
 Use parameterised SQL/ORM operations, strict request schemas, safe text rendering and an explicitly reviewed CSP. Do not execute user strings as code/commands. Receipt-time multipart limits, bounded retries and rate limiting reduce resource abuse. Secret scanning and CI lint/tests/dependency audits reduce accidental defects; none proves absence of XSS, injection or cryptographic flaws. See [CI boundaries](../../../security/CI.md).
 
-Alongside these general rules, several protections are handled directly by the user's web interface. On the browser side, encryption of files and their details (filename, file type) runs completely locally with the Web Crypto API before any data is sent over the network (for example, uploading a file to the server), so the server never sees anything in plaintext. In the same way, private keys stay saved encrypted in the browser (IndexedDB) and are only unlocked and accessible in memory while the user needs them. As soon as they log out or their session expires, the keys are cleared from memory so no one else using the same device can access them. To block XSS attacks (malicious code injection), the interface never uses innerHTML (which would run HTML code hidden inside a fake filename) and shows all outside text (filenames, pseudonyms, audit logs) only as plain text with textContent, while removing "/" and "\" characters from downloaded filenames. Finally, every action that changes data sends the session-bound X-CSRF-Token header with same-origins cookies, to prove that the request really comes from the app's own page.
+**Browser-side safeguards.** File content, filename and MIME type are encrypted with the Web Crypto API before any request is sent. Private keys are stored encrypted in IndexedDB and kept unlocked in memory only while needed; they are cleared on logout or session expiry. Externally supplied text (filenames, pseudonyms, audit entries) is rendered with `textContent`, never `innerHTML`, and `/` and `\` are removed from downloaded filenames. Every state-changing request carries the session-bound `X-CSRF-Token` header and is sent same-origin.
 
 ## 10. Course alignment and review
 
@@ -207,3 +290,17 @@ Verified course references from the supplied theoretical PDFs (page numbers refe
 | Pedro R. M. Inácio, Lecture 9, PDF pages 1–2, 2026/27 | System/attacker modelling, requirements and attack trees | Supports explicit boundaries, residual risks and the requirement-to-test matrix. |
 
 These course files remain in the user-supplied materials; they are not redistributed in the repository by this task. Exact further lecture/laboratory references for AES-GCM, password derivation and transport mechanisms still need verification rather than assumed coverage. Alessandra reviews parameters/library choices, Matilde auth/key registration, Daniel audit/adversarial properties and Fábio operational assumptions. Consult the course materials alongside the technical sources above and the [consolidated decisions](../../history/architecture/Decisoes_Consolidadas.docx).
+
+## 11. Conclusion
+
+Every security requirement of Deliverable 2 is covered by at least one mechanism (M-01 to M-11). Confidentiality rests on browser-side AES-256-GCM with RSA-OAEP key wrapping; the threshold rests on Shamir shares that are never combined on the server; deletion rests on destroying the per-file KE in OpenBao; identity rests on OIDC with PKCE and on ECDSA proof of possession; auditability rests on a SHA-256 chain with signed checkpoints stored outside the application. All primitives come from the Web Crypto API, maintained Python libraries or a reviewed Shamir library; the team wrote no cryptographic primitive for the production path. The weakest points are PBKDF2 against offline guessing of weak vault passwords, trust in the delivered JavaScript, and custody of KMS backups.
+
+## References
+
+- P. R. M. Inácio, Computer Systems Security lecture notes, Lectures 2, 4, 5 and 9, UBI, 2026/27.
+- W3C, *Web Cryptography API*, https://www.w3.org/TR/webcrypto/
+- A. Rundgren, B. Jordan, S. Erdtman, *JSON Canonicalization Scheme (JCS)*, RFC 8785, https://www.rfc-editor.org/rfc/rfc8785.html
+- OpenID Foundation, *OpenID Connect Core 1.0*, https://openid.net/specs/openid-connect-core-1_0.html
+- A. Shamir, "How to share a secret", *Communications of the ACM*, 22(11), 1979.
+- OpenBao, *Transit secrets engine*, https://openbao.org/docs/secrets/transit/
+- Supabase, *Storage access control*, https://supabase.com/docs/guides/storage/security/access-control

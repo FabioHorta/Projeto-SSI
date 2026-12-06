@@ -341,8 +341,10 @@ async function sharedFilesPanel(mode = 'threshold') {
 
     async function approve(request) {
         const fileId = request.signed_request.file_id
-        await verifiedMeta(fileId)
-        const body = await shared.createApproval({ vault, request, shareEnvelope: await api.shareEnvelope(fileId) })
+        const meta = await verifiedMeta(fileId)
+        const initiatorDirectoryEntry = await api.keyDirectory(request.signed_request.initiator_id)
+        const body = await shared.createApproval({ vault, request, meta, initiatorDirectoryEntry,
+            shareEnvelope: await api.shareEnvelope(fileId) })
         return api.approveOpenRequest(request.request_id, body)
     }
 

@@ -2,10 +2,38 @@
 
 **Project:** Perdeu-se na Cloud — Secure Cloud File Storage with Advanced Sharing  
 **Course:** Computer Systems Security, University of Beira Interior, 2026/27  
-**Coordinator:** Benedita; contributors: Fábio and Chloe, with specialist input from the team  
-**Version:** Working draft, 2026-12-03. Architectural rationale expanded; human review and final submission formatting pending.
+**Coordinator:** Benedita  
+**Contributors:** Fábio, Chloe  
+**Version:** 2026-12-05
 
-**AI usage declaration:** Benedita used ChatGPT and OpenAI Codex to develop and critically review the architectural decisions and to prepare, translate and consolidate this revision. Fábio used Codex to consolidate the earlier draft from the assignment, team decisions and repository documentation. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document ([record](../05-ai-usage/fabio-interactions/2026-11-27-claude-code-session.md)). Daniel used OpenAI Codex for drafting and editorial review ([record](../05-ai-usage/2026-12-01-daniel-documentation-review.md)). This document is not evidence of independent human review. The interactions, limitations and remaining reviews are described in [Deliverable 5](../05-ai-usage/REPORT.md).
+**AI usage declaration:** Benedita used ChatGPT and OpenAI Codex to develop and critically review the architectural decisions and to prepare, translate and consolidate this revision. Fábio used Codex to consolidate the earlier draft from the assignment, team decisions and repository documentation. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document ([record](../05-ai-usage/fabio-interactions/2026-11-27-claude-code-session.md)). This document is not evidence of independent human review. The interactions, limitations and remaining reviews are described in [Deliverable 5](../05-ai-usage/REPORT.md).
+
+## List of Abbreviations
+
+| Term | Meaning |
+| --- | --- |
+| AAD | Additional authenticated data: context (file ID, revision, purpose) bound to a ciphertext without being encrypted |
+| AES-GCM | AES in Galois/Counter Mode: authenticated encryption giving confidentiality and integrity |
+| CSRF | Cross-site request forgery: a foreign page making requests with the user's session |
+| DEK | Data encryption key: random AES-256 key generated in the browser for one file |
+| ECDSA | Elliptic-curve digital signature algorithm (P-256), used for manifests, approvals, challenges and checkpoints |
+| IDOR | Insecure direct object reference: accessing another user's resource by changing its identifier |
+| IdP | Identity provider (Authentik), which authenticates institutional users |
+| JCS | JSON canonicalisation scheme (RFC 8785): identical bytes for signing in JavaScript and Python |
+| KE | Per-file key-encryption key held in OpenBao; destroying it makes the file unrecoverable (crypto-shredding) |
+| KMS | Key-management service (OpenBao Transit in this project) |
+| MFA | Multi-factor authentication |
+| OIDC / PKCE | OpenID Connect login delegated to the identity provider / proof key that binds the login to the browser that started it |
+| PBKDF2 | Password-based key derivation function protecting the browser key vault |
+| RSA-OAEP | RSA encryption with optimal asymmetric padding, used to wrap a DEK or share for one user |
+| S3 / MinIO | Object-storage interface / the self-hosted S3-compatible server that holds the ciphertext |
+| SHA-256 | Cryptographic hash function used for integrity digests and the audit chain |
+| Shamir (k-of-n) | Secret sharing in which any `k` of `n` shares rebuild the DEK and fewer reveal nothing |
+| STRIDE | Threat categories: spoofing, tampering, repudiation, information disclosure, denial of service, elevation of privilege |
+| TLS | Transport Layer Security, the protocol behind HTTPS |
+| WORM / Object Lock | Write once, read many: storage that refuses changes or deletion during a retention period |
+| XSS | Cross-site scripting: injecting script into a page through untrusted text |
+| FR / SR / AT / T / M | Functional requirement, security requirement, attack scenario, test and mechanism identifiers used across Deliverables 2–4 |
 
 ## 1. Context, objectives and scope
 
@@ -26,6 +54,19 @@ The design applies least privilege, separation of responsibilities, default deni
 Separating the Data Encryption Key (DEK) from the KMS-managed Key Encryption Key (KE) addresses two different objectives. The DEK protects content and sensitive metadata. The KE protects persisted DEK-recovery material and can invalidate it when a file is deleted. The design avoids one global key for every document because destroying such a key would prevent selective deletion and a compromise would affect multiple files.
 
 Using established mechanisms and specialised components reduces the need to implement cryptographic primitives, identity providers or storage services from scratch. It does not remove integration risk: configuration, key lifecycle, signed-data representation and distributed-failure handling remain system responsibilities.
+
+### 1.2 Running example
+
+The rest of this report and of Deliverables 2–4 uses one scenario, taken from the demonstration application.
+
+- **Fábio** and **Benedita** are analysts of the agency. They log in with their institutional accounts through the identity provider (Authentik).
+- **A confidential source** has no institutional account. It was invited once and logs in under the pseudonym `anon-Yj4yOxDZzZWX-VNM`, without ever giving a name or e-mail address.
+- Fábio writes `classified-report.txt`, a report on an ongoing operation. He needs three things: to store it so that nobody running the cloud can read it, to let Benedita read it on her own, and to make a second, more sensitive annex openable only if **all three** of them (Fábio, Benedita and the source) agree, a 3-of-3 policy.
+- When the operation ends, the system-held report and annex must be destroyed so that restoring database or object-store backups alone cannot recover them. Copies or keys already retained by an authorised recipient remain outside that guarantee. Every step above must remain in an audit log whose later alteration is detectable.
+
+Each of these needs maps to one assignment requirement: storing without exposure (R-A), destroying (R-B), the 3-of-3 annex (R-C), the two kinds of login (R-D) and the audit log (R-E). The application screens below show these steps as they ran in the final demonstration.
+
+![Fábio's view after login: his own encrypted file with the "Decrypt and download" and "Delete (crypto-shredding)" actions, and the forms for direct and collective (k-of-n) sharing. The status line confirms that signature, hashes and GCM tags were verified before release.](../04-validation-plan/evidence/2026-12-01-final-demo/04-owner-upload-download.png)
 
 ## 2. Assignment requirements
 
@@ -61,7 +102,7 @@ This section justifies the choices at architectural level. Deliverable 2 develop
 
 **Problem and origin (R-A).** An intelligence agency may need to store and exchange documents that the storage operator must not read. If encryption occurs only after a file reaches the backend, that backend receives the original and becomes a mandatory confidentiality trust point. Storage-provider encryption alone also does not prevent the receiving application from reading the data.
 
-**Decision and rationale.** The browser encrypts content before transmission using AES-256-GCM and a random DEK per file. Sensitive metadata, including the original filename and MIME type, is separately encrypted with a nonce distinct from the content nonce. Additional authenticated data binds the file identifier, revision and format version to the ciphertext. A signed manifest associates protected information with the author's cryptographic identity. Integrity and authorship are deliberately separate: a valid GCM tag does not identify who uploaded the file.
+**Decision and rationale.** The browser encrypts content before transmission using AES-256-GCM and a random DEK per file. Sensitive metadata, including the original filename and MIME type, is separately encrypted with a nonce distinct from the content nonce. Additional authenticated data binds the file identifier, revision, format version and purpose (`content` or `metadata`) to the ciphertext. A signed manifest associates protected information with the author's cryptographic identity. Integrity and authorship are deliberately separate: a valid GCM tag does not identify who uploaded the file.
 
 **Alternatives and trade-offs.** Server-side or storage-only encryption would simplify key management and server processing but would expose plaintext inside a trust domain the design seeks to limit. TLS alone protects transit only until the connection terminates. CBC and ECB were also considered as modes addressed in the course. CBC does not provide integrity by itself and requires a separate authentication mechanism. ECB reveals patterns because identical plaintext blocks under the same key produce identical ciphertext blocks. AES-GCM provides confidentiality and integrity through authenticated encryption and reduces the complexity and error risk of composing separate mechanisms. Browser encryption can use the Web Crypto API, but it transfers processing and part of the security responsibility to the user's device and may complicate handling large files.
 
@@ -123,7 +164,7 @@ This section justifies the choices at architectural level. Deliverable 2 develop
 
 **Decision and rationale.** The reference self-hosted deployment uses Docker Compose, a web frontend, FastAPI, PostgreSQL, MinIO, Authentik and OpenBao. When required, remote demonstration access enters through HTTPS via ngrok. Persistence and key-management services remain on internal networks without direct public exposure. The infrastructure separates credentials and permissions by function, keeps secrets out of source code and uses persistent volumes. Communication and backup configuration must preserve content protection, cryptographic deletion and intended audit independence.
 
-**Alternatives and trade-offs.** Exposing every service directly would simplify development access but increase attack surface and endpoint-configuration responsibility. A distributed, redundant infrastructure could improve availability and administrative separation but exceeds the academic proof-of-concept scope in cost and complexity. A single-machine demonstration is a scope choice, not a high-availability architecture. Deliverables 1 and 3 provide further product and operational justification.
+**Alternatives and trade-offs.** Exposing every service directly would simplify development access but increase attack surface and endpoint-configuration responsibility. A distributed, redundant infrastructure could improve availability and administrative separation but exceeds the academic proof-of-concept scope in cost and complexity. A single-machine demonstration is a scope choice, not a high-availability architecture. Section 9 describes the deployment and Deliverable 3 §9 the infrastructure safeguards.
 
 **Limits and validation.** The single host is a failure point and shared compromise domain. Docker network separation is not administrative independence from the host administrator. TLS protects communication to its termination endpoint; a tunnel may still observe metadata and requests and does not provide anonymity. Control of JavaScript distribution is particularly important for DEC-01. Acceptance requires external verification that internal services are not directly reachable, review of protected channels and privileges, partial-failure recovery tests, and confirmation that backup policy cannot restore destroyed KEs. Installed versions, protected channels and observed results must be confirmed in the actual demonstration environment.
 
@@ -149,7 +190,7 @@ Identity is distinct from functional role. An institutional or pseudonymous user
 | Key-management service (OpenBao) | Applies and removes outer envelope protection and manages the per-file KE lifecycle. It receives neither plaintext content nor user private keys; KE destruction and custody are critical. |
 | Identity provider (Authentik) | Authenticates institutional users and supplies verifiable identity claims. It does not manage file DEKs; compromise affects institutional-authentication trust. |
 
-Team ownership is Benedita (coordination/architecture), Fábio (infrastructure/storage/KMS), Alessandra (cryptography), Matilde (backend/authentication), Chloe (vanilla JavaScript frontend), and Daniel (audit/security validation). Benedita and Fábio lead the AI-assisted product-quality justification. Daniel remains responsible for attack analysis and critical review and disclosed his use of Codex to assist his documentation. The group has yet to confirm the rule applicable to that use. See [Deliverable 5](../05-ai-usage/REPORT.md).
+Team ownership is Benedita (coordination/architecture), Fábio (infrastructure/storage/KMS), Alessandra (cryptography), Matilde (backend/authentication), Chloe (vanilla JavaScript frontend), and Daniel (audit/security validation). Benedita and Fábio lead the AI-assisted product-quality justification. Daniel is responsible for attack analysis and critical review.
 
 ## 5. Logical architecture
 
@@ -157,6 +198,7 @@ The architecture has three main domains: the client, where content cryptography 
 
 ```mermaid
 flowchart LR
+    %% caption: Logical architecture: components, trust domains and protected channels.
     U[User browser: JavaScript and Web Crypto]
     P[Approved HTTPS entry / optional ngrok]
     A[FastAPI application]
@@ -236,6 +278,24 @@ TLS does not replace content encryption. TLS is channel-specific and ends at its
 
 ## 7. Main workflows
 
+### 7.0 Expected behaviour per use case
+
+This table states what the system is required to do, independently of how it is built. Each row is the reference for the workflows below, the requirements in Deliverable 2 and the tests in Deliverable 4. The last column points to the demonstration run that shows the behaviour; the application is evidence for the design, not its definition.
+
+| Use case | The system must | It must never | If something fails | Requirements · proof |
+| --- | --- | --- | --- | --- |
+| UC-01 Institutional login | Authenticate the user at the institutional identity provider and create a session only after the response is validated. | Create a session from an invalid, reused or forged callback. | No session is created; a generic error is shown and the attempt is audited. | FR-01, SR-22 · [browser run](../04-validation-plan/evidence/2026-12-01-final-demo/results.json) |
+| UC-02 First use without keys | Let an institutional user without keys only generate keys and sign their association. | Allow any file operation before the keys are associated. | File routes answer 403 and the denial is audited. | SR-19 · [probes](../04-validation-plan/evidence/2026-12-01-complete-demo/89-security-probes.txt) |
+| UC-03 Pseudonymous enrolment | Create a pseudonymous account from a one-time invitation, with keys generated in the browser. | Accept a used or expired invitation, or store the private keys unencrypted. | No account is created and the invitation stays unused. | FR-02, SR-04, SR-21 · [browser run](../04-validation-plan/evidence/2026-12-01-final-demo/results.json) |
+| UC-04 Pseudonymous login | Log the user in by signing a fresh, single-use challenge with their key. | Accept a replayed challenge or reveal the user's civil identity. | The challenge is consumed after five wrong proofs; the user tries again with a new one. | SR-21, SR-25 · [browser run](../04-validation-plan/evidence/2026-12-01-final-demo/results.json) |
+| UC-05 Upload | Encrypt the file and its name in the browser and keep it as active only after storage, keys and audit are complete. | Send the content, filename or file key in clear, or report success for an incomplete upload. | The upload stays pending or fails visibly and can be retried without creating duplicates. | FR-03, FR-09, SR-01, SR-11, SR-12 · [browser run](../04-validation-plan/evidence/2026-12-01-final-demo/results.json) |
+| UC-06 Download | Return the encrypted file only to an authorised user; the browser checks integrity and decrypts. | Release usable content after the ciphertext or its context was altered. | The download is refused and nothing is saved. | FR-04, SR-02, SR-03 · [tampering rejected](../04-validation-plan/evidence/2026-12-01-final-demo/results.json) |
+| UC-07 Direct sharing | Give each chosen recipient their own protected copy of the file key. | Let a non-recipient or a substituted key open the file. | The request is denied with the same answer as for a missing file. | FR-05, SR-03 · [browser run](../04-validation-plan/evidence/2026-12-01-final-demo/results.json) |
+| UC-08 Collective opening | Open a k-of-n file only when at least `k` distinct participants approve a fresh request. | Open with fewer than `k` shares, duplicated shares or an owner-only shortcut. | The request expires without access; approvals cannot be reused. | FR-06, SR-05, SR-15, SR-20 · [3-of-5](../04-validation-plan/evidence/2026-12-01-complete-demo/90-shamir-3of5-exhaustive.txt) |
+| UC-09 Deletion | Destroy the file's deletion key (owner alone, or owner plus `k−1` approvals for a collective file) and then the stored object. | Report a file as deleted while it can still be recovered, or let an expired request block the file. | The file stays blocked in an explicit pending state and the deletion resumes when the service returns. | FR-07, SR-09, SR-18 · [controls and fault injection](../04-validation-plan/evidence/2026-12-01-final-demo/controls-results.json) |
+| UC-10 Audit | Record every defined in-scope authentication, file-lifecycle, sharing, deletion and audit-administration operation with its actor and make tampering detectable against signed external checkpoints. | Record file content, filenames, keys or the civil identity of pseudonymous users. | Missing or altered history is reported as failed verification, never as valid. | FR-08, SR-10, SR-23, SR-24 · [reorder/fork](../04-validation-plan/evidence/2026-12-01-complete-demo/91-audit-reorder-fork.txt) |
+| UC-11 Logout | End the session on the server and on the browser. | Accept the old session cookie afterwards. | The old cookie receives 401. | SR-22 · [browser run](../04-validation-plan/evidence/2026-12-01-final-demo/results.json) |
+
 ### 7.1 Institutional authentication
 
 The browser starts an OIDC Authorization Code flow with PKCE. The backend binds state, nonce and verifier to a short-lived pre-authentication context, exchanges the returned code, validates provider tokens, and establishes an opaque server-side session. The confirmed callback path is **`GET /auth/callback`**; older `/auth/oidc/callback` references are superseded. Exact complete redirect URIs must match the approved reachable origins.
@@ -248,6 +308,7 @@ If an institutional user has no registered keys yet, the backend creates only a 
 
 ```mermaid
 sequenceDiagram
+    %% caption: Owner-only encrypted upload: browser encryption, validation and activation only after storage, KMS and audit complete.
     participant B as Browser
     participant A as FastAPI
     participant D as PostgreSQL
@@ -276,13 +337,17 @@ The API scopes lookup to the authenticated owner and returns only active files. 
 
 Direct sharing protects a DEK for an authorised recipient using that recipient's trusted RSA key and a versioned signed access policy. Collective sharing instead splits the DEK with Shamir into `n` shares with threshold `k`, where the accepted prototype range is **2 ≤ k ≤ n ≤ 10**, including the owner. There must be no separate complete DEK wrapper that lets one participant bypass the threshold.
 
-Following the professor's clarification supplied by the team, opening requires **at least k distinct valid participants**, correcting the reversed inequality in the original proposal. Participants approve a signed, expiring request bound to the file, revision, policy and recipient context. Shares remain recipient-protected; reconstruction occurs in the authorised browser. Exact collective wire formats and replay/concurrency handling still need specialist review.
+Following the professor's clarification supplied by the team, opening requires **at least k distinct valid participants**, correcting the reversed inequality in the original proposal. Participants approve a signed, expiring request bound to the file, revision, policy and recipient context. Shares remain recipient-protected; reconstruction occurs in the authorised browser.
 
-During a collective opening, each participant's share is **re-encapsulated for the requesting browser**, and each contribution is bound to the collaboration session and the specific request. The server accepts one contribution per participant, from distinct origins with no duplicates; if `k` distinct participants are not reached, the request expires without access. Contributions are delivered still encrypted, and the requesting browser reconstructs the DEK and decrypts locally. For direct sharing, revoking a recipient requires a new DEK and a new revision. The later demo records threshold opening. T07 and T08 track freshness/binding and revocation as separate validation cases.
+During a collective opening, each participant's share is **re-encapsulated for the requesting browser**, and each contribution is bound to the collaboration session and the specific request. The server accepts one contribution from each distinct authorised participant identity, with no duplicates; if `k` distinct participants are not reached, the request expires without access. Contributions are delivered still encrypted, and the requesting browser reconstructs the DEK and decrypts locally. For direct sharing, revoking a recipient requires a new DEK and a new revision. Threshold opening is implemented and was exercised in the browser with 2-of-3 and 3-of-3 files (Deliverable 4, SR-20); revocation of future revisions is validated separately (T08).
+
+**Example.** Fábio shares the annex with Benedita and the source under a 3-of-3 policy. When he asks to open it, Benedita approves; with only two of the three shares the browser refuses to rebuild the key, as shown below. It opens only after the source also approves.
+
+![Collective file 3-of-3 after two approvals: the application states "Only 2 of 3 shares: the key cannot be rebuilt yet" and the file stays closed.](../04-validation-plan/evidence/2026-12-01-final-demo/33-collective-3-two-shares-refused.png)
 
 ### 7.5 Pseudonymous authentication
 
-A pseudonymous account uses a persistent opaque identifier and separate RSA and ECDSA keys. Invitation-controlled enrolment binds trusted public-key versions through proof of possession. Later login uses a fresh, purpose-bound, short-lived signed challenge; it proves control of the credential rather than civil identity. Audit events refer to the persistent credential. Invitation expiry of 24 hours and challenge expiry of 2 minutes are baseline prototype values. Challenge consumption: a valid proof consumes the challenge; the fifth invalid proof also consumes it.
+A pseudonymous account uses a persistent opaque identifier and separate RSA and ECDSA keys. Invitation-controlled enrolment binds trusted public-key versions through proof of possession. Later login uses a fresh, purpose-bound, short-lived signed challenge; it proves control of the credential rather than civil identity. Audit events refer to the persistent credential. Invitations expire after 24 hours and challenges after 2 minutes. A challenge is consumed by the first valid proof, or after five invalid proofs; an expired or consumed challenge is always refused, and the database row is locked during verification so that two concurrent proofs cannot both succeed.
 
 ### 7.6 Cryptographic deletion
 
@@ -290,12 +355,13 @@ Deleting an object is not the deletion guarantee. The proposal destroys the corr
 
 Deletion is conditional: it cannot revoke previously copied plaintext, DEKs, unwrapped RSA ciphertext or recoverable historical KE snapshots. Physical cleanup, tombstones, recovery-worker fencing and a tested KMS recovery policy are necessary. **Implementation status:** owner-only deletion is implemented as a separate worker with a `file_deletions` state machine and was exercised against real disposable OpenBao/MinIO; owner-only deletion and the signed deletion/approval routes exist in the repository; their validation status is recorded in Deliverable 4 (SR-18).
 
-The implemented owner-only states are shown below. Every transition is performed by the separate deletion worker under a fenced lease. The web role can only insert the request.
+**Implementation status.** Owner-only deletion (`POST /files/{id}/deletion`) and collective deletion (`POST /shared-files/{id}/deletion-requests` with signed approvals) are implemented. Both end in the same `file_deletions` state machine, shown below. Every transition is performed by a separate deletion worker under a fenced lease; the web role can only insert the request.
 
 ```mermaid
 stateDiagram-v2
+    %% caption: Deletion state machine implemented by the deletion worker.
     direction LR
-    [*] --> KE_DESTRUCTION_PENDING: owner request
+    [*] --> KE_DESTRUCTION_PENDING: owner request or quorum reached
     KE_DESTRUCTION_PENDING --> CLEANUP_PENDING: KE destroyed and absence confirmed
     CLEANUP_PENDING --> DELETED: object removed
     DELETED --> [*]
@@ -310,36 +376,50 @@ stateDiagram-v2
     end note
 ```
 
-The deletion workflow has explicit fail-safe states. If a collective quorum is not valid before its deadline, the request closes **without destroying or blocking** the file. If the revision or policy changed after approvals were collected, those approvals are invalidated and new confirmations are required. Otherwise, one transaction blocks access and records the intent, fixes the tombstone and KE generation, and prevents a late upload from recreating the key. If KE destruction cannot be confirmed, the file stays blocked and is reconciled. If S3 cleanup is incomplete, the file is marked **`LIMPEZA_PENDENTE`** (cleanup pending) and retried; `ELIMINADO` (deleted) is confirmed only after completion is recorded. *(Added from the corrected DEC4 diagram, 2026-11-27, pending review by the DEC owner. The owner-only states — access blocked with the intent, fixed KE generation, unconfirmed destruction kept blocked, `CLEANUP_PENDING`/`LIMPEZA_PENDENTE`, `DELETED` — are implemented; quorum expiry and stale-approval invalidation need collective sharing and are not.)*
+The deletion workflow has explicit fail-safe states. If a collective quorum is not valid before its deadline, the request closes **without destroying or blocking** the file. If the revision or policy changed after approvals were collected, those approvals are invalidated and new confirmations are required. Otherwise, one transaction blocks access and records the intent, fixes the tombstone and KE generation, and prevents a late upload from recreating the key. If KE destruction cannot be confirmed, the file stays blocked and is reconciled. If S3 cleanup is incomplete, the file is marked **`CLEANUP_PENDING`** and retried; `DELETED` is confirmed only after completion is recorded. A collective request that expires is closed as `EXPIRED` and audited, so it never blocks later requests. These behaviours, including fault injection with OpenBao and MinIO stopped, were exercised in the final controls run (Deliverable 4, SR-18). For owner-only files the owner's signature is verified when the request is recorded, not again by the worker (Deliverable 2, AT-21).
 
 ### 7.7 Audit and checkpoints
-<!-- author: Daniel (AI-assisted draft); reviewer: pending -->
 
-**Observed flow (source baseline 8e5a703).**
+#### Which operations are recorded
 
-1. Authentication and authorisation establish the actor and scope of the operation. Instrumented paths record institutional and pseudonymous login, key registration, upload reservation or completion, authorised metadata/content reads, direct and collective sharing activity, opening request creation, approval and bundle retrieval. Deletion records request, approval/intent and worker outcomes where instrumented. File-session gating records selected denials. The proposed coverage extends to all relevant denials and critical outcomes. The current source establishes coverage only for the instrumented paths.
-2. The event writer records UTC time, action, resource type/ID, outcome and internal actor/request IDs where available. File and account IDs are opaque references. The target log excludes original filename/MIME, file content, plaintext keys, credentials and bearer/session secrets. The current schema also permits actor labels, IP addresses and supplementary metadata. The scoped audit view filters fields, but a complete producer-by-producer check of stored values and retention remains part of T15/T17. A stable pseudonymous actor ID supports correlation across sessions while IP addresses, timing and participation can still link activity.
-3. PostgreSQL serialises writers with a transaction advisory lock, reads the previous hash and appends the new event. Ordered database row IDs support the prototype verifier. DEC-06 defines an explicit sequence for canonical hashing and binds checkpoint sequence separately from the event ID. Participating state transitions can flush audit alongside the state change in the same transaction. The database, KMS and object store have separate transaction boundaries, so an intent is evidence of a request and the corresponding outcome determines whether it completed.
-4. The demo audit view presents a paginated, reduced event projection to active ADMIN/AUDITOR accounts after re-reading the current role. This is an operational view. The verification CLI reads ordered rows and recomputes the chain. For a checkpoint, it signs the chain ID, checkpoint sequence, covered event count, final event ID and digest with ECDSA P-256. A verifier compares those fields with the covered log and an independently trusted public key. DEC-06 publishes a checkpoint after the first of 20 confirmed events or one minute. It retains signed commitments in a separately administered external store. Retaining the latest observed commitment outside the database allows the verifier to detect rollback or an absent reference. The archived runs show locally signed checkpoints and separate write-once storage tests.
+Authentication and authorisation establish the actor and scope of the operation. Instrumented paths record institutional and pseudonymous login, key registration, upload reservation or completion, authorised metadata/content reads, direct and collective sharing activity, opening request creation, approval and bundle retrieval. Deletion records request, approval/intent and worker outcomes where instrumented. File-session gating records selected denials. The target design covers every defined authentication, file-lifecycle, sharing, deletion and audit-administration operation, including denials and outcomes; the current implementation covers only the paths listed above.
+
+#### What each event contains
+
+The event writer records UTC time, action, resource type/ID, outcome and internal actor/request IDs where available. File and account IDs are opaque references. The target log excludes original filename/MIME, file content, plaintext keys, credentials and bearer/session secrets. The current schema also permits actor labels, IP addresses and supplementary metadata. The scoped audit view filters fields, but a complete producer-by-producer check of stored values and retention remains part of T15/T17. A stable pseudonymous actor ID supports correlation across sessions while IP addresses, timing and participation can still link activity.
+
+#### How the chain is written
+
+PostgreSQL serialises writers with a transaction advisory lock, reads the previous hash and appends the new event. Ordered database row IDs support the prototype verifier. DEC-06 defines an explicit sequence for canonical hashing and binds checkpoint sequence separately from the event ID. Participating state transitions can flush audit alongside the state change in the same transaction. The database, KMS and object store have separate transaction boundaries, so an intent is evidence of a request and the corresponding outcome determines whether it completed.
+
+#### How the chain is verified
+
+The demo audit view presents a paginated, reduced event projection to active ADMIN/AUDITOR accounts after re-reading the current role. This is an operational view. The verification CLI reads ordered rows and recomputes the chain. For a checkpoint, it signs the chain ID, checkpoint sequence, covered event count, final event ID and digest with ECDSA P-256. A verifier compares those fields with the covered log and an independently trusted public key. DEC-06 specifies a checkpoint after 20 confirmed events or one minute, whichever comes first, retaining signed commitments in a separately administered external store. Retaining the latest observed commitment outside the database allows the verifier to detect rollback or an absent reference. The archived runs show locally signed checkpoints and separate write-once storage tests.
 
 Sources: [event writer](../../../backend/app/auth/audit.py), [audit view](../../../backend/app/audit_router.py), [verification guide](../../../backend/docs/AUDIT-VERIFY.md), [recorded verification](../04-validation-plan/evidence/2026-12-01-complete-demo/86-live-audit-chain.txt).
 
-**Target DEC6 flow.** The design uses canonical chained records, authenticated checkpoints and an independent verifier. Critical changes require durable audit and consistent activation; failure cannot generate a false success. External checkpointing targets Supabase with restricted insert-only access and independent read verification. The selected cadence is 20 confirmed events or 1 minute. The unanchored tail and the ability of an administrator to suppress events remain limitations, not immutability guarantees.
+#### Target design (DEC-06)
 
-Critical operations first record an `INTENCAO` (intent) event and then a linked `RESULTADO` (result) event; non-critical changes record the state change and result in the same transaction. If the audit service is unavailable, the event is kept in a **durable contingency/outbox**, **new auditable operations are suspended**, and the contingency is recovered and validated before resuming. Re-submitting an existing event ID with identical content returns the original receipt; the same ID with different content is rejected and raised as an incident. Checkpoints are marked `PENDENTE` until externally confirmed and then `ANCORADO` (anchored); delays, divergence or an intent without a result raise an alert for reconciliation. The provisional writer and local verifier establish only part of this flow. The independent anchor, outage recovery and alerts are acceptance items in [Deliverable 3](../03-security-mechanisms/REPORT.md#8-audit-integrity-and-independent-verification) and [Deliverable 4](../04-validation-plan/REPORT.md#41-daniels-audit-validation).
+The design uses canonical chained records, authenticated checkpoints and an independent verifier. Critical changes require durable audit and consistent activation; failure cannot generate a false success. The selected external checkpoint destination is **Supabase**, administered separately from the application, with insert-only access for the writer and independent read access for the verifier. The **MinIO Object Lock** bucket is a second, complementary control: it shows that a checkpoint, once written, cannot be changed or deleted even by the storage administrator, but because it runs on the same host it does not provide administrative independence. The selected cadence is 20 confirmed events or 1 minute. Insert-only permissions and the uploader were tested, but automatic publication by the running service is not yet in place (Deliverable 4). The unanchored tail and the ability of an administrator to suppress events remain limitations, not immutability guarantees.
+
+#### Behaviour when the audit service fails
+
+Critical operations first record an `INTENT` event and then a linked `RESULT` event; non-critical changes record the state change and result in the same transaction. If the audit service is unavailable, the event is kept in a **durable contingency/outbox**, **new auditable operations are suspended**, and the contingency is recovered and validated before resuming. Re-submitting an existing event ID with identical content returns the original receipt; the same ID with different content is rejected and raised as an incident. Checkpoints are marked `PENDING` until externally confirmed and then `ANCHORED`; delays, divergence or an intent without a result raise an alert for reconciliation. The provisional writer and local verifier establish only part of this flow. The independent anchor, outage recovery and alerts are acceptance items in [Deliverable 3](../03-security-mechanisms/REPORT.md#8-audit-integrity-and-independent-verification) and [Deliverable 4](../04-validation-plan/REPORT.md#41-daniels-audit-validation).
 
 
 ### 7.8 Client-side user experience and security error handling
 
-From the user's point of view, all cryptographic operations run locally in the browser. The user interface plays an important role because all encryption happens in the browser before anything is sent over the network, even though the user sees none of it.
+All cryptographic operations run in the browser; the user does not see them, but the interface decides when they run and what happens when they fail.
 
-When opening the app, the user can choose between two login modes: SSO (single sign-on with institutional login details) and a pseudonymous mode. In pseudonymous mode, either it is the user's first registration and they create their account with a one-time invitation code, or they are already registered and simply log in by proving they own their key with a signed challenge (ECDSA), without ever giving a name or an email. Once logged in, they must create or unlock their local key vault (kept encrypted in the browser) with a separate password of at least 12 characters: as long as this vault is locked, they cannot access any file.
+**Login and key vault.** The user chooses institutional login (OIDC) or pseudonymous login. A new pseudonymous user enrols with a one-time invitation; a registered one signs a fresh ECDSA challenge and never supplies a name or e-mail address. After login the user creates or unlocks the local key vault with a separate password of at least 12 characters. While the vault is locked, no file can be opened.
 
-To upload a file, the user just picks it from their device. In the background, the browser creates a unique random key (DEK), encrypts the content, the filename, and the file type with AES-256-GCM, and signs everything. If the file is shared, this key is either encrypted individually for each direct recipient or split into several shares (Shamir's scheme with a minimum of $k$ participants). On screen, the user only sees a waiting message while the interface checks with the server that the safe upload is finished, before showing the file as ready. The plaintext file, its real name, and the private keys never leave the browser.
+**Upload.** The user selects a file. The browser generates a random DEK, encrypts the content, filename and MIME type with AES-256-GCM and signs the manifest. For a shared file it wraps the DEK for each direct recipient or splits it into Shamir shares. The interface shows the file as ready only after the server confirms that the upload completed. Plaintext content, the original filename and private keys never leave the browser.
 
-When a file is shared collectively, the user who wants to open it sends a request: their browser creates a temporary key in memory to receive the approvals from the other members. Those members see the request on their screen and can approve it by re-encrypting their share with this temporary key, without ever showing the file key. Once the minimum number $k$ of participants is reached, the requester's browser rebuilds the key and decrypts the file. For a normal download, the browser first checks the signature and integrity hashes of the file before decrypting it and cleaning its name to avoid path issues. All text received from outside (filenames, pseudonyms, audit logs) is shown only as plain text (`textContent`) to block any code injection (XSS). Finally, deleting a file asks for user confirmation, and then sends a signed request to destroy the key on the server.
+**Collective opening.** The requester's browser creates an ephemeral key pair in memory. Each approving participant re-encrypts their share for that ephemeral key, so the file key is never shown to the server. Once `k` approvals arrive, the requester's browser reconstructs the DEK and decrypts the file.
 
-If a security problem happens, the interface stops the action and shows a clear error message, without giving technical details about the server. For example, if the session expires, the key vault in memory is locked and the user goes back to the login screen. If a signature or an integrity hash is wrong during a download, decryption is stopped before the file is saved on the device. In the same way, the interface blocks opening a file until the local vault is unlocked or the minimum number of $k$ approvals is reached.
+**Download and rendering.** Before decrypting, the browser verifies the manifest signature and the integrity hashes; it removes `/` and `\` from the restored filename. All externally supplied text (filenames, pseudonyms, audit entries) is inserted with `textContent`, never `innerHTML`, to prevent XSS. Deletion asks for confirmation and then sends a signed request.
+
+**Error handling.** On a security failure the interface stops the action and shows a generic message without server details. When the session expires, the in-memory vault is locked and the user returns to the login screen. A failed signature or hash check stops decryption before anything is saved to disk.
 
 ## 8. Data lifecycle and API boundary
 
@@ -403,6 +483,7 @@ The isolated file demonstration, used for the validation evidence, deploys the f
 
 ```mermaid
 flowchart LR
+    %% caption: Isolated demonstration deployment: only the ingress is reachable and each arrow uses a separate least-privilege identity.
     B[Browser] -->|HTTPS localhost:18443| N[Nginx ingress]
     N -->|exact identity paths| I[Authentik OIDC]
     N --> A[FastAPI backend]
@@ -419,18 +500,34 @@ flowchart LR
 
 Runtime database/storage/KMS identities have no infrastructure-administrator fallback. Migrations and key provisioning use separate reviewed contexts. Protected ignored local files supply credentials; examples and reports contain no operational secrets. TLS certificates require hostname validation, trusted CA handling and reviewed renewal; prepared candidates are not active merely because files were generated.
 
-## 10. Implementation snapshot and limitations
+## 10. Implementation status
 
-**Source-integration update, 2026-11-27:** backend `c7aabe7`, Contract `67562b6` and frontend `993afa5` were combined, followed by the six-fix increment at `7f05408`. The later Fabio-authorised completion implements OIDC, key registration and persistent file-service wiring with isolated verification. Alessandra's newer crypto library at `33e9c46` is selectively imported with documented contract corrections and Node/Python interoperability evidence; actual browser UI/provider/service orchestration remains pending. See [current integration](../../sprints/CURRENT-INTEGRATION.md). The dated branch review below is historical; its statements about separate source trees do not describe the later merged layout.
+The application is a proof of concept. The table separates what is implemented and exercised from what remains design only; Deliverable 4 gives the evidence for each row.
 
-The [earlier 2026-11-27 branch review](../../history/reviews/BRANCH-REVIEW-2026-11-27.md) records historical commit references and the crypto defects/empty modules at that time. The [later crypto integration](../../reviews/CRYPTO-INTEGRATION-2026-11-27.md) supersedes those implementation findings for the selected new sources. Chloe's UI remains a mock prototype until the library/API adapters are connected. Daniel's separately identifiable audit increment was not found in the earlier review.
+| Area | Status |
+| --- | --- |
+| Browser encryption, signed manifest, encrypted key vault | Implemented; exercised in the final browser run |
+| Institutional OIDC login with PKCE, limited session without keys, logout | Implemented; exercised |
+| Pseudonymous enrolment and challenge login | Implemented; exercised |
+| Owner-only upload/download with per-file KE in OpenBao | Implemented; exercised against real PostgreSQL, MinIO and OpenBao over TLS |
+| Direct sharing and `k`-of-`n` collective opening | Implemented; exercised with 2-of-3, 3-of-3 and an exhaustive 3-of-5 run |
+| Owner-only and collective deletion (crypto-shredding) | Implemented; exercised, including fault injection with OpenBao and MinIO stopped |
+| Hash-chained audit, signed checkpoints, auditor view | Implemented; tampering, reordering and forks detected |
+| External checkpoint anchoring | Supabase insert-only permissions and MinIO Object Lock tested separately; scheduled publication not integrated |
+| Audit outage contingency (durable outbox and suspension) | Design only |
+| Backup/restore test of crypto-shredding; independent custody of OpenBao unseal shares | Not executed |
+| Revocation with re-encryption of future revisions | Partially tested offline |
 
-**Status update, 2026-11-27 (later).** Separate KE provisioning and owner-only deletion workers, a deletion policy and identities, and an insert-only checkpoint uploader were added. An API-level end-to-end test against real disposable PostgreSQL, MinIO (TLS) and OpenBao (TLS) passes 21/21 checks: key registration, upload pending until the KE exists, activation on retry, byte-identical recovery, cross-user and CSRF denial, storage/database content checks and complete deletion. An isolated persistent file deployment on `https://localhost:18443` runs the same components with least-privilege identities and passed the same flow through its HTTPS ingress. The isolated shared HTTPS authentication demonstration passes automated browser login/logout and human confirmation; it does not expose file operations (`infra/SHARED-HTTPS-DEMO.md`).
+## 11. Conclusion
 
-The [December demo evidence](../04-validation-plan/EVIDENCE-REVIEW.md) supersedes the November prototype snapshot for browser/OIDC flows, direct and collective opening, pseudonymous re-login and the audit panel. End-to-end independent checkpointing and the DEC6 outage procedure still need evidence. An early browser logout replay assertion failed. The [later browser run](../04-validation-plan/evidence/2026-12-01-final-demo/results.json) rejected the old session after correcting the test's origin scope.
+The architecture answers the five assignment requirements with separate mechanisms: browser-side authenticated encryption for R-A, per-file KE destruction for R-B, Shamir threshold sharing for R-C, OIDC and pseudonymous proof of possession for R-D, and a signed hash chain with external checkpoints for R-E. Its main trust assumption is an intact browser and an honest delivery of the JavaScript client; its main residual risks are a malicious server altering that client, KMS backups that could restore a destroyed KE, and the unanchored tail of the audit log. Deliverable 2 analyses these threats, Deliverable 3 specifies the mechanisms and Deliverable 4 reports the tests.
 
-## 11. Source hierarchy and review actions
+## References
 
-Use the assignment and professor's clarification for required outcomes; the [accepted sprint baseline](../../architecture/DECISIONS.md) and confirmed later amendments for project choices; the owner-only contract for its specific wire format; and commit/test evidence for implementation claims. Earlier notes retain historical proposals and may be superseded.
-
-Before submission: Benedita reviews the diagrams and full scope; specialist owners check their component descriptions; Matilde confirms API/auth/data consistency; Chloe checks browser flows; Daniel reviews failure assumptions. Fill in the approved public origins, actual runtime versions/commits and final human review record without publishing credentials. The final report must preserve the distinction between design and demonstration.
+- Assignment statement, Computer Systems Security 2026/27, UBI, sections 1.3 and 4, and the professor's clarification on the threshold condition.
+- Team decisions: [DECISIONS.md](../../architecture/DECISIONS.md); wire format: [OWNER-ONLY-CONTRACT.md](../../architecture/OWNER-ONLY-CONTRACT.md).
+- P. R. M. Inácio, Computer Systems Security lecture notes, Lectures 2, 4, 5 and 9, UBI, 2026/27.
+- W3C, *Web Cryptography API*, https://www.w3.org/TR/webcrypto/
+- OpenID Foundation, *OpenID Connect Core 1.0*, https://openid.net/specs/openid-connect-core-1_0.html
+- A. Shamir, "How to share a secret", *Communications of the ACM*, 22(11), 1979.
+- OpenBao, *Transit secrets engine*, https://openbao.org/docs/secrets/transit/

@@ -1,5 +1,7 @@
 # Current source integration and next work
 
+> Historical snapshot (2026-11-27). Superseded by the reports in `docs/deliverables/`, especially the [validation plan](../../deliverables/04-validation-plan/REPORT.md).
+
 Date: 2026-11-27. This is a source integration status, not a claim that the secure application is running.
 
 ## Integrated contributions
@@ -10,8 +12,8 @@ Date: 2026-11-27. This is a source integration status, not a claim that the secu
 | Matilde backend `c7aabe7` | FastAPI application, ORM/Alembic foundation, prototype password/JWT routes, server-side sessions/CSRF and tests merged with original history. |
 | Benedita Contract `67562b6` | Branch history reconciled. Main already had the schemas/policies/contract and AI record; newer documentation and mechanical lint corrections retained in four duplicate-file conflicts. |
 | Chloe frontend `993afa5` | In-memory HTML/JavaScript UI merged. Added three bounded regression tests and explicit prototype limitations. Removed only its empty CSS placeholder and corresponding link. |
-| Alessandra crypto `33e9c46` | Selected crypto library/test sources imported with documented integration corrections. Original 26 cases, seven new contract regressions and three UI mock cases pass. JS output passes Python schema/JCS/signature verification. The Shamir module (`sharing.js`) is kept as the base for collective sharing (briefly removed and restored on 2026-11-27/29); no deletion or live UI/API binding is claimed. [Review/provenance](../reviews/CRYPTO-INTEGRATION-2026-11-27.md). |
-| Backend completion after `7f05408` | Fabio-authorised AI increment adds OIDC, trusted public-key versions, encrypted persistence, real file-service assembly and safe defaults. [Implementation/gates](../../backend/docs/BACKEND-COMPLETION.md), [validation](../reviews/BACKEND-COMPLETION-VALIDATION-2026-11-27.md). Human review remains pending. |
+| Alessandra crypto `33e9c46` | Selected crypto library/test sources imported with documented integration corrections. Original 26 cases, seven new contract regressions and three UI mock cases pass. JS output passes Python schema/JCS/signature verification. The Shamir module (`sharing.js`) is kept as the base for collective sharing (briefly removed and restored on 2026-11-27/29); no deletion or live UI/API binding is claimed. [Review/provenance](../../reviews/CRYPTO-INTEGRATION-2026-11-27.md). |
+| Backend completion after `7f05408` | Fabio-authorised AI increment adds OIDC, trusted public-key versions, encrypted persistence, real file-service assembly and safe defaults. [Implementation/gates](../../../backend/docs/BACKEND-COMPLETION.md), [validation](../../reviews/BACKEND-COMPLETION-VALIDATION-2026-11-27.md). Human review remains pending. |
 
 The original source merge was isolated from main and retained teammate history. The later backend increment was also prepared separately. Its migrations/tests ran only against a dedicated disposable PostgreSQL; no project database/service/credential was changed and no public application was deployed. No automatic commit or push is included.
 
@@ -37,7 +39,7 @@ The original source merge was isolated from main and retained teammate history. 
 
 `app/main.py` now wires the owner-only service/router with real persistence and cryptographic verification. Auth/key bodies have a 16 KiB bound and file routes retain the approved 12 MiB receipt-time/per-part parser limits. The new encrypted-file table defaults to PENDING; legacy plaintext rows are not served. Missing runtime configuration or KE provisioning never creates false upload success. A full live browser encrypted-upload demonstration is still pending.
 
-Full assignment design still includes direct/threshold sharing, pseudonymous authentication, cryptographic deletion and externally verifiable audit. See [reports](../deliverables/README.md), [accepted baseline](../architecture/DECISIONS.md) and [historical reasoning](../history/README.md).
+Full assignment design still includes direct/threshold sharing, pseudonymous authentication, cryptographic deletion and externally verifiable audit. See [reports](../../deliverables/README.md), [accepted baseline](../../architecture/DECISIONS.md) and [historical reasoning](../README.md).
 
 
 ## Shared HTTPS authentication update ? 2026-11-27
