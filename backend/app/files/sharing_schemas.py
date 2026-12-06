@@ -157,19 +157,6 @@ class SharedUploadPayload(WireModel):
         return self
 
 
-class SignedObject(WireModel):
-    signed_request: dict
-    signature: str
-
-    @field_validator("signature")
-    @classmethod
-    def validate_signature(cls, value: str) -> str:
-        if len(value) != 86:
-            raise ValueError("signature_length_invalid")
-        _decode_canonical_base64url(value, decoded_length=64)
-        return value
-
-
 class OpenRequestObject(WireModel):
     domain: Literal["ssi-open-request-v1"]
     request_id: CanonicalUUID

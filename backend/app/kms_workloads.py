@@ -121,11 +121,8 @@ class KeyProvisioner(_JsonHttps):
 
 
 class KeyDestroyer(_JsonHttps):
-    """Destroy one per-file KE and prove it is gone; used only by the separate deletion worker.
-
-    Transit deletes every version of the named key. A 404 before or after the request means
-    the key no longer exists; any other outcome is unconfirmed and must stay blocked.
-    """
+    """Destroy one per-file KE and prove it is gone; used only by the deletion worker. Transit deletes every version.
+    A 404 before or after means the key is gone; any other outcome is unconfirmed and must stay blocked."""
 
     def __init__(self, *, endpoint, ca_file, token_provider, timeout=10):
         if not callable(token_provider):

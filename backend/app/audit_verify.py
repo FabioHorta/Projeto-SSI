@@ -1,12 +1,5 @@
-"""Independent audit verification (DEC6): hash chain, signed checkpoints and truncation detection.
-
-The chain makes any change or removal of a record visible (every later hash breaks).
-It cannot, on its own, detect an administrator who rewrites the whole chain or drops its tail:
-signed checkpoints kept outside the application (write-once store) close that gap.
-
-Guarantee: tamper-evident, not tamper-proof. Events after the last external checkpoint are only
-protected by the chain itself.
-"""
+"""Audit verification (DEC6): hash chain plus external signed checkpoints, which catch a rewritten or truncated chain.
+Tamper-evident, not tamper-proof: events after the last external checkpoint rely on the chain alone."""
 
 import json
 from dataclasses import dataclass

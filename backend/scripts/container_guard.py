@@ -118,7 +118,6 @@ def validate_runtime(values):
 
 
 def validate_settings(settings, values):
-    # Assert the existing Settings consumes our agreed fields; never create another.
     """Require the existing Settings instance to consume exactly the reviewed runtime values."""
     fields = SECRET_FIELDS | set(FIXED_FIELDS) | {'PUBLIC_ORIGIN', 'MINIO_CA_BUNDLE', 'KMS_CA_FILE',
                                                   'KMS_RUNTIME_PROFILE'}
@@ -153,7 +152,7 @@ def main():
     os.chdir(root)
     os.execv(sys.executable, [sys.executable, '-m', 'uvicorn', 'app.main:app',
              '--host', '0.0.0.0', '--port', '8000', '--workers', '1',
-             '--no-proxy-headers', '--limit-concurrency', '4', '--no-access-log'])
+             '--no-proxy-headers', '--limit-concurrency', '16', '--no-access-log'])  # 4 refused two concurrent logins (503)
 
 
 if __name__ == '__main__':

@@ -1,10 +1,6 @@
 /**
- * Same-origin API client for the real demo UI.
- *
- * Based on Chloe's first client (branch `frontend`, commit 0cce033) and adapted to the backend contract:
- * - session cookies only (no Bearer token, no token in JavaScript), CSRF token read from GET /auth/session;
- * - the multipart upload is built by crypto/src/owner-flow.js (canonical JSON parts, fixed order);
- * - error bodies are the backend's safe { code, message, request_id } shape.
+ * Same-origin API client for the demo UI (adapted from Chloe's first client, branch `frontend`, commit 0cce033): session cookies only (no Bearer token in JS), CSRF token from GET /auth/session,
+ * multipart upload built by crypto/src/owner-flow.js (canonical JSON parts, fixed order), errors in the backend's safe { code, message, request_id } shape.
  */
 
 let csrfToken = null
@@ -29,7 +25,12 @@ async function call(path, { method = 'GET', body, headers = {}, write = false, b
     })
     if (!response.ok) {
         let code = null, message = null
-        try { ({ code, message } = await response.json()) } catch { /* non-JSON error body */ }
+        // File routes send { code, message }; FastAPI auth errors send { detail }; proxies may send plain text.
+        try {
+            const body = await response.json()
+            code = body.code ?? null
+            message = body.message ?? (typeof body.detail === 'string' ? body.detail : null)
+        } catch { /* non-JSON error body */ }
         if (response.status === 401) csrfToken = null
         throw new ApiError(response.status, code, message)
     }
@@ -77,7 +78,6 @@ export const keyApi = {
 export async function listFiles() { return (await call('/files?limit=50')).body.files }
 export async function fileBundle(fileId) { return (await call(`/files/${id(fileId)}`)).body }
 export function fileContent(fileId) { return call(`/files/${id(fileId)}/content`, { binary: true }) }
-export async function uploadStatus(operationId) { return (await call(`/uploads/${id(operationId)}`)).body }
 
 /** request = owner-flow.buildUploadRequest(prepared, { csrfToken }) */
 export function uploadFile(request) {

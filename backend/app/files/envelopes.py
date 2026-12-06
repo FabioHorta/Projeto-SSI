@@ -1,22 +1,13 @@
-"""OpenBao Transit (per-file KE) protection for multi-recipient envelopes.
-
-Direct sharing stores one RSA-OAEP wrapper of the file DEK per recipient; threshold sharing stores
-one RSA-OAEP-encrypted Shamir share per participant and no full-DEK wrapper. Both are 384-byte RSA
-ciphertexts produced in the browser. Before persistence each one is Transit-encrypted under the
-file's own KE, bound (AES-GCM associated data) to the file, the participant and the share index, so
-an envelope cannot be unwrapped as another participant's or another file's. Destroying the KE
-(cryptographic deletion) makes every envelope of the file unrecoverable at once.
-
-This module performs no authorisation: callers check membership/policy before unwrapping.
-"""
+"""Transit (per-file KE) protection of 384-byte browser RSA envelopes (direct DEK wrappers or threshold Shamir shares).
+AES-GCM AAD binds each to file, participant and share index; destroying the KE kills all. No authorisation here."""
 
 from dataclasses import dataclass
 from uuid import UUID
 
 from app.kms import RSA_WRAPPER_BYTES
 from .upload_ports import UploadDependencyUnavailable
+from app.limits import MAX_PARTICIPANTS
 
-MAX_PARTICIPANTS = 10
 CONTEXT_DOMAIN = "ssi-envelope-v1"
 
 
@@ -38,10 +29,8 @@ def envelope_context(file_id: UUID, participant_id: UUID, share_index: int | Non
 
 
 def validate_envelopes(envelopes) -> list[RecipientEnvelope]:
-    """Require 1-10 distinct participants, 384-byte RSA ciphertexts and one consistent mode.
-
-    Direct: every share_index is None. Threshold: indices are distinct integers in 1..n.
-    """
+    """Require 1-10 distinct participants, 384-byte RSA ciphertexts and one mode.
+    Direct: every share_index is None. Threshold: indices are distinct integers in 1..n."""
     items = list(envelopes)
     if not 1 <= len(items) <= MAX_PARTICIPANTS or not all(isinstance(e, RecipientEnvelope) for e in items):
         raise ValueError("Between 1 and 10 recipient envelopes are required.")
@@ -99,11 +88,8 @@ class EnvelopeProtection:
         return protected
 
     def protect_one(self, file_id: UUID, envelope: RecipientEnvelope) -> str:
-        """Protect a single envelope already bound to its participant and share index.
-
-        Used when one participant forwards their share during a collective approval: the set rules
-        of validate_envelopes (indices 1..n) do not apply to one member of an existing distribution.
-        """
+        """Protect one envelope bound to its participant and share index, for a share forwarded in a collective approval.
+        validate_envelopes' set rules (indices 1..n) do not apply to one member of an existing distribution."""
         if not isinstance(envelope.participant_id, UUID):
             raise ValueError("A UUID participant identifier is required.")
         if not isinstance(envelope.rsa_ciphertext, bytes) or len(envelope.rsa_ciphertext) != RSA_WRAPPER_BYTES:

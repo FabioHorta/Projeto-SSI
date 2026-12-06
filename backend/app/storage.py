@@ -9,7 +9,9 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
-MAX_CIPHERTEXT_BYTES = 10 * 1024 * 1024 + 16
+from app.limits import PLAINTEXT_FILE_MAX_BYTES
+
+MAX_CIPHERTEXT_BYTES = PLAINTEXT_FILE_MAX_BYTES + 16  # Plaintext limit plus the AES-GCM tag.
 
 
 class StorageUnavailable(Exception):

@@ -171,11 +171,8 @@ class SqlUploadRepository:
             return UploadLease(self._record(db, op), op.lease_token)
 
     def claim_for_provisioning(self):
-        """Lease the oldest pending upload that still needs its per-file KE, or return None.
-
-        Only verified reservations exist as rows, so the browser cannot enqueue work. A worker
-        failure keeps the lease until it expires, which spaces out retries of the same file.
-        """
+        """Lease the oldest pending upload still needing its per-file KE, or None; only verified rows exist.
+        A failed worker keeps the lease until expiry, which spaces out retries of the same file."""
         with self._transaction() as db:
             now = self._now(db)
             op = db.scalar(
@@ -414,10 +411,7 @@ class SqlUploadRepository:
 
     def request_owner_deletion(self, owner_id, file_id, *, authorization=None, request_expires_at=None):
         """Block access, record intent and fix the KE generation in one transaction; idempotent per file.
-
-        The caller must already have verified the owner's signed deletion request. Collective files
-        (owner + k-1 approvals) are not supported until sharing exists.
-        """
+        The caller must have verified the owner's signed request; collective files need sharing first."""
         with self._transaction() as db:
             # Lock the owner's file row, not the deletion row: the web runtime may INSERT deletions
             # but has no UPDATE on file_deletions, which PostgreSQL requires for FOR UPDATE.
@@ -657,11 +651,8 @@ class SqlUploadRepository:
             )
 
     def provisioning_quiet(self, file_id, grace_seconds):
-        """True when no KE provisioning lease for this file is live or ended less than `grace_seconds` ago.
-
-        A provisioning call already sent to OpenBao could otherwise land after the KE was destroyed
-        and recreate it. The grace must exceed the provisioner's KMS request timeout.
-        """
+        """True when no KE provisioning lease is live or ended under `grace_seconds` ago; the grace must exceed the KMS timeout.
+        Otherwise an in-flight OpenBao create could land after the KE was destroyed and recreate it."""
         with self._transaction() as db:
             horizon = self._now(db) - timedelta(seconds=grace_seconds)
             busy = db.scalar(
@@ -680,13 +671,6 @@ class SqlUploadRepository:
                     SharedFile.updated_at > horizon),
             ))
             return busy == 0 and shared_busy == 0
-
-    def assert_deletion_live(self, lease):
-        with self._transaction() as db:
-            if lease.source == "shared":
-                self._live_shared_deletion(db, lease)
-            else:
-                self._live_deletion(db, lease)
 
     def advance_deletion(self, lease):
         """Record the confirmed step and move to the next state; DELETED also drops the stored artifacts."""

@@ -144,10 +144,7 @@ class TransitKms(_JsonHttps):
 
     def wrap(self, file_id: UUID, rsa_wrapped_key: bytes, associated_data: bytes | None = None) -> str:
         """Apply Transit protection to a 384-byte RSA wrapper, never a plaintext file key.
-
-        `associated_data` (AES-GCM AAD) binds the envelope to a context such as its recipient;
-        the same bytes are required to unwrap it. None keeps the owner-only v1 behaviour.
-        """
+        `associated_data` (AES-GCM AAD) binds it to a context (e.g. recipient) and is needed to unwrap; None keeps v1."""
         name = _key_name(file_id)
         if not isinstance(rsa_wrapped_key, bytes) or len(rsa_wrapped_key) != RSA_WRAPPER_BYTES:
             raise ValueError('A decoded 384-byte RSA wrapper is required; plaintext DEKs are not accepted.')

@@ -5,10 +5,9 @@ import unicodedata
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
+from app.limits import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH
 
 
-MIN_PASSWORD_LENGTH = 15
-MAX_PASSWORD_LENGTH = 128
 
 _password_hasher = PasswordHasher()
 _DUMMY_PASSWORD_HASH = _password_hasher.hash(secrets.token_urlsafe(32))

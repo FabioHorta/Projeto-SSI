@@ -16,10 +16,8 @@ from app.auth.key_models import RegisteredKey, KeyRegistrationChallenge
 from app.auth.audit import record_audit_event
 from app.files.schemas import _decode_canonical_base64url
 from app.files.upload_ports import UploadDependencyUnavailable
+from app.limits import CHALLENGE_SECONDS, MAX_ACTIVE_VERSIONS, MAX_PENDING_CHALLENGES
 
-MAX_ACTIVE_VERSIONS = 16
-MAX_PENDING_CHALLENGES = 4
-CHALLENGE_SECONDS = 300
 
 
 def encode64(value):

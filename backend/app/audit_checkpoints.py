@@ -1,15 +1,5 @@
-"""Write-once external storage for signed audit checkpoints (DEC6).
-
-The checkpoint format and its ECDSA signature belong to the audit writer. A store only keeps the
-given bytes under `chain_id/<sequence>-<sha256>.json` and never replaces or deletes an object.
-Two interchangeable stores implement `put(chain_id, sequence, document)`:
-
-- SupabaseCheckpointStore: separate Supabase bucket with an insert-only Auth identity.
-- ObjectLockCheckpointStore: S3/MinIO bucket with Object Lock in COMPLIANCE mode, so even the
-  bucket administrator cannot overwrite or delete a checkpoint before its retention ends.
-
-`put` returns only after the store confirmed a new object; otherwise the checkpoint stays PENDENTE.
-"""
+"""Write-once stores for signed audit checkpoints (DEC6): Supabase insert-only bucket or S3/MinIO Object Lock.
+`put` never replaces or deletes an object and returns only once a new one is confirmed, else PENDENTE."""
 
 import base64
 from datetime import datetime, timedelta, timezone
@@ -18,7 +8,6 @@ import json
 import math
 import re
 import ssl
-from typing import Protocol
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlsplit
 from urllib.request import HTTPRedirectHandler, HTTPSHandler, ProxyHandler, Request, build_opener
@@ -33,12 +22,6 @@ class CheckpointUnavailable(Exception):
 
 class CheckpointAlreadyStored(Exception):
     """An object already exists for this sequence; the verifier must compare it, never overwrite it."""
-
-
-class CheckpointStore(Protocol):
-    def put(self, chain_id: str, sequence: int, document: bytes) -> str:
-        """Store a new checkpoint and return its object name; never overwrite."""
-        ...
 
 
 def checkpoint_name(chain_id, sequence, document):

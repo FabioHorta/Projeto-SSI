@@ -131,10 +131,8 @@ class OwnerFileService:
             raise FileServiceError(ErrorCode.SERVICE_UNAVAILABLE) from None
 
     def _release(self, owner_id, resource, *, with_content):
-        """Re-read access, verify every artifact being released against the signed manifest, re-check access.
-
-        Metadata reads never fetch ciphertext: its digest is verified whenever content is released.
-        """
+        """Re-read access, verify every released artifact against the signed manifest, re-check access.
+        Metadata reads never fetch ciphertext; its digest is verified whenever content is released."""
         current = require_file_read(self.repository.get_file(owner_id, resource.id), owner_id)
         try:
             manifest = OwnerOnlyManifest.model_validate(json.loads(current.canonical_manifest))

@@ -1,7 +1,6 @@
 /**
- * Security-property evidence (images) against the local file demo, synthetic data only:
- *   30 storage holds only ciphertext · 31 another user is denied · 32 tampered ciphertext rejected ·
- *   33 crypto-shredding proven · 34 audit verifier · 35 audit tampering detected · 36 pseudonym trail
+ * Security-property evidence images (30-36: ciphertext only, denial, tamper, shredding, audit, pseudonym trail),
+ * against the local file demo, synthetic data only.
  *
  *   node integration/demo-ui/e2e-security.cjs <output-dir>
  * Terminal results are rendered to PNG with the same Chromium; the .txt sources are kept next to them.

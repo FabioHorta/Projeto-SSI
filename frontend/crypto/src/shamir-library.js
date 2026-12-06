@@ -1,30 +1,8 @@
-/*  =====================================================================
- * | file: shamir-library.js                                            |
- * | module:    crypto                                                  |
- * | author:    alessandra                                              |
- * | license:   GPLv3                                                   |
- * | purpose:   Thin validated adapter over the reviewed                |
- * |            shamir-secret-sharing library (0.0.4, Apache-2.0),     |
- * |            copied to ../vendor/ (see VENDOR.md).                  |
- * |            for the file DEK. Production path for threshold files;  |
- * |            sharing.js stays as the teaching prototype.             |
- * |                                                                    |
- * |                                                                    |
- * | What the library does and does NOT give us:                        |
- * |  - A share is 33 bytes (32 + 1). The last byte is the library's    |
- * |    own evaluation point and looked random, NOT 1..n. So the share  |
- * |    bytes are OPAQUE here and share_index is only a label we assign |
- * |    (position + 1) in the signed recipient list.                    |
- * |  - No threshold is stored inside a share. k must come from the     |
- * |    signed policy and is passed to combineDekLib. With fewer than k |
- * |    shares, or with a wrong/mixed share, the library does not fail: |
- * |    it returns wrong bytes. Detection is the job of the signed      |
- * |    share commitment (share-envelopes.js) and, last, the AES-GCM    |
- * |    tag of the content.                                             |
- * |  - Shares are not authenticated and this is not verifiable secret  |
- * |    sharing.                                                        |
- * ======================================================================
-*/
+// Author: Alessandra. License: GPLv3.
+/* Thin validated adapter over the reviewed shamir-secret-sharing library (0.0.4, Apache-2.0, copied to ../vendor/, see VENDOR.md) for the file DEK; production path for threshold files, sharing.js stays the teaching prototype.
+ * A share is 33 bytes (32 + 1); the last byte is the library's own evaluation point, looks random and is NOT 1..n, so shares are OPAQUE and share_index is only a label we assign (position + 1) in the signed recipient list.
+ * No threshold lives in a share: k comes from the signed policy and goes to combineDekLib. With fewer than k shares or a wrong/mixed share the library does not fail, it returns wrong bytes; detection is the job of the signed share commitment (share-envelopes.js) and, last, the content AES-GCM tag.
+ * Shares are not authenticated; this is not verifiable secret sharing. */
 
 import { combine, split } from '../vendor/shamir-secret-sharing/index.js'
 import { AES_GCM, AES_KEY_LENGTH_BITS, DEK_LENGTH_BYTES, SHAMIR_MAX_PARTICIPANTS } from './params.js'
@@ -54,10 +32,8 @@ export async function splitDekLib(dek, k, n) {
 }
 
 /**
- * Rebuilds a DEK from library shares. k is the threshold from the signed
- * policy; shares do not carry it. Only the first k shares are used.
- * A wrong share does NOT fail here: it yields a different key and the content
- * decryption fails later with AuthenticationError.
+ * Rebuilds a DEK from library shares using the first k only; k comes from the signed policy (shares do not carry it).
+ * A wrong share does NOT fail here: it yields a different key and content decryption fails later with AuthenticationError.
  * @param {Uint8Array[]} shares
  * @param {number} k threshold from the signed policy
  * @returns {Promise<CryptoKey>}

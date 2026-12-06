@@ -1,0 +1,19 @@
+{
+  "started_at": "2026-12-06T15:11:53.627Z",
+  "origin": "https://localhost:18443",
+  "request_id": "b337beca-213c-46c7-a171-8b1f772d40cf",
+  "db_swap": {
+    "status": "Invalid initiator signature on the open request.",
+    "approval_posts": 0
+  },
+  "no_signature": {
+    "status": "Open request cannot be verified.",
+    "approval_posts": 0
+  },
+  "directory_swap": {
+    "status": "Invalid owner signature on the manifest.",
+    "approval_posts": 0,
+    "forwarded_share_to_attacker_key": false,
+    "forged_request_initiator": true
+  }
+}

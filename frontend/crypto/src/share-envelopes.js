@@ -1,31 +1,8 @@
-/*  =====================================================================
- * | file: share-envelopes.js                                           |
- * | module:    crypto                                                  |
- * | author:    alessandra                                              |
- * | license:   GPLv3                                                   |
- * | purpose:   Protect each Shamir share for ONE participant: the      |
- * |            share is RSA-OAEP-3072/SHA-256 encrypted to that        |
- * |            participant's registered RSA key. Every envelope is     |
- * |            exactly 384 bytes, like the owner-only DEK wrapper.     |
- * |                                                                    |
- * |                                                                    |
- * | Design: docs/reviews/SHARING-DELETION-DESIGN.md (v2 shared files). |
- * |                                                                    |
- * |  - encryptShare / decryptShare treat the share as OPAQUE bytes, so |
- * |    they work with both sharing.js and the audited                  |
- * |    shamir-secret-sharing library. Only the two builders know the   |
- * |    layout: buildShareEnvelopes (sharing.js, teaching prototype)    |
- * |    and buildShareEnvelopesLib (library, production path).          |
- * |  - The OAEP label binds each envelope to its context (file,        |
- * |    revision, share index [, request]). An envelope moved to        |
- * |    another file/index/request fails to decrypt. The label is not   |
- * |    sent anywhere; it is rebuilt by the recipient.                  |
- * |  - A commitment lets a recipient detect a substituted share after  |
- * |    decrypting. It is NOT a verifiable-secret-sharing proof: a      |
- * |    malicious uploader could still commit to shares that do not     |
- * |    come from one polynomial.                                       |
- * ======================================================================
-*/
+// Author: Alessandra. License: GPLv3.
+/* Protects each Shamir share for ONE participant: RSA-OAEP-3072/SHA-256 encrypted to their registered RSA key, always 384 bytes like the owner-only DEK wrapper (design: docs/reviews/SHARING-DELETION-DESIGN.md, v2 shared files).
+ * encryptShare/decryptShare treat the share as OPAQUE bytes (work with sharing.js and the audited library); only buildShareEnvelopes (sharing.js, teaching prototype) and buildShareEnvelopesLib (library, production) know the layout.
+ * The OAEP label (file, revision, share index [, request]) is rebuilt by the recipient, never sent; an envelope moved to another file/index/request fails to decrypt.
+ * The commitment lets a recipient detect a substituted share after decrypting; it is NOT a VSS proof: a malicious uploader could still commit to shares not from one polynomial. */
 
 import { canonicalBytes, toBase64Url } from './encoding.js'
 import { AuthenticationError, FormatError } from './errors.js'
@@ -55,9 +32,7 @@ function checkContext(ctx) {
 }
 
 /*
- * OAEP label = JCS bytes of the context. 'threshold-share' is the envelope the
- * uploader makes for each participant; 'forwarded-share' is the one a
- * participant re-encrypts to a request's ephemeral key (requestId required).
+ * OAEP label = JCS bytes of the context. 'threshold-share' is the uploader's envelope per participant; 'forwarded-share' is what a participant re-encrypts to a request's ephemeral key (requestId required).
  */
 function oaepLabel(ctx) {
     const label = {
@@ -90,7 +65,7 @@ export async function encryptShare(share, rsaPublicKey, context) {
 }
 
 /**
- * Decrypts a share envelope. The context must be the one used to encrypt it.
+ * Decrypts a share envelope with the same context used to encrypt it.
  * @returns {Promise<Uint8Array>} the share
  * @throws {FormatError} wrong length / bad context
  * @throws {AuthenticationError} wrong key, wrong context or modified envelope
@@ -108,9 +83,8 @@ export async function decryptShare(envelope, rsaPrivateKey, context) {
 }
 
 /**
- * Commitment to one raw share: SHA-256 (lowercase hex) of the JCS bytes of
- * {domain, file_id, revision, share_index, share}. Goes into the signed
- * recipient list; the recipient recomputes it after decrypting.
+ * Commitment to one raw share: SHA-256 (lowercase hex) of the JCS bytes of {domain, file_id, revision, share_index, share}.
+ * Goes into the signed recipient list; the recipient recomputes it after decrypting.
  */
 export async function shareCommitment(share, { fileId, revision, shareIndex }) {
     checkContext({ fileId, revision, shareIndex })
@@ -132,8 +106,7 @@ export async function verifyShareCommitment(share, context, commitment) {
 }
 
 /**
- * Decrypts a participant's envelope and checks it against the signed
- * commitment. Use this instead of decryptShare when the commitment is known.
+ * Decrypts a participant's envelope and checks it against the signed commitment; prefer over decryptShare when the commitment is known.
  * @throws {AuthenticationError} if the share does not match the commitment
  */
 export async function openShareEnvelope({ envelope, rsaPrivateKey, context, commitment }) {
@@ -155,8 +128,7 @@ function checkParticipants(participants) {
     }
 }
 
-// Encrypts share i for participant i with share_index i + 1 and fills the
-// entries; zeroes the shares afterwards. Shares are opaque here.
+// Encrypts share i for participant i (share_index i + 1), fills the entries, then zeroes the shares. Shares are opaque here.
 async function wrapShares(shares, participants, fileId, revision, checkShare) {
     try {
         const result = []
@@ -181,13 +153,8 @@ async function wrapShares(shares, participants, fileId, revision, checkShare) {
 }
 
 /**
- * Splits a DEK with sharing.js (teaching prototype) and builds one envelope per
- * participant. Participant i (0-based position) gets share_index i + 1, so
- * indexes are 1..n and match the share headers. The owner must be one of the
- * participants.
- *
- * Nothing here is sent anywhere; the caller puts the result into the signed v2
- * manifest / recipient list.
+ * Splits a DEK with sharing.js (teaching prototype) and builds one envelope per participant; participant i (0-based) gets share_index i + 1, matching the share headers. The owner must be a participant.
+ * Nothing is sent: the caller puts the result into the signed v2 manifest / recipient list.
  *
  * @param {object} p
  * @param {CryptoKey} p.dek extractable file DEK
@@ -211,12 +178,8 @@ export async function buildShareEnvelopes({ dek, k, participants, fileId, revisi
 }
 
 /**
- * Same as buildShareEnvelopes but with the audited shamir-secret-sharing
- * library (production path). The library's shares are opaque 33-byte values
- * whose last byte is NOT 1..n, so share_index is only a label we assign
- * (position + 1). The threshold is not inside the shares: the caller must put
- * k in the signed policy and pass it to combineDekLib when opening.
- * Returns the same entry shape as buildShareEnvelopes.
+ * Same as buildShareEnvelopes but with the audited shamir-secret-sharing library (production path). Its 33-byte shares are opaque (last byte is NOT 1..n), so share_index is only our label (position + 1).
+ * The threshold is not in the shares: the caller must put k in the signed policy and pass it to combineDekLib. Returns the same entry shape.
  */
 export async function buildShareEnvelopesLib({ dek, k, participants, fileId, revision }) {
     if (!Array.isArray(participants)) throw new FormatError('participants must be a list')

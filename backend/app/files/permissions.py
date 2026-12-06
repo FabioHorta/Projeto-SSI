@@ -1,9 +1,5 @@
 """Fail-closed owner-only access policy for encrypted files and uploads.
-
-The initial integrated flow authorises only the authenticated owner.  Direct and
-threshold sharing are phase 2 and are intentionally *not* inferred from legacy
-``FileAccess`` or ``ShamirFragment`` rows here.
-"""
+Sharing (phase 2) is deliberately not inferred from legacy ``FileAccess`` or ``ShamirFragment`` rows."""
 
 from __future__ import annotations
 
@@ -25,11 +21,8 @@ FileT = TypeVar("FileT", bound=FileResource)
 
 
 class ResourceNotAccessible(LookupError):
-    """Generic denial used for both missing and inaccessible resources.
-
-    Routers should translate this to the shared ``404 NOT_FOUND`` response so
-    callers cannot enumerate another user's files or upload operations.
-    """
+    """Generic denial for missing and inaccessible resources alike.
+    Routers map it to the shared ``404 NOT_FOUND`` so callers cannot enumerate others' files or uploads."""
 
     public_code = "NOT_FOUND"
     public_message = "The requested resource was not found."

@@ -4,6 +4,7 @@
  */
 import * as api from './api/client.js'
 import { uploadUntilActive } from './api/upload.js'
+import { DOWNLOAD_URL_REVOKE_MS } from './api/settings.js'
 import { createIndexedDbKeyStore } from './crypto/src/key-store.js'
 import {
     registerNewKeyPair, hasKeyVault, unlockKeyVault, discardUnregisteredVault,
@@ -56,9 +57,18 @@ function describe(error) {
             setTimeout(start, 0)
             return 'Session expired. Sign in again.'
         }
-        return `${error.message} (${error.code || error.status})`
+        const fallback = STATUS_TEXT[error.status] || 'The server rejected the request.'
+        const text = error.message && !error.message.startsWith('Request failed') ? error.message : fallback
+        return `${text} (HTTP ${error.status}${error.code ? ` ${error.code}` : ''})`
     }
-    return error?.message || 'Action failed.'
+    return error?.message || 'Action failed for an unknown reason.'
+}
+// Readable reasons for errors whose body carries no message (proxy limits, plain-text 5xx).
+const STATUS_TEXT = {
+    400: 'The request was invalid.', 403: 'You are not allowed to do this.', 404: 'Not found, or you have no access.',
+    409: 'Conflict with the current state; refresh and try again.', 413: 'The file is too large.',
+    429: 'Too many attempts; wait a moment and try again.', 502: 'The server is not reachable.',
+    503: 'The server is busy or a dependency is down; try again in a few seconds.', 504: 'The server took too long to answer.'
 }
 const show = screen => root.replaceChildren(screen)
 
@@ -257,7 +267,7 @@ const myRequests = new Map()
 function download(filename, bytes) {
     const url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }))
     el('a', { attrs: { href: url, download: filename.replace(/[\\/]/g, '_') } }).click()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    setTimeout(() => URL.revokeObjectURL(url), DOWNLOAD_URL_REVOKE_MS)
 }
 
 async function verifiedMeta(fileId) {
@@ -301,7 +311,7 @@ async function sharedFilesPanel(mode = 'threshold') {
                     const requestId = body.signed_request.request_id
                     await api.createOpenRequest(f.file_id, body)
                     myRequests.set(requestId, { fileId: f.file_id, meta, ephemeralPrivateKey })
-                    await approve({ request_id: requestId, signed_request: body.signed_request })
+                    await approve({ request_id: requestId, signed_request: body.signed_request, signature: body.signature })
                     status(`Opening requested; my own share was forwarded. Waiting for ${f.threshold_k - 1} more participant(s).`)
                     await refresh()
                 }),
@@ -353,7 +363,7 @@ async function sharedFilesPanel(mode = 'threshold') {
         el('p', { cls: 'label', attrs: { 'data-testid': direct ? 'direct-sharing-name' : 'sharing-name' },
             text: session.name || session.pseudonym
                 ? `My sharing name (give it to other participants): ${session.name || session.pseudonym}`
-                : 'Sharing name unavailable. Sign out and sign in with SSO again.' }),
+                : 'No sharing name: your SSO username is already held by another account, so others cannot find you by name. Ask an administrator to release it.' }),
         ...(direct ? [el('p', { cls: 'label', text: 'Each recipient can open independently, without approvals.' })] : []),
         picker, others,
         ...(direct ? [] : [el('label', { cls: 'label', text: 'Minimum participants k:' }), k]),

@@ -1,0 +1,41 @@
+# AT-20 ephemeral-key swap, unit evidence
+# Date (UTC): 2026-12-06 14:33  Commit: d2ebfb9 + uncommitted fix (frontend/shared-flow.js verifyOpenRequest)
+# Node: v24.23.0  Command: node --test tests/adversarial-sharing.test.mjs
+
+✔ direct content: one-bit flip in first byte rejects without plaintext release (728.7592ms)
+✔ direct content: one-bit flip in middle byte rejects without plaintext release (0.6876ms)
+✔ direct content: one-bit flip in last byte rejects without plaintext release (1.1204ms)
+✔ direct metadata: one-bit flip in first byte rejects without plaintext release (0.619ms)
+✔ direct metadata: one-bit flip in middle byte rejects without plaintext release (0.9371ms)
+✔ direct metadata: one-bit flip in last byte rejects without plaintext release (1.0325ms)
+✔ direct signature: one-bit flip in first byte rejects without plaintext release (0.4365ms)
+✔ direct signature: one-bit flip in middle byte rejects without plaintext release (0.3745ms)
+✔ direct signature: one-bit flip in last byte rejects without plaintext release (0.3787ms)
+✔ direct recipient envelope: one-bit flip in first byte rejects without plaintext release (0.5042ms)
+✔ direct recipient envelope: one-bit flip in middle byte rejects without plaintext release (0.5235ms)
+✔ direct recipient envelope: one-bit flip in last byte rejects without plaintext release (0.5609ms)
+✔ positive controls: current and older authorized key material open their matching original files; age alone is not revocation (10.5083ms)
+✔ old RSA private key substituted under the current key ID cannot unwrap current ciphertext (2.8424ms)
+✔ old RSA key version ID is rejected before use for a newer recipient envelope (0.5542ms)
+✔ old signing key ID cannot replace the registered current owner key (0.2145ms)
+✔ wrong signing public key under the expected current ID fails actual ECDSA verification (0.5077ms)
+✔ an envelope from an older different file for the same account and key fails signed policy binding (0.5828ms)
+✔ a complete valid older file bundle cannot satisfy a different requested file ID (0.4833ms)
+✔ forwarded share positive control decrypts only under its original request context (2.4581ms)
+✔ forwarded share replay with wrong requestId rejects without returning a share (2.5835ms)
+✔ forwarded share replay with wrong fileId rejects without returning a share (2.067ms)
+✔ forwarded share replay with wrong shareIndex rejects without returning a share (2.2752ms)
+✔ forwarded share opened with an older unrelated RSA private key rejects without returning a share (2.329ms)
+✔ approval refuses an open request whose ephemeral key was swapped by the backend (187.6572ms)
+✔ approval refuses an open request signed by a key other than the initiator directory key (306.878ms)
+✔ approval refuses an unsigned open request (0.2307ms)
+✔ approval refuses a validly signed but expired open request (0.7804ms)
+✔ approval refuses a validly signed open request for another file or policy (1.3073ms)
+ℹ tests 29
+ℹ suites 0
+ℹ pass 29
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1464.705

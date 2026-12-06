@@ -7,8 +7,7 @@ import { FormatError } from './errors.js'
 import { validateVaultRecord, VAULT_RECORD_VERSION } from './key-store.js'
 
 export const ANONYMOUS_LOGIN_DOMAIN = 'ssi-anonymous-login-v1'
-// The backend issues challenges valid for 2 min. Anything claiming much more is not our server's
-// challenge, and a long-lived signed blob is worth more to an attacker.
+// Backend challenges live 2 min; anything claiming much more is not our server's, and a long-lived signed blob is worth more to an attacker.
 const MAX_CHALLENGE_LIFETIME_MS = 5 * 60 * 1000
 const NONCE_RE = /^[A-Za-z0-9_-]{32,}$/
 const PSEUDONYM_RE = /^anon-[A-Za-z0-9_-]{1,59}$/
@@ -22,11 +21,8 @@ function requireApi(api) {
 }
 
 /*
- * Parses the challenge BEFORE signing. The signature is made over the server's bytes, so without
- * this check the server (or anyone in the middle) could use the login key as a signing oracle for
- * a manifest or a deletion request. We decode the bytes and require that they are exactly an
- * anonymous-login challenge of the expected mode, for OUR keys, that has not expired.
- * Returns the exact bytes that were checked (and that must be signed).
+ * Parses the challenge BEFORE signing, so the server (or a MITM) cannot use the login key as a signing oracle for a manifest or deletion request.
+ * Requires an anonymous-login challenge of the expected mode, for OUR keys, not expired; returns the checked bytes, which must be the ones signed.
  */
 function checkChallenge(challenge, expected, now) {
     if (!challenge || typeof challenge !== 'object') throw new FormatError('invalid authentication challenge')
@@ -77,15 +73,8 @@ async function signChallengeBytes(signingPrivateKey, bytes) {
 }
 
 /**
- * Creates an anonymous account with an invitation. The private keys never leave this function:
- * they are encrypted with `password` and persisted in the key vault (`store`) before the server
- * is contacted, as registerNewKeyPair does.
- *
- * The vault is keyed by user ID, which the server only assigns at the end, so it is first staged
- * under a temporary local ID and moved to the real one ('registered', with the server's key IDs
- * and the generated pseudonym) once the login succeeds. If anything fails BEFORE the final login
- * request is sent, the staged vault is removed (nothing can exist on the server). If it fails
- * after, the staged vault is kept so the keys are never lost.
+ * Creates an anonymous account from an invitation. Private keys are password-encrypted into the vault (`store`) before the server is contacted.
+ * Vault is staged under a temp ID (the user ID is server-assigned) and moved to 'registered' after login; failure before the login request removes it, after it keeps it.
  *
  * @param {object} p
  * @param {string} p.invitation One-time invitation from the backend.
@@ -135,7 +124,7 @@ export async function enrollAnonymous({ invitation, password, store, api, now = 
         throw e
     }
 
-    // Past this point the account exists on the server: never discard the staged keys.
+// Account exists on the server from here: never discard the staged keys.
     const keyIds = account?.key_ids
     if (!isUuid(account?.id) || typeof account?.pseudonym !== 'string' || !PSEUDONYM_RE.test(account.pseudonym)
         || !isUuid(keyIds?.rsa_key_id) || !isUuid(keyIds?.signing_key_id)
@@ -154,7 +143,7 @@ export async function enrollAnonymous({ invitation, password, store, api, now = 
     try {
         await store.remove(stagedId)
     } catch {
-        // The registered vault is safely stored; a leftover staged copy is only clutter.
+// Registered vault is stored; a leftover staged copy is only clutter.
     }
     return {
         account,

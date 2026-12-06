@@ -18,13 +18,17 @@ from app.auth.sessions import create_session, hash_token, set_session_cookie
 from app.config import settings
 from app.db import get_db
 from app.models import AuditOutcome, AuthType, User
+from app.limits import (
+    OIDC_STATE_CAPACITY as STATE_CAPACITY,
+    OIDC_STATE_TTL_SECONDS as STATE_TTL_SECONDS,
+    OIDC_START_ATTEMPTS,
+    OIDC_START_WINDOW_SECONDS,
+)
 
 router = APIRouter(prefix="/auth", tags=["oidc"])
 BINDING_COOKIE = "__Host-oidc-attempt"
-STATE_TTL_SECONDS = 300
-STATE_CAPACITY = 1000
 _STATE_CAPACITY_LOCK = 0x4F49444353544154
-_oidc_start_limiter = RegistrationRateLimiter(max_attempts=10, window_seconds=300)
+_oidc_start_limiter = RegistrationRateLimiter(max_attempts=OIDC_START_ATTEMPTS, window_seconds=OIDC_START_WINDOW_SECONDS)
 
 
 def get_oidc_limiter() -> RegistrationRateLimiter:

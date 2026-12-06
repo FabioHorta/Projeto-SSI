@@ -23,9 +23,9 @@ from .schemas import (CONTENT_MAX_BYTES, CONTENT_MIN_BYTES, ENCRYPTED_METADATA_M
     SignedOwnerDeletion,
     FileMetadataResponse, UploadAcceptedResponse, PendingUploadStatus, CompletedUploadStatus,
     FailedUploadStatus, ErrorCode, validate_multipart_part_names, validate_part_payload_size)
+from app.limits import BODY_READ_SECONDS
 
 MAX_BODY_BYTES = TOTAL_REQUEST_MAX_BYTES
-BODY_READ_SECONDS = 30
 _MAX_PARTS = {'content': CONTENT_MAX_BYTES, 'encrypted_metadata': ENCRYPTED_METADATA_MAX_BYTES,
               'manifest': MANIFEST_MAX_BYTES, 'signature': SIGNATURE_ENCODED_LENGTH,
               'wrapped_key': WRAPPED_KEY_ENCODED_LENGTH}

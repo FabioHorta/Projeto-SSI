@@ -20,6 +20,7 @@ from app.auth.key_registry import resolve_public_key, validate_public_jwk, verif
 from app.auth.session_dependencies import get_file_session_context, get_csrf_file_session_context
 from app.db import get_db
 from app.kms import KmsUnavailable
+from app.limits import BODY_READ_SECONDS
 from app.models import AuditOutcome
 from app.models import User
 from app.storage import StoredObjectMissing, StorageUnavailable
@@ -57,7 +58,7 @@ async def _shared_payload(request: Request) -> SharedUploadPayload:
         raise ValueError("content_length_required")
     if int(lengths[0]) > TOTAL_REQUEST_MAX_BYTES:
         raise OverflowError("request_too_large")
-    bounded = await read_bounded_body(request, TOTAL_REQUEST_MAX_BYTES, 30)
+    bounded = await read_bounded_body(request, TOTAL_REQUEST_MAX_BYTES, BODY_READ_SECONDS)
     bounds = {
         "content": CONTENT_MAX_BYTES,
         "encrypted_metadata": ENCRYPTED_METADATA_MAX_BYTES,
@@ -728,10 +729,7 @@ def list_shared_files(loaded=Depends(get_file_session_context), db=Depends(get_d
 @router.get("/open-requests")
 def list_open_requests(loaded=Depends(get_file_session_context), db=Depends(get_db)):
     """Pending, unexpired opening requests on threshold files the caller participates in.
-
-    The signed request is returned so the participant can check what they approve
-    (file, revision, policy digest, initiator, expiry) before signing.
-    """
+    The signed request is returned so they can verify what they approve (file, revision, policy digest, initiator, expiry)."""
     try:
         now = _database_now(db)
         rows = db.execute(select(OpeningRequest, SharedFile).join(

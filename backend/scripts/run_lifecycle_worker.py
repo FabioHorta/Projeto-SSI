@@ -24,9 +24,8 @@ from app.files.provisioner import KeyProvisioningWorker
 from app.files.repository import SqlUploadRepository
 from app.kms_workloads import AppRoleSession, KeyDestroyer, KeyProvisioner, load_workload_profile
 from app.storage import create_storage
+from app.limits import WORKER_LEASE_SECONDS as LEASE_SECONDS, WORKER_POLL_SECONDS as POLL_SECONDS
 
-POLL_SECONDS = 2
-LEASE_SECONDS = 120
 POLICIES = {"provisioner": "cloud-kms-provisioner", "deleter": "cloud-kms-deleter"}
 
 

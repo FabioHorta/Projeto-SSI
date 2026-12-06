@@ -4,6 +4,11 @@ from collections import OrderedDict, deque
 from dataclasses import dataclass, field
 from itertools import count
 from threading import Lock
+
+from app.limits import (
+    LOGIN_ATTEMPTS_PER_IDENTITY, LOGIN_ATTEMPTS_PER_IP, LOGIN_WINDOW_SECONDS, RATE_LIMIT_MAX_KEYS,
+    REGISTRATION_ATTEMPTS, REGISTRATION_WINDOW_SECONDS,
+)
 from time import monotonic
 from typing import Hashable
 
@@ -82,16 +87,12 @@ class _WindowBuckets:
 
 
 class LoginRateLimiter:
-    """Limit 5 failures per IP/pseudonym and 50 failures per IP per 15 minutes.
+    """Limit 5 failures per IP/pseudonym and 50 per IP per 15 minutes, avoiding account-wide lockouts.
+    Bounded in-memory maps reset on restart and are per worker; NAT clients share the IP limit (use a trusted proxy)."""
 
-    This avoids account-wide lockouts. Both in-memory maps are bounded; they reset on
-    restart and are not shared across workers. Clients behind one NAT share the IP
-    limit, so use a trusted proxy configuration to supply the actual client address.
-    """
-
-    def __init__(self, max_keys: int = 10_000) -> None:
-        self._per_identity = _WindowBuckets(5, 900, max_keys)
-        self._per_ip = _WindowBuckets(50, 900, max_keys)
+    def __init__(self, max_keys: int = RATE_LIMIT_MAX_KEYS) -> None:
+        self._per_identity = _WindowBuckets(LOGIN_ATTEMPTS_PER_IDENTITY, LOGIN_WINDOW_SECONDS, max_keys)
+        self._per_ip = _WindowBuckets(LOGIN_ATTEMPTS_PER_IP, LOGIN_WINDOW_SECONDS, max_keys)
         self._lock = Lock()
         self._sequence = count(1)
 
@@ -130,23 +131,12 @@ class LoginRateLimiter:
                 return decision
             return self._per_ip.check(ip_address, "ip", now)
 
-    def record_failure(self, ip_address: str, pseudonym: str) -> None:
-        with self._lock:
-            now = monotonic()
-            attempt = _Attempt(now, next(self._sequence), pending=False)
-            self._per_identity.record((ip_address, pseudonym.casefold()), now, attempt)
-            self._per_ip.record(ip_address, now, attempt)
-
-    def record_success(self, ip_address: str, pseudonym: str) -> None:
-        with self._lock:
-            self._per_identity.discard((ip_address, pseudonym.casefold()), lambda item: not item.pending)
-
 
 class RegistrationRateLimiter:
     """Limit open registration to 5 attempts per source IP per hour, with bounded keys."""
 
-    def __init__(self, max_keys: int = 10_000, *, max_attempts: int = 5,
-                 window_seconds: int = 3600) -> None:
+    def __init__(self, max_keys: int = RATE_LIMIT_MAX_KEYS, *, max_attempts: int = REGISTRATION_ATTEMPTS,
+                 window_seconds: int = REGISTRATION_WINDOW_SECONDS) -> None:
         if any(type(value) is not int or value <= 0 for value in (max_keys, max_attempts, window_seconds)):
             raise ValueError('Positive bounded window parameters are required.')
         self._attempts = _WindowBuckets(max_attempts, window_seconds, max_keys)

@@ -21,11 +21,11 @@ from app.db import get_db
 from app.files.schemas import _decode_canonical_base64url
 from app.models import AuditOutcome, AuthType, Role, User
 from cryptography.exceptions import InvalidSignature
+from app.limits import MAX_CHALLENGE_ATTEMPTS
 
 router = APIRouter(prefix="/auth/anonymous", tags=["anonymous-auth"])
 INVITE_TTL = timedelta(hours=24)
 CHALLENGE_TTL = timedelta(minutes=2)
-MAX_CHALLENGE_ATTEMPTS = 5
 
 
 class LoginChallengeRequest(BaseModel):

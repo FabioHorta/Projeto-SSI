@@ -1,6 +1,6 @@
 /**
- * Real-browser end-to-end check of the demo UI (owner flow + crypto-shredding) against the local file demo.
- * Uses only the synthetic file-demo accounts; never prints credentials. Screenshots are evidence for the reports.
+ * Real-browser end-to-end check of the owner flow and crypto-shredding on the local file demo.
+ * Synthetic accounts only; never prints credentials.
  *
  *   node integration/demo-ui/e2e.cjs <screenshot-dir>
  */
@@ -39,7 +39,6 @@ const username = Object.keys(users)[Number(process.env.DEMO_USER_INDEX || 0)]
         await page.getByRole('button', { name: 'Encrypt and upload' }).waitFor({ timeout: 60000 })
         results.keys_registered = true
 
-        // Upload a synthetic file.
         const plaintext = Buffer.from('Synthetic evidence file for the SSI demo ' + new Date().toISOString() + '\n')
         await page.locator('input[aria-label="File to encrypt"]').setInputFiles({ name: 'demo-evidence.txt', mimeType: 'text/plain', buffer: plaintext })
         await page.getByRole('button', { name: 'Encrypt and upload' }).click()
@@ -48,7 +47,6 @@ const username = Object.keys(users)[Number(process.env.DEMO_USER_INDEX || 0)]
         await page.screenshot({ path: path.join(out, '03-uploaded.png') })
         results.upload_active = true
 
-        // Download, decrypt and compare bytes.
         const [download] = await Promise.all([
             page.waitForEvent('download'),
             page.locator('.file_row').first().getByRole('button', { name: 'Decrypt and download' }).click()
@@ -59,7 +57,6 @@ const username = Object.keys(users)[Number(process.env.DEMO_USER_INDEX || 0)]
         await waitStatus(page, /verified/)
         await page.screenshot({ path: path.join(out, '04-downloaded.png') })
 
-        // Crypto-shredding deletion.
         const rows = await page.locator('.file_row').count()
         await page.locator('.file_row').first().getByRole('button', { name: /Delete/ }).click()
         await waitStatus(page, /deletion accepted/)

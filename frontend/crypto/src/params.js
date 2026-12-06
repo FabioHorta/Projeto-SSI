@@ -1,13 +1,5 @@
-/*  =====================================================================
- * | file: params.js                                                    | 
- * | module:    crypto                                                  |
- * | author:    alessandra                                              |
- * | license:   GPLv3                                                   |
- * | purpose:   This file states all of the parameters used for crypto- |
- * |            graphy purposes. Disclaimer: Do not make local varia-   |
- * |            bles in any other file. Use these variables.            |
- * ======================================================================
-*/
+// Author: Alessandra. License: GPLv3.
+/* All cryptographic parameters live here: do not define local constants for them in other files. */
 
 // These values are the ones stated in the consolidated decisions document
 
@@ -37,7 +29,6 @@ export const RSA_WRAPPED_KEY_BYTES = 384
 // Files
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export const HEX64_RE = /^[0-9a-f]{64}$/
-export const FILE_ID_LENGTH_BYTES = 16             // UUID v4 or 128 random bits
 export const MAX_PLAINTEXT_BYTES = 10_485_760      // 10 MiB, checked client-side
 export const MAX_CONTENT_BYTES = MAX_PLAINTEXT_BYTES + AES_TAG_LENGTH_BYTES
 export const MAX_METADATA_BYTES = 16_384

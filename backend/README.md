@@ -23,7 +23,7 @@ PostgreSQL and MinIO come from the repository's Compose stack; see
    docker compose ps                    # postgres must be "healthy"
    ```
 
-2. **Prepare a separate backend-only environment** from `backend/.env.example`.
+2. **Prepare a separate backend-only environment** from section 2 of the root [`.env.example`](../.env.example).
    Set `BACKEND_ENV_FILE` to that private file before starting Python, or supply
    explicit process variables. Use `cloud_app` runtime credentials; never select
    the root Docker/admin `.env` as backend configuration. For example:

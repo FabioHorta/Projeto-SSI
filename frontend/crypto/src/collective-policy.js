@@ -1,23 +1,6 @@
-/*  =====================================================================
- * | file: collective-policy.js                                         |
- * | module:    crypto                                                  |
- * | author:    alessandra                                              |
- * | license:   GPLv3                                                   |
- * | purpose:   The closed "collective policy" object of a v2          |
- * |            threshold file and its digest, as decided by Benedita.  |
- * |                                                                    |
- * |                                                                    |
- * |  policy_digest = SHA-256(JCS UTF-8 bytes of the complete policy),  |
- * |  as 64 lowercase hex. The policy holds neither the digest nor any  |
- * |  signature. The owner authenticates it by signing a v2 manifest    |
- * |  that contains policy_id and policy_digest (not done here).        |
- * |  Recipients must be ordered by ascending share_index, because JCS |
- * |  does not reorder arrays. k and n live here because shares from    |
- * |  the library do not carry the threshold.                           |
- * |  Checking that each RSA key belongs to its participant is the      |
- * |  backend's job.                                                    |
- * ======================================================================
-*/
+// Author: Alessandra. License: GPLv3.
+/* Closed "collective policy" object of a v2 threshold file; policy_digest = SHA-256(JCS UTF-8 bytes of the whole policy), 64 lowercase hex. The policy holds no digest or signature: the owner authenticates it by signing a v2 manifest with policy_id and policy_digest (not done here).
+ * Recipients must be in ascending share_index order (JCS does not reorder arrays); k and n live here because library shares do not carry the threshold. Checking that each RSA key belongs to its participant is the backend's job. */
 
 import { canonicalBytes } from './encoding.js'
 import { FormatError } from './errors.js'
@@ -36,8 +19,7 @@ const sameKeys = (obj, keys) => obj !== null && typeof obj === 'object' && !Arra
     && Object.keys(obj).length === keys.length && keys.every((k) => Object.hasOwn(obj, k))
 
 /**
- * Strict check of a collective policy (closed object, ordering, uniqueness,
- * 2 <= k <= n <= 10, owner exactly once).
+ * Strict check of a collective policy (closed object, ordering, uniqueness, 2 <= k <= n <= 10, owner exactly once).
  * @throws {FormatError}
  */
 export function validateCollectivePolicy(policy) {
@@ -100,7 +82,7 @@ export async function computePolicyDigest(policy) {
     return sha256Hex(canonicalBytes(policy))
 }
 
-/** @returns {Promise<boolean>} true if the received policy matches the digest from the trusted manifest */
+/** @returns {Promise<boolean>} true if the policy matches the digest from the trusted manifest */
 export async function verifyPolicyDigest(policy, expectedDigest) {
     if (!isHex64(expectedDigest)) throw new FormatError('invalid policy_digest')
     return (await computePolicyDigest(policy)) === expectedDigest

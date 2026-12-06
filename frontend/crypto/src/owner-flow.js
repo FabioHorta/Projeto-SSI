@@ -1,24 +1,6 @@
-/*  =====================================================================
- * | file: owner-flow.js                                                |
- * | module:    crypto                                                  |
- * | author:    alessandra                                              |
- * | license:   GPLv3                                                   |
- * | purpose:   Glue between the crypto primitives and the owner-only   |
- * |            browser flow (docs/architecture/OWNER-ONLY-CONTRACT.md  |
- * |            and docs/reviews/OWNER-FLOW-INTEGRATION-DESIGN.md):     |
- * |              - registerNewKeyPair   create + register keys         |
- * |              - unlockKeyVault       password -> usable keys        |
- * |              - lockKeyVault         drop the keys held in memory   |
- * |              - prepareOwnerOnlyUpload   file -> the 5 upload parts |
- * |              - openOwnerOnlyDownload    verified bytes back        |
- * |                                                                    |
- * |                                                                    |
- * | No new algorithm: everything here calls files.js, key-vault.js and |
- * | signatures.js. No network access here: registerNewKeyPair only     |
- * | calls the two api callbacks the caller injects (HTTP lives in      |
- * | the frontend API client).                                          |
- * ======================================================================
-*/
+// Author: Alessandra. License: GPLv3.
+/* Glue between crypto primitives and the owner-only browser flow (docs/architecture/OWNER-ONLY-CONTRACT.md, docs/reviews/OWNER-FLOW-INTEGRATION-DESIGN.md): registerNewKeyPair, unlockKeyVault, lockKeyVault, prepareOwnerOnlyUpload, openOwnerOnlyDownload.
+ * No new algorithm (calls files.js, key-vault.js, signatures.js) and no network: registerNewKeyPair only calls the two api callbacks the caller injects. */
 
 import { canonicalize, fromBase64Url, toBase64Url, utf8Decode } from './encoding.js'
 import { AuthenticationError, FormatError } from './errors.js'
@@ -57,10 +39,8 @@ const importEcPublic = (jwk) =>
 // ---- 1. key creation and registration ---------------------------------------------
 
 /*
- * Checks the server's challenge BEFORE signing anything. The association bytes
- * are what we sign, so we decode them and make sure they say exactly what we
- * asked for: our user, our two public keys (not substituted ones), the IDs the
- * server returned in the JSON, and a still-valid expiry.
+ * Checks the server's challenge BEFORE signing: decodes the association bytes (what we sign) and requires our user, our two public keys (not substituted ones),
+ * the IDs the server returned in the JSON, and a still-valid expiry.
  */
 function checkChallenge(challenge, { userId, rsaJwk, signingJwk, now }) {
     if (!challenge || typeof challenge !== 'object') throw new FormatError('invalid challenge response')
@@ -103,22 +83,14 @@ function checkChallenge(challenge, { userId, rsaJwk, signingJwk, now }) {
 }
 
 /**
- * Creates the RSA-OAEP and ECDSA key pairs, stores them (private keys
- * password-encrypted) in the key store, registers the public keys with the
- * server and marks the vault 'registered'.
- *
- * Order matters (OWNER-FLOW-INTEGRATION-DESIGN.md): the vault is persisted
- * BEFORE contacting the server, and the challenge/returned IDs are persisted
- * BEFORE the proof is sent, so a lost response never loses the private keys.
- * If something fails midway the 'staged' vault stays in the store; it is never
- * overwritten or regenerated silently.
+ * Creates the RSA-OAEP and ECDSA key pairs, stores them (private keys password-encrypted), registers the public keys and marks the vault 'registered'.
+ * Order matters (OWNER-FLOW-INTEGRATION-DESIGN.md): vault persisted BEFORE contacting the server, challenge/returned IDs BEFORE the proof is sent, so a lost response never loses the keys; a 'staged' vault left by a midway failure is never silently overwritten or regenerated.
  *
  * @param {object} p
  * @param {string} p.userId    authenticated account UUID (from the session)
  * @param {string} p.password  local vault password (not the SSO password)
  * @param {object} p.store     createIndexedDbKeyStore() / createMemoryKeyStore()
- * @param {object} p.api       injected by the API client, no HTTP in this module:
- *                             { requestKeyChallenge(body), submitKeyProof(body) }
+ * @param {object} p.api       injected by the API client (no HTTP here): { requestKeyChallenge(body), submitKeyProof(body) }
  * @param {() => number} [p.now] clock in ms (tests)
  * @returns {Promise<{userId:string, rsaKeyId:string, signingKeyId:string}>}
  */
@@ -167,10 +139,7 @@ export async function registerNewKeyPair({ userId, password, store, api, now = D
 }
 
 /**
- * Removes a 'staged' vault ONLY if the server was never given key IDs for it
- * (nothing could have been registered). Otherwise the private keys might
- * belong to keys that already exist on the server, so the caller must
- * reconcile instead of discarding.
+ * Removes a 'staged' vault ONLY if the server was never given key IDs for it; otherwise the keys may belong to ones already on the server, so the caller must reconcile.
  * @returns {Promise<boolean>} true if a vault was removed
  */
 export async function discardUnregisteredVault({ userId, store }) {
@@ -192,9 +161,7 @@ export async function hasKeyVault({ userId, store }) {
 }
 
 /*
- * Cheap proof that each private key really belongs to the public JWK stored
- * next to it. Without it, a tampered record could make us wrap new DEKs to a
- * public key the attacker chose.
+ * Cheap proof that each private key belongs to the public JWK stored next to it; otherwise a tampered record could make us wrap new DEKs to an attacker-chosen public key.
  */
 async function checkKeyPairs(rsaPrivate, rsaPublic, signingPrivate, signingPublic) {
     const probe = await files.generateDek()
@@ -212,9 +179,7 @@ async function checkKeyPairs(rsaPrivate, rsaPublic, signingPrivate, signingPubli
 }
 
 /**
- * Unlocks the local vault with the password. The returned object keeps the
- * (non-extractable) private keys in memory only; call vault.lock() on logout
- * or account switch.
+ * Unlocks the local vault with the password. Non-extractable private keys stay in memory only; call vault.lock() on logout or account switch.
  *
  * @throws {AuthenticationError} wrong password, corrupted blob or mismatched keys
  * @throws {FormatError} no vault / malformed record
@@ -264,11 +229,8 @@ export async function unlockKeyVault({ userId, password, store }) {
 }
 
 /**
- * Invalidates an unlocked vault: drops all four key references and clears
- * `registered`, so every later crypto call with it fails. Call it on logout,
- * a 401, an account switch and page teardown, and drop your own reference.
- * This is reference invalidation, not guaranteed zeroisation of JS memory.
- * Safe to call on an already locked vault.
+ * Invalidates an unlocked vault: drops the four key references and clears `registered`, so later crypto calls fail. Call on logout, 401, account switch, page teardown, and drop your reference.
+ * Reference invalidation, not guaranteed zeroisation of JS memory. Safe on an already locked vault.
  * @param {object} vault from unlockKeyVault
  */
 export function lockKeyVault(vault) {
@@ -293,10 +255,7 @@ export async function fileToUploadInput(file) {
 
 /**
  * Encrypts and signs one file for an owner-only upload (format v1).
- *
- * The result must be kept as-is for retries: same ciphertext, nonces,
- * signature and operationId (Idempotency-Key). Encrypting again would create a
- * different upload.
+ * Keep the result as-is for retries (same ciphertext, nonces, signature, operationId/Idempotency-Key): re-encrypting would create a different upload.
  *
  * @param {object} p
  * @param {object} p.vault     from unlockKeyVault (must be registered)
@@ -342,9 +301,8 @@ export async function prepareOwnerOnlyUpload({ vault, bytes, filename, mime }) {
 }
 
 /**
- * Builds the POST /files request (headers + multipart body) from a prepared
- * upload. Safe to call again for each retry: it only re-packages the same bytes.
- * Do not set Content-Type yourself; the browser adds the multipart boundary.
+ * Builds the POST /files request (headers + multipart body) from a prepared upload; safe to repeat per retry (re-packages the same bytes).
+ * Do not set Content-Type: the browser adds the multipart boundary.
  * @returns {{headers: object, body: FormData}}
  */
 export function buildUploadRequest(prepared, { csrfToken }) {
@@ -373,11 +331,8 @@ export function buildUploadRequest(prepared, { csrfToken }) {
 // ---- 4. openOwnerOnlyDownload -------------------------------------------------------
 
 /**
- * Verifies and decrypts a downloaded owner-only file.
- *
- * Checks, in this order, and throws on the first failure (no partial result):
- *   manifest schema, file ID / owner / key references, the three SHA-256
- *   digests, the ECDSA signature, RSA unwrap, then AES-GCM for metadata and content.
+ * Verifies and decrypts a downloaded owner-only file; throws on the first failure (no partial result).
+ * Order: manifest schema, file ID / owner / key references, the three SHA-256 digests, ECDSA signature, RSA unwrap, then AES-GCM for metadata and content.
  *
  * @param {object} p
  * @param {object} p.vault        unlocked, registered vault

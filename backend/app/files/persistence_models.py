@@ -82,14 +82,9 @@ class UploadOperation(Base):
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
-DELETION_STATES = ("KE_DESTRUCTION_PENDING", "CLEANUP_PENDING", "DELETED")
-
-
 class FileDeletion(Base):
-    """Deletion state machine (DEC4): the file is already TOMBSTONED (inaccessible) when this row exists.
-
-    KE_DESTRUCTION_PENDING -> CLEANUP_PENDING ("LIMPEZA_PENDENTE") -> DELETED ("ELIMINADO").
-    """
+    """Deletion state machine (DEC4); the file is already TOMBSTONED (inaccessible) when this row exists.
+    KE_DESTRUCTION_PENDING -> CLEANUP_PENDING ("LIMPEZA_PENDENTE") -> DELETED ("ELIMINADO")."""
 
     __tablename__ = "file_deletions"
     __table_args__ = (

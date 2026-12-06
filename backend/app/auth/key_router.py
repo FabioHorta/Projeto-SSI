@@ -85,11 +85,8 @@ def key_directory_by_name(name: str, loaded=Depends(get_session_context), db=Dep
 
 @router.get("/directory/{user_id}")
 def key_directory(user_id: UUID, loaded=Depends(get_session_context), db=Depends(get_db)):
-    """Active public keys of one account, so an owner can encrypt shares for it.
-
-    Only public keys, their fingerprints and the pseudonym (if any) are returned: no email or name.
-    The fingerprint lets participants compare keys out of band (the server is not blindly trusted).
-    """
+    """Active public keys of one account so an owner can encrypt shares for it; no email or name is returned.
+    Fingerprints let participants compare keys out of band, since the server is not blindly trusted."""
     try:
         user = db.get(User, user_id)
         if user is None or not user.is_active:

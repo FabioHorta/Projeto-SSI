@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import test, { before } from 'node:test'
 import * as shared from '../shared-flow.js'
 import { generateRsaKeyPair, exportRegistrationJwk } from '../crypto/src/key-vault.js'
-import { fromBase64Url, toBase64Url } from '../crypto/src/encoding.js'
+import { canonicalBytes, fromBase64Url, toBase64Url } from '../crypto/src/encoding.js'
+import { sign } from '../crypto/src/signatures.js'
 import { decryptShare } from '../crypto/src/share-envelopes.js'
 import { AuthenticationError } from '../crypto/src/errors.js'
 
@@ -154,4 +155,20 @@ test('approval refuses an open request signed by a key other than the initiator 
 test('approval refuses an unsigned open request', async () => {
     await rejectsWithoutRelease(() => shared.createApproval({ ...approvalArgs,
         request: { signed_request: approvalArgs.request.signed_request } }), /cannot be verified/)
+})
+
+async function resigned(change) {
+    const signed = { ...approvalArgs.request.signed_request, ...change }
+    const signature = toBase64Url(await sign(owner.vault.signingPrivateKey, canonicalBytes(signed)))
+    return { ...approvalArgs, request: { signed_request: signed, signature } }
+}
+
+test('approval refuses a validly signed but expired open request', async () => {
+    await rejectsWithoutRelease(async () => shared.createApproval(
+        await resigned({ expires_at: '2000-01-01T00:00:00+00:00' })), /expired/)
+})
+
+test('approval refuses a validly signed open request for another file or policy', async () => {
+    for (const change of [{ file_id: crypto.randomUUID() }, { policy_digest: 'a'.repeat(64) }])
+        await rejectsWithoutRelease(async () => shared.createApproval(await resigned(change)), /does not match the signed manifest/)
 })

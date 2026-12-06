@@ -23,8 +23,8 @@ from .sharing_models import SharedFile, SharedRecipient
 from .sharing_schemas import SharedUploadPayload
 from .envelopes import EnvelopeProtection, RecipientEnvelope
 from .upload_ports import SharedActivationLease, UploadDependencyUnavailable
+from app.limits import ACTIVATION_LEASE_SECONDS
 
-ACTIVATION_LEASE_SECONDS = 120
 
 
 class SharedUploadError(Exception):

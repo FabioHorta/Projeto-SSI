@@ -1,16 +1,6 @@
-/*  =====================================================================
- * | file: files.js                                                     |
- * | module:    crypto                                                  |
- * | author:    alessandra                                              |
- * | license:   GPLv3                                                   |
- * | purpose:   AES-256-GCM encryption of file content and of the file  |
- * |            metadata (filename + MIME). Every encryption is bound   |
- * |            to its context (file ID, revision, purpose) through the |
- * |            Additional Authenticated Data (AAD), so ciphertext can  |
- * |            not be moved to another file/revision, and metadata can |
- * |            not be passed off as content (or the other way around). |
- * ======================================================================
-*/
+// Author: Alessandra. License: GPLv3.
+/* AES-256-GCM encryption of file content and metadata (filename + MIME). The AAD binds each encryption to file ID, revision and purpose, so ciphertext
+ * cannot move to another file/revision and metadata cannot pass as content (or the reverse). */
 
 import { AES_GCM, AES_KEY_LENGTH_BITS, AES_TAG_LENGTH_BITS, AES_TAG_LENGTH_BYTES,
          NONCE_LENGTH_BYTES, FORMAT_VERSION, MAX_PLAINTEXT_BYTES, UUID_RE,
@@ -18,13 +8,11 @@ import { AES_GCM, AES_KEY_LENGTH_BITS, AES_TAG_LENGTH_BITS, AES_TAG_LENGTH_BYTES
 import { AuthenticationError, FormatError, LimitError, UnsupportedVersionError } from './errors.js'
 import { canonicalBytes, utf8Encode, utf8Decode, toBase64Url, fromBase64Url } from './encoding.js'
 
-// The two things we encrypt under the same DEK. They must never be interchangeable.
+// Content and metadata share one DEK; the AAD purpose keeps them non-interchangeable.
 const PURPOSES = new Set(['content', 'metadata'])
 
 /**
- * Generates a fresh file DEK (Data Encryption Key): AES-256-GCM.
- * extractable = true because the DEK has to be wrapped (RSA) and, later,
- * split (Shamir) -- both need the raw bytes. Never send it unwrapped.
+ * Generates a fresh file DEK (AES-256-GCM). Extractable because it must be wrapped (RSA) and split (Shamir), both needing raw bytes; never send it unwrapped.
  * @returns {Promise<CryptoKey>}
  */
 export const generateDek = () => crypto.subtle.generateKey({name:AES_GCM, length:AES_KEY_LENGTH_BITS}, true, ['encrypt', 'decrypt'])
@@ -32,9 +20,7 @@ export const generateDek = () => crypto.subtle.generateKey({name:AES_GCM, length
 /** Generates a new file ID (UUID v4 string). */
 export const generateFileId = () => crypto.randomUUID()
  
-/* A fresh random 96-bit nonce for EVERY encryption. Reusing a nonce under the
- * same key breaks AES-GCM completely, so the nonce is never chosen by callers.
-*/
+// Fresh random 96-bit nonce for EVERY encryption: reuse under one key breaks AES-GCM, so callers never choose it.
 const randomNonce = () => crypto.getRandomValues(new Uint8Array(NONCE_LENGTH_BYTES))
 
 /**
@@ -59,9 +45,7 @@ export function buildAad(fileId, revision, purpose) {
 
 // ---- internal AES-GCM helpers -------------------------------------------------
  
-/* Encrypts and returns { nonce, ciphertext }, where ciphertext = encrypted bytes || 16-byte tag
- * (this is what Web Crypto returns, and the layout the contract asks for).
-*/
+// Returns { nonce, ciphertext = encrypted bytes || 16-byte tag } (Web Crypto layout, as the contract asks).
 async function seal(dek, plaintext, aad) {
     const nonce = randomNonce()
     const ct = await crypto.subtle.encrypt(
@@ -70,10 +54,7 @@ async function seal(dek, plaintext, aad) {
     return { nonce, ciphertext: new Uint8Array(ct) }
 }
  
-/* Decrypts. Any failure (bad tag, wrong key, wrong AAD) is turned into the
- * same AuthenticationError so callers never see browser-specific messages
- * and never get unauthenticated plaintext.
-*/
+// Any failure (bad tag, key, AAD) becomes one AuthenticationError: no browser-specific messages, no unauthenticated plaintext.
 async function open(dek, nonce, ciphertext, aad) {
     if (!(nonce instanceof Uint8Array) || nonce.length !== NONCE_LENGTH_BYTES)
         throw new FormatError('invalid nonce length')
@@ -118,10 +99,7 @@ export const decryptContent = (dek, nonce, ciphertext, fileId, revision) =>
  
 // ---- file metadata ------------------------------------------------------------
  
-/* Validates {filename, mime}. Used before encrypting AND after decrypting: the
- * server can not see this data, so the client must validate it before display.
- * MIME is only a claim made by the client, never a reliable type detection.
-*/
+// Validates {filename, mime} before encrypting AND after decrypting (the server cannot see it; the client must validate before display). MIME is only a client claim.
 function checkMetadata(m) {
     if (m === null || typeof m !== 'object') throw new FormatError('metadata must be an object')
     const { filename, mime } = m

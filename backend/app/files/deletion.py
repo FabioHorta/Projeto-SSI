@@ -1,19 +1,12 @@
-"""Separate deletion worker (DEC4): destroy the per-file KE, then clean up stored ciphertext.
-
-Runs with the deleter KMS identity and a storage identity allowed to delete objects; neither is
-given to the web runtime. Each step is confirmed before the state advances, so a crash or
-dependency failure leaves the file blocked in its current state and the step is retried.
-
-Before the irreversible step the worker re-checks authorisation and waits until no KE provisioning
-can still be in flight for the file; the cleanup step re-confirms the KE is still absent.
-"""
+"""Deletion worker (DEC4): destroys the per-file KE, then cleans up ciphertext, with identities the web runtime lacks.
+Steps advance only once confirmed (a crash leaves the file blocked and retried); it re-checks authorisation first."""
 
 from app.kms import KmsUnavailable
 from app.storage import StorageUnavailable, StoredObjectMissing
 from .upload_ports import UploadDependencyUnavailable
+from app.limits import PROVISIONING_GRACE_SECONDS
 
 # Longer than the provisioner's 10 s KMS request timeout, so an in-flight create cannot land later.
-PROVISIONING_GRACE_SECONDS = 30
 
 
 class OwnerOnlyAuthorization:
@@ -29,11 +22,8 @@ class OwnerOnlyAuthorization:
 
 
 class CollectiveQuorumAuthorization:
-    """Collective files need the owner plus k-1 signed approvals (DEC4).
-
-    `quorum_verifier(context) -> bool` must re-verify the stored signed request and approvals against
-    the file's signed policy. Until the sharing routes provide it, collective files are never destroyed.
-    """
+    """Collective files need the owner plus k-1 signed approvals (DEC4); `quorum_verifier(context) -> bool` re-verifies them
+    against the signed policy. Without it (until sharing routes provide one) collective files are never destroyed."""
 
     def __init__(self, quorum_verifier=None):
         self.quorum_verifier = quorum_verifier

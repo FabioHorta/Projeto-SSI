@@ -1,7 +1,6 @@
 /**
- * Real-browser check of collective k-of-n opening (R-C) with three separate people/browsers:
- * A (SSO) shares a file 3-of-3 with B (SSO) and C (pseudonymous). Opening must fail with 1 and 2 shares
- * (k-1) and succeed with 3, rebuilding the key only in A's browser.
+ * Real-browser check of collective 3-of-3 opening (R-C): fails with 1 and 2 shares (k-1),
+ * succeeds with 3, rebuilding the key only in A's browser.
  *
  *   INVITATION=<one-time secret> node integration/demo-ui/e2e-collective.cjs <screenshot-dir>
  */
@@ -60,7 +59,6 @@ async function approve(page) {
         const ids = { B: await sharingName(pages.B), C: await sharingName(pages.C) }
         results.participants = 3
 
-        // A shares 3-of-3.
         const A = pages.A
         const plaintext = Buffer.from('Collective secret (synthetic): opens only with all three participants.\n')
         await A.locator('input[aria-label="File to share collectively"]').setInputFiles(

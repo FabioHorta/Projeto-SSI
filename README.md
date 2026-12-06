@@ -71,6 +71,44 @@ Record AI contributions and the corresponding human review in deliverable 5. Nev
 
 The integrated source includes session authentication, browser key-vault registration and unlocking, encrypted owner-only uploads/downloads and signed deletion requests. Sharing supports complete DEK envelopes for direct recipients and Shamir shares with collective opening approvals. Source and automated checks do not establish that the full workflow has passed real-browser end-to-end testing. See the [validation plan](docs/deliverables/04-validation-plan/REPORT.md) for tested requirements, evidence and remaining limitations.
 
+## Requirements
+
+- Docker Desktop (Linux containers) with Compose.
+- Python 3.12 and Node.js 24.
+- Python packages: `python -m venv .venv` then `.venv/Scripts/pip install -r requirements-ci.txt` (Windows) or `.venv/bin/pip install -r requirements-ci.txt` (Linux/macOS).
+- Node packages: `npm ci` in the repository root (lint and crypto gate) and in `frontend/` (tests).
+- Configuration: deployment variables (credentials, endpoints, session timeouts) are documented in [.env.example](.env.example). Tunable times and limits are in one file per side: [backend/app/limits.py](backend/app/limits.py) and [frontend/api/settings.js](frontend/api/settings.js); crypto parameters are in [frontend/crypto/src/params.js](frontend/crypto/src/params.js).
+
+## How to run the application
+
+The complete application (browser app, FastAPI backend, PostgreSQL, MinIO, OpenBao, lifecycle workers and TLS ingress) runs as the isolated file demo. Details: [infra/FILE-DEMO.md](infra/FILE-DEMO.md).
+
+```sh
+docker compose --env-file .env --env-file .env.auth --profile auth up -d --wait   # Authentik (SSO login)
+python infra/file-demo.py prepare             # once: synthetic secrets and TLS certificates
+python infra/file-demo.py up                  # start, unseal OpenBao, migrate the database
+python infra/file-demo.py oidc                # once: demo SSO client and synthetic users
+python infra/file-demo.py status
+```
+
+Open `https://localhost:18443` in a separate browser profile that trusts `secrets/file-demo/tls/ca.pem`. User passwords are in `secrets/file-demo/oidc.json`; a pseudonymous account needs a one-time invitation from `secrets/file-demo/anonymous-invitation.txt`.
+
+Stop with `python infra/file-demo.py down` (keeps data) or remove everything with `python infra/file-demo.py destroy --yes`.
+
+## How to test
+
+| What | Command | Notes |
+| --- | --- | --- |
+| Backend unit and API tests | `cd backend && python -m pytest -q` | Database tests need `TEST_DATABASE_URL` pointing to a disposable PostgreSQL (`*_test` database); without it they fail with "Test database unavailable". |
+| Frontend and browser crypto | `cd frontend && npm test` | Node test runner, no browser needed. |
+| Infrastructure | `python -m unittest discover -s infra -p "test_*.py"` | |
+| Security gates | `python -m unittest discover -s security -p "test_*.py"` | |
+| Lint and crypto contract | `npm run lint` and `npm run check:crypto` | Run in the repository root. |
+| All suites with an evidence report | `python infra/collect-evidence.py` | Writes a dated folder under `docs/deliverables/04-validation-plan/evidence/`. |
+| Real-browser flows | `node integration/demo-ui/e2e-complete.cjs <output-dir>` | Needs the running file demo and Playwright in `.tools/browser-tests`. |
+
+Test results and evidence for each security requirement are in the [validation plan](docs/deliverables/04-validation-plan/REPORT.md).
+
 ## Run your own test environment
 
 Before committing, install the [local secret-scanning hook](security/SECRET-SCANNING.md) in your clone. The hook configuration alone does not activate it automatically.

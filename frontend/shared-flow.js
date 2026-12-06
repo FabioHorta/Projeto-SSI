@@ -1,14 +1,9 @@
 /**
- * Direct and collective sharing for the demo UI, built from the crypto library.
- *
- * Upload:  random DEK → AES-256-GCM content/metadata → Shamir split of the DEK (audited library) →
- *          each share RSA-OAEP-encrypted to one participant → signed policy + signed v2 manifest.
- * Direct: the complete DEK is RSA-OAEP-encrypted separately for each authorized recipient.
- * Open:    the initiator signs a request with a fresh ephemeral RSA key; each approving participant
- *          decrypts only their own share, checks its commitment and re-encrypts it to the ephemeral key;
- *          with k approvals the initiator rebuilds the DEK locally. The server never sees a share or the DEK.
+ * Direct and collective sharing for the demo UI, built on the crypto library.
+ * The DEK is Shamir-split and RSA-OAEP-wrapped per participant; with k approvals it is rebuilt only in the initiator's browser.
  */
 import { canonicalBytes, fromBase64Url, toBase64Url } from './crypto/src/encoding.js'
+import { OPEN_REQUEST_TTL_MS } from './api/settings.js'
 import * as files from './crypto/src/files.js'
 import { sign, verify, sha256Hex, metadataDigest } from './crypto/src/signatures.js'
 import { generateRsaKeyPair, exportRegistrationJwk, wrapDek, unwrapDek } from './crypto/src/key-vault.js'
@@ -143,7 +138,7 @@ export async function createOpenRequest({ vault, meta }) {
         file_id: meta.manifest.file_id, revision: REVISION, policy_digest: meta.manifest.policy_digest,
         initiator_id: vault.ownerId, initiator_signing_key_id: vault.signingKeyId,
         ephemeral_rsa_jwk: await exportRegistrationJwk(ephemeral.publicKey),
-        nonce: randomB64(32), expires_at: expiresIn(4 * 60 * 1000)
+        nonce: randomB64(32), expires_at: expiresIn(OPEN_REQUEST_TTL_MS)
     }
     return { body: { signed_request: signedRequest, signature: await signB64(vault.signingPrivateKey, signedRequest) },
         ephemeralPrivateKey: ephemeral.privateKey }

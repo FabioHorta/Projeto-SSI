@@ -1,23 +1,6 @@
-/*  =====================================================================
- * | file: key-store.js                                                 |
- * | module:    crypto                                                  |
- * | author:    alessandra                                              |
- * | license:   GPLv3                                                   |
- * | purpose:   Local persistence of the user's key vault: the two      |
- * |            password-encrypted private-key blobs, the public JWKs   |
- * |            and the server-assigned key IDs, in IndexedDB (browser) |
- * |            or in memory (tests).                                   |
- * |                                                                    |
- * |                                                                    |
- * | Rules (docs/reviews/OWNER-FLOW-INTEGRATION-DESIGN.md):             |
- * |  - Only ENCRYPTED private keys, public keys and non-secret IDs     |
- * |    are stored. Never the password, never an unlocked key.          |
- * |  - One record per authenticated user (IndexedDB is already scoped  |
- * |    by origin).                                                     |
- * |  - A vault is never silently overwritten: create() fails if one    |
- * |    exists, replace() fails if none exists.                         |
- * ======================================================================
-*/
+// Author: Alessandra. License: GPLv3.
+/* Local persistence of the key vault (password-encrypted private-key blobs, public JWKs, server-assigned key IDs) in IndexedDB or memory (tests).
+ * Rules (docs/reviews/OWNER-FLOW-INTEGRATION-DESIGN.md): only ENCRYPTED private keys, public keys and non-secret IDs, never password or unlocked key; one record per user (IndexedDB is origin-scoped); never silently overwrite (create() fails if one exists, replace() if none). */
 
 import { FormatError } from './errors.js'
 import { UUID_RE } from './params.js'
@@ -36,21 +19,15 @@ const RECORD_FIELDS = [
     'rsa_key_id', 'signing_key_id', 'challenge_id'
 ]
 
-// Anonymous accounts also keep their server-generated pseudonym in the record: without it the
-// user could not request a login challenge again. Absent (or null) for non-anonymous vaults.
+// Anonymous accounts keep their server-generated pseudonym: without it they could not request a login challenge again. Absent/null otherwise.
 const PSEUDONYM_RE = /^anon-[A-Za-z0-9_-]{1,59}$/
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const isUuid = (v) => typeof v === 'string' && UUID_RE.test(v)
 
 /**
- * Validates the shape of a vault record. It does not (and cannot) check the
- * cryptography: unlockKeyVault does that.
- *
- * phase 'staged':     keys exist locally; key IDs / challenge_id are either all
- *                     null (server not contacted yet) or filled in while the
- *                     registration is in flight.
- * phase 'registered': both server key IDs are known.
+ * Validates the shape of a vault record, not its cryptography (unlockKeyVault does that).
+ * phase 'staged': keys exist locally; key IDs / challenge_id are all null (server not contacted) or filled while registration is in flight. 'registered': both server key IDs known.
  * @returns {object} the same record
  * @throws {FormatError}
  */
@@ -84,10 +61,7 @@ export function validateVaultRecord(r) {
 
 const clone = (v) => structuredClone(v)
 
-/**
- * In-memory store with the same contract as the IndexedDB one. Meant for tests
- * and for non-browser callers.
- */
+/** In-memory store with the same contract as the IndexedDB one, for tests and non-browser callers. */
 export function createMemoryKeyStore() {
     const map = new Map()
     return {
@@ -138,11 +112,8 @@ function openDatabase(indexedDB) {
 }
 
 /**
- * IndexedDB-backed store. `indexedDB` is injectable only so it can be tested
- * outside a browser; in the app just call createIndexedDbKeyStore().
- *
- * create() and replace() each run in ONE readwrite transaction, so the
- * "never overwrite" rules cannot race with another tab.
+ * IndexedDB-backed store; `indexedDB` is injectable only for tests outside a browser.
+ * create() and replace() each run in ONE readwrite transaction, so the "never overwrite" rules cannot race with another tab.
  */
 export function createIndexedDbKeyStore(indexedDB = globalThis.indexedDB) {
     if (!indexedDB) throw new FormatError('IndexedDB is not available in this context')

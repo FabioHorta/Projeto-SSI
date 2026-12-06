@@ -11,6 +11,7 @@ Deliverable 4 cites the files below. All data is synthetic.
 | [2026-12-01-final-demo](2026-12-01-final-demo/) | Final browser run (started 22:02 UTC); canonical source for the browser results (`results.json`, `controls-results.json`) | See below |
 | [2026-12-01-supabase-checkpoints.md](2026-12-01-supabase-checkpoints.md) | Supabase insert-only checkpoint permissions | — |
 | [2026-12-03](2026-12-03/) | Final automated collection (backend, infra, security, frontend, quality gate) | [INDEX.md](2026-12-03/INDEX.md) |
+| [2026-12-06-at20-ephemeral](2026-12-06-at20-ephemeral/) | AT-20 ephemeral-key substitution, live browser and unit tests | [INDEX.md](2026-12-06-at20-ephemeral/INDEX.md) |
 
 ## The two browser runs of 2026-12-01
 

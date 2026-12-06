@@ -1,25 +1,7 @@
-/*  =====================================================================
- * | file: sharing.js                                                   |
- * | module:    crypto                                                  |
- * | author:    alessandra                                              |
- * | license:   GPLv3                                                   |
- * | purpose:   Threshold sharing of the file DEK with Shamir's secret  |
- * |            sharing: split into n shares, any k of them (k <= r)    |
- * |            recover it, fewer than k reveal nothing.                |
- * |                                                                    |
- * |    This is just an isolated PROOF OF CONCEPT (phase 2). It's a     |
- * |    small own implementation over GF(2^8) so the interface and the  |
- * |    tests can exist now. The team rule is "reviewed library, no     |
- * |    custom primitives": production uses shamir-library.js; this    |
- * |    module remains an isolated teaching implementation.            |
- * |                                                                    |
- * | Limits that Shamir does NOT solve (see review point R02):          |
- * |  - A share is not verifiable here. A wrong/malicious share gives   |
- * |    a wrong DEK silently; the AES-GCM tag failing later is what     |
- * |    detects it.                                                     |
- * |  - Who may request/delete is application policy, not Shamir.       |
- * ======================================================================
-*/
+// Author: Alessandra. License: GPLv3.
+/* Threshold sharing of the file DEK with Shamir's scheme: n shares, any k (k <= r) recover it, fewer reveal nothing.
+ * Isolated PROOF OF CONCEPT (phase 2): own GF(2^8) implementation so interface and tests exist; team rule is "reviewed library, no custom primitives", so production uses shamir-library.js.
+ * Shamir does NOT solve (review point R02): a wrong/malicious share silently gives a wrong DEK, only the later AES-GCM tag failure detects it; who may request/delete is application policy. */
 
 import {
     AES_GCM, AES_KEY_LENGTH_BITS, DEK_LENGTH_BYTES,
@@ -29,8 +11,7 @@ import { FormatError, UnsupportedVersionError } from './errors.js'
 import { validateSharingParams } from './sharing-params.js'
 
 // ---- GF(2^8) arithmetic (AES polynomial x^8+x^4+x^3+x+1 = 0x11b) --------------
-// Addition and subtraction are both XOR. Multiplication uses log/exp tables
-// with generator 3.
+// Add/subtract are XOR; multiply uses log/exp tables with generator 3.
 
 const EXP = new Uint8Array(512)
 const LOG = new Uint8Array(256)
@@ -54,10 +35,7 @@ const gfDiv = (a, b) => {
 
 // ---- Shamir over bytes ------------------------------------------------------------
 /* Share layout (bytes): [ version | threshold k | x | y_0 ... y_(len-1) ]
- * x is 1..n (never 0, because the secret lives at x = 0). The threshold is
- * stored inside the share so combineShares can refuse r < k instead of
- * returning garbage.
-*/
+ * x is 1..n (never 0: the secret lives at x = 0). k is stored in the share so combineShares can refuse r < k instead of returning garbage. */
 
 /**
  * Splits a secret into n shares, any k recover it.
@@ -97,8 +75,7 @@ export function splitSecret(secret, k, n) {
 }
 
 /**
- * Recovers the secret from at least k shares (r >= k).
- * Only the first k shares are used; extra ones are ignored.
+ * Recovers the secret from r >= k shares; only the first k are used.
  * @param {Uint8Array[]} shares
  * @returns {Uint8Array}
  * @throws {FormatError} too few shares, duplicate indices or incompatible/malformed headers
@@ -159,8 +136,7 @@ export async function splitDek(dek, k, n) {
 }
 
 /**
- * Rebuilds a DEK from shares. A wrong share does NOT fail here: it yields a
- * different key and decryption fails later with AuthenticationError.
+ * Rebuilds a DEK from shares. A wrong share does NOT fail here: it yields a different key and decryption fails later with AuthenticationError.
  * @returns {Promise<CryptoKey>}
  */
 export async function combineDek(shares) {

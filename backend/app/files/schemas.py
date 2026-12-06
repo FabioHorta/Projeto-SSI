@@ -1,9 +1,5 @@
-"""Normative Pydantic schemas for the version 1 owner-only file contract.
-
-The multipart parser must enforce the total request limit while streaming.  These
-models validate the already bounded parts and deliberately leave signature and
-JCS verification to the cryptographic integration layer.
-"""
+"""Normative Pydantic schemas for the v1 owner-only file contract, validating already size-bounded multipart parts.
+Signature and JCS verification are deliberately left to the crypto integration layer."""
 
 from __future__ import annotations
 
@@ -24,19 +20,23 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+from app.limits import (
+    PLAINTEXT_FILE_MAX_BYTES as PLAINTEXT_FILE_MAX_BYTES,
+    ENCRYPTED_METADATA_MAX_BYTES as ENCRYPTED_METADATA_MAX_BYTES,
+    MANIFEST_MAX_BYTES as MANIFEST_MAX_BYTES,
+    TOTAL_REQUEST_MAX_BYTES as TOTAL_REQUEST_MAX_BYTES,
+    FILE_PAGE_DEFAULT_LIMIT as FILE_PAGE_DEFAULT_LIMIT,
+    FILE_PAGE_MAX_LIMIT as FILE_PAGE_MAX_LIMIT,
+)
 
 FORMAT_VERSION = 1
 INITIAL_REVISION = 1
-PLAINTEXT_FILE_MAX_BYTES = 10 * 1024 * 1024
 CONTENT_MIN_BYTES = 16  # AES-GCM tag; an empty plaintext is permitted.
 CONTENT_MAX_BYTES = PLAINTEXT_FILE_MAX_BYTES + 16
-ENCRYPTED_METADATA_MAX_BYTES = 16 * 1024
-MANIFEST_MAX_BYTES = 32 * 1024
 SIGNATURE_ENCODED_LENGTH = 86
 SIGNATURE_DECODED_LENGTH = 64
 WRAPPED_KEY_ENCODED_LENGTH = 512
 WRAPPED_KEY_DECODED_LENGTH = 384
-TOTAL_REQUEST_MAX_BYTES = 12 * 1024 * 1024
 
 EXPECTED_MULTIPART_PARTS = frozenset(
     {"content", "encrypted_metadata", "manifest", "signature", "wrapped_key"}
@@ -179,10 +179,7 @@ class OwnerOnlyManifest(WireModel):
 
 class OwnerOnlyUploadParts(WireModel):
     """Validated values after bounded multipart parsing.
-
-    Digest, signature, registered-key and KMS checks remain mandatory before a
-    router may activate the file.
-    """
+    Digest, signature, registered-key and KMS checks stay mandatory before a router may activate the file."""
 
     content: bytes = Field(min_length=CONTENT_MIN_BYTES, max_length=CONTENT_MAX_BYTES)
     encrypted_metadata: EncryptedMetadataEnvelope
@@ -270,8 +267,6 @@ class FileRef(WireModel):
     sharing_mode: Literal["owner_only"]
 
 
-FILE_PAGE_DEFAULT_LIMIT = 50
-FILE_PAGE_MAX_LIMIT = 100
 FILE_CURSOR_MAX_LENGTH = 128
 
 

@@ -5,8 +5,7 @@ import { checkManifest, sign } from './signatures.js'
 import { FormatError } from './errors.js'
 
 /**
- * Builds the detached owner signature accepted by POST /files/{id}/deletion.
- * The manifest must be the verified owner-only manifest for the current file.
+ * Builds the detached owner signature for POST /files/{id}/deletion; the manifest must be the verified owner-only manifest of the current file.
  */
 export async function createOwnerDeletionAuthorization({
     manifest,
@@ -17,14 +16,13 @@ export async function createOwnerDeletionAuthorization({
 }) {
     if (!manifest || manifest.owner_id !== ownerId || !signingKeyId || !signingPrivateKey)
         throw new FormatError('verified manifest, owner and signing key are required')
-    // The backend schema (OwnerDeletionRequest) only accepts canonical lowercase UUIDs.
+    // Backend schema (OwnerDeletionRequest) only accepts canonical lowercase UUIDs.
     if (!UUID_RE.test(ownerId) || !UUID_RE.test(signingKeyId))
         throw new FormatError('owner and signing key IDs must be lowercase UUIDs')
     if (!Number.isSafeInteger(now)) throw new FormatError('invalid clock value')
 
     const checkedManifest = checkManifest(manifest)
-    // Must be byte-identical to the backend's stored canonical manifest (RFC 8785), because the
-    // server hashes those stored bytes and compares with file_manifest_sha256.
+    // Must be byte-identical to the backend's stored canonical manifest (RFC 8785): the server hashes those bytes and compares with file_manifest_sha256.
     const manifestBytes = canonicalBytes(checkedManifest)
     const digest = new Uint8Array(await crypto.subtle.digest(SHA_256, manifestBytes))
     // Whole seconds, UTC, '+00:00' suffix: the exact format the backend re-serialises and compares.

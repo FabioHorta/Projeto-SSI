@@ -1,9 +1,5 @@
-"""Separate KE provisioning worker: prepares the per-file Transit key for verified pending uploads.
-
-It runs with the provisioner KMS identity only, never the web runtime identity. It never marks
-a file ACTIVE: the browser's retry of the same upload performs wrapping, storage and the audited
-activation. Keys are only created for PENDING, non-tombstoned files with a live lease.
-"""
+"""KE provisioning worker (provisioner KMS identity only): creates Transit keys for PENDING, live-lease, non-tombstoned files.
+It never activates a file; the browser's retry does wrapping, storage and audited activation."""
 
 from app.kms import KmsUnavailable
 from .upload_ports import UploadDependencyUnavailable

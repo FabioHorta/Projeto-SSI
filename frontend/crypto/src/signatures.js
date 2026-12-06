@@ -1,17 +1,6 @@
-/*  =====================================================================
- * | file: signatures.js                                                |
- * | module:    crypto                                                  |
- * | author:    alessandra                                              |
- * | license:   GPLv3                                                   |
- * | purpose:   ECDSA P-256 signing/verification of the owner-only      |
- * |            manifest, SHA-256 digest helpers and the manifest       |
- * |            builder. The signature is EXTERNAL to the manifest and  |
- * |            covers its canonical JSON bytes (RFC 8785 subset).      |
- * |            Web Crypto already returns the raw 64-byte r||s, which  |
- * |            is the transport format; DER conversion (if the backend |
- * |            needs it) is the backend's explicit job.                |
- * ======================================================================
-*/
+// Author: Alessandra. License: GPLv3.
+/* ECDSA P-256 signing/verification of the owner-only manifest, SHA-256 digest helpers and the manifest builder. The signature is EXTERNAL to the manifest and covers its canonical JSON bytes (RFC 8785 subset).
+ * Web Crypto returns raw 64-byte r||s, which is the transport format; any DER conversion is the backend's explicit job. */
 
 import {
     ECDSA, ECDSA_CURVE, ECDSA_SIGNATURE_LENGTH_BYTES, SHA_256,
@@ -21,9 +10,7 @@ import { AuthenticationError, FormatError } from './errors.js'
 import { canonicalBytes, canonicalize, toBase64Url, fromBase64Url, toHex } from './encoding.js'
  
 /**
- * Generates an ECDSA P-256 signing key pair.
- * The private key is extractable only so key-vault.js can export it
- * (encrypted) for local storage.
+ * Generates an ECDSA P-256 signing key pair; the private key is extractable only so key-vault.js can export it (encrypted).
  * @returns {Promise<CryptoKeyPair>}
  */
 export const generateSigningKeyPair = () =>
@@ -39,10 +26,7 @@ export const sha256 = async (bytes) =>
 export const sha256Hex = async (bytes) => toHex(await sha256(bytes))
  
 /* Digest coverage defined by the contract (do not change without the team):
- *  - content:      binary ciphertext || tag
- *  - metadata:     canonical JSON bytes of the transmitted metadata envelope
- *  - wrapped key:  decoded RSA ciphertext bytes (384 bytes)
-*/
+ * content = ciphertext || tag (binary); metadata = canonical JSON bytes of the transmitted envelope; wrapped key = decoded RSA ciphertext (384 bytes). */
 export const contentDigest = (ciphertext) => sha256Hex(ciphertext)
 export const metadataDigest = (envelope) => sha256Hex(canonicalBytes(envelope))
 export const wrappedKeyDigest = (wrappedKey) => sha256Hex(wrappedKey)
@@ -78,7 +62,7 @@ export async function verify(publicKey, bytes, signature) {
  
 // ---- manifest -------------------------------------------------------------------
  
-// Exactly these fields, nothing else (unknown fields are rejected)
+// Exactly these fields; unknown fields are rejected
 const MANIFEST_FIELDS = [
     'format_version', 'file_id', 'revision', 'sharing_mode', 'owner_id',
     'encryption_algorithm', 'content_nonce', 'metadata_nonce',
@@ -103,8 +87,7 @@ function checkId(s, name) {
 }
  
 /**
- * Validates a manifest (owner-only, v1) and returns a clean copy.
- * Used before signing and before verifying, so a malformed manifest is never signed.
+ * Validates a manifest (owner-only, v1) and returns a clean copy; run before signing and verifying so a malformed manifest is never signed.
  * UUID references, revision and algorithm match the accepted owner-only backend contract.
  * @param {object} m
  * @returns {object}
@@ -184,9 +167,7 @@ export async function signManifest(privateKey, manifest) {
 }
  
 /**
- * Verifies a manifest signature.
- * The public key MUST come from the trusted registration history for
- * manifest.signing_key_id, never from the same message being verified.
+ * Verifies a manifest signature. The public key MUST come from the trusted registration history for manifest.signing_key_id, never from the message being verified.
  * @returns {Promise<true>}
  * @throws {AuthenticationError} if the signature does not match
  * @throws {FormatError} if the manifest or the signature encoding is malformed

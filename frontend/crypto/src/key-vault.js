@@ -1,17 +1,6 @@
-/*  =====================================================================
- * | file: key-vault.js                                                 |
- * | module:    crypto                                                  |
- * | author:    alessandra                                              |
- * | license:   GPLv3                                                   |
- * | purpose:   Key lifecycle in the browser: RSA-OAEP key pair (to     |
- * |            wrap file DEKs), wrapping/unwrapping of DEKs, public    |
- * |            key export/fingerprints, and password-protected export  |
- * |            of private keys (PBKDF2 -> AES-GCM) so they can be      |
- * |            stored at rest. Persisting the blob (IndexedDB) is done |
- * |            by the caller: it is not available outside a browser.   |
- * |            Use a DIFFERENT password for key unlock than for login. |
- * ======================================================================
-*/
+// Author: Alessandra. License: GPLv3.
+/* Browser key lifecycle: RSA-OAEP pair (wraps file DEKs), DEK wrap/unwrap, public key export/fingerprints, password-protected private-key export (PBKDF2 -> AES-GCM) for storage at rest.
+ * Persisting the blob (IndexedDB) is the caller's job. Use a DIFFERENT password for key unlock than for login. */
 
 import {
     AES_GCM, AES_KEY_LENGTH_BITS, AES_TAG_LENGTH_BITS, AES_TAG_LENGTH_BYTES,
@@ -28,8 +17,7 @@ const KEY_TYPES = new Set(['rsa', 'ecdsa'])
 // ---- RSA-OAEP key pair (DEK wrapping) -----------------------------------------
  
 /**
- * Generates the RSA-OAEP 3072 / SHA-256 key pair.
- * extractable = true only so the private key can be exported (encrypted) below.
+ * Generates the RSA-OAEP 3072 / SHA-256 key pair; extractable only so the private key can be exported (encrypted) below.
  * @returns {Promise<CryptoKeyPair>}
  */
 export const generateRsaKeyPair = () =>
@@ -41,7 +29,7 @@ export const generateRsaKeyPair = () =>
     }, true, ['wrapKey', 'unwrapKey', 'encrypt', 'decrypt'])
 
 /**
- * Wraps (encrypts) the file DEK with the owner's RSA public key.
+ * Wraps the file DEK with the owner's RSA public key.
  * @param {CryptoKey} dek  must be extractable (files.js generateDek is)
  * @param {CryptoKey} rsaPublicKey
  * @returns {Promise<Uint8Array>} 384 bytes
@@ -95,7 +83,7 @@ export async function exportRegistrationJwk(publicKey) {
     throw new FormatError('unsupported registration key')
 }
  
-// algorithm parameters needed to import a key of each type
+// algorithm parameters to import each key type
 const importParams = (keyType) => {
     if (keyType === 'rsa') return { name: RSA_OAEP, hash: SHA_256 }
     if (keyType === 'ecdsa') return { name: ECDSA, namedCurve: ECDSA_CURVE }
@@ -103,9 +91,7 @@ const importParams = (keyType) => {
 }
 
 /**
- * Imports a public key received as base64url SPKI.
- * Remember: a submitted key proves nothing about identity. The caller has to
- * get it from the trusted registration history.
+ * Imports a base64url SPKI public key. A submitted key proves nothing about identity: the caller must get it from the trusted registration history.
  * @param {string} spkiB64
  * @param {'rsa'|'ecdsa'} keyType
  * @returns {Promise<CryptoKey>}
@@ -131,10 +117,7 @@ export async function keyFingerprint(publicKey) {
 
 // ---- password-protected private keys ------------------------------------------
  
-/* Derives the AES key that protects the private key from the password.
- * No implicit Unicode normalisation is applied (same rule as the rest of the module):
- * the UI must always pass the password in the same form.
-*/
+// Derives the AES key protecting the private key from the password. No implicit Unicode normalisation (same rule module-wide): the UI must always pass the password in the same form.
 async function deriveWrappingKey(password, salt) {
     if (typeof password !== 'string' || password.length === 0) throw new FormatError('password required')
  
@@ -147,7 +130,7 @@ async function deriveWrappingKey(password, salt) {
         ['encrypt', 'decrypt'])
 }
 
-// AAD of the blob: ties it to its purpose and key type
+// AAD of the blob: ties it to its purpose and key type.
 const blobAad = (keyType) =>
     canonicalBytes({ format_version: FORMAT_VERSION, purpose: 'private-key', key_type: keyType })
 
@@ -182,7 +165,7 @@ export async function exportPrivateKeyEncrypted(privateKey, password, keyType) {
 }
 
 /**
- * Decrypts and imports a private key blob. The imported key is NOT extractable.
+ * Decrypts and imports a private key blob; the imported key is NOT extractable.
  * @param {object} blob result of exportPrivateKeyEncrypted
  * @param {string} password
  * @returns {Promise<CryptoKey>}

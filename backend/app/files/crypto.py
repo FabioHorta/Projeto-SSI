@@ -35,11 +35,8 @@ class RegisteredUploadCrypto:
         self.verify_signed(owner_id, parts.manifest, canonical, parts.signature, wrapper, content=parts.content)
 
     def verify_signed(self, owner_id, m, canonical, signature, wrapper, *, content=None):
-        """Verify the signed manifest against trusted keys and every artifact being released.
-
-        `content` is None when the caller does not release ciphertext; its digest is then
-        checked by the reader that does (GET content and the browser), not skipped silently.
-        """
+        """Verify the signed manifest against trusted keys and every released artifact.
+        `content` None: no ciphertext released; its digest is then checked by the reader (GET content, browser)."""
         try:
             if (
                 m.owner_id != owner_id

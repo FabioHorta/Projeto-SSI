@@ -212,7 +212,7 @@ For assumptions, objectives and residual risks, see Deliverable 2 section 5. For
 | AT-17 | SR-04/SR-22 | M-03/M-06 · T03/T11 | An IdP session without the vault password opens no file. |
 | AT-18 | SR-04 | M-03 · T03 | Wrong or missing vault password recovers no key; the loss is reported, not bypassed. |
 | AT-19 | SR-14/SR-24 | M-07/M-11 · T15/T17 | Auditor view exposes no filename, IP or civil identity; ordinary users denied. |
-| AT-20 | SR-02/SR-04/SR-20 | M-02/M-03/M-04 · T05/T07/T21 | Registration variant: unregistered or substituted key refused. Ephemeral-key swap refused: participants verify the initiator signature before forwarding a share (unit tests, 2026-12-06; not yet in a live browser run). Directory substitution (no fingerprint check) remains. |
+| AT-20 | SR-02/SR-04/SR-20 | M-02/M-03/M-04 · T05/T07/T21 | Registration variant: unregistered or substituted key refused. Ephemeral-key swap refused: participants verify the initiator signature before forwarding a share ([live browser run and unit tests, 2026-12-06](evidence/2026-12-06-at20-ephemeral/INDEX.md)). Directory substitution (no fingerprint check) remains. |
 | AT-21 | SR-08/SR-09/SR-18 | M-05/M-08 · T09/T17/T26 | Web role cannot advance a deletion; stale approvals invalidated; owner signature verified at request time, not re-verified by the worker (residual risk, Deliverable 2). |
 | AT-22 | SR-09 | M-05 · T09/T10 | Accepted limit: material released before deletion is outside the guarantee; no response bodies logged. |
 | AT-23 | SR-04/SR-06 | M-03/M-11 · T03/T18 | Vault encrypted at rest, keys cleared on logout/expiry; PBKDF2 cost on real devices not yet measured. |

@@ -55,11 +55,8 @@ def record_audit_event(
     request_id: str | None = None,
     commit: bool = True,
 ) -> AuditLog:
-    """Append one event using the current model fields and provisional hash format.
-
-    This simple serialization and advisory-lock strategy is not the final chain
-    contract. Replace it when the team's audit format and verification rules are set.
-    """
+    """Append one event with a provisional hash format and advisory lock, not the final chain contract.
+    Replace once the team's audit format and verification rules are set."""
     event_timestamp = datetime.now(timezone.utc)
     db.execute(
         text("SELECT pg_advisory_xact_lock(:lock_id)"),
