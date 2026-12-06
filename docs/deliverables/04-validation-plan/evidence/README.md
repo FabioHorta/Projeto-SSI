@@ -18,6 +18,7 @@ Deliverable 4 cites the files below. All data is synthetic.
 | [2026-12-06-t23-tls-exposure.txt](2026-12-06-t23-tls-exposure.txt) | T23 on the live demo stack: TLS peer checks, loopback-only listeners, spoofed forwarding headers, 10/10 | — |
 | [2026-12-06-t18-csp-headers.txt](2026-12-06-t18-csp-headers.txt) | T18 CSP and security headers captured from the live ingress | — |
 | [2026-12-06-openbao-custody-ceremony.txt](2026-12-06-openbao-custody-ceremony.txt) | OpenBao share custody split across three people; 1 share sealed, 2 pairs unsealed, local shares deleted | — |
+| [2026-12-06-t16-alert-delivery.txt](2026-12-06-t16-alert-delivery.txt) | T16 alert and recovery notice delivered to the team's Discord channel; alert only on state change | — |
 | [2026-12-06-hardening.md](2026-12-06-hardening.md) | Hardening results and dual checkpoint follow-up, including local MinIO WORM validation | — |
 
 ## The two browser runs of 2026-12-01

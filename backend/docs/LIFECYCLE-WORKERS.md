@@ -104,6 +104,12 @@ read-only access to the publisher state and the audit database. Do not mount eit
 into the web application. Each process writes `health.json` beside its `AUDIT_JOB_STATE`, so use
 different directories.
 
+Optional: `AUDIT_ALERT_WEBHOOK_FILE` is the absolute path of a protected file, outside Git, holding an
+HTTPS webhook URL (for example a Discord channel webhook). When set, each health-state change (OK to
+problem, and back) posts one short message with the mode, time and the sanitised problem text. A repeated
+failure sends nothing new, and a delivery failure is recorded as `alert_delivery` in `health.json`
+without stopping the job. The URL is a credential: anyone holding it can post to the channel.
+
 Both processes require `AUDIT_JOB_STATE`, `AUDIT_CHAIN_ID`, `AUDIT_DATABASE_URL`,
 `AUDIT_MINIO_ENDPOINT`, `AUDIT_MINIO_BUCKET`, `AUDIT_MINIO_CA_FILE`,
 `AUDIT_SUPABASE_URL`, `AUDIT_SUPABASE_BUCKET`, and `AUDIT_SUPABASE_PUBLISHABLE_KEY`.

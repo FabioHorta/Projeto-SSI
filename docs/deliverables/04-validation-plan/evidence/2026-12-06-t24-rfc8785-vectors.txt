@@ -1,0 +1,13 @@
+PASS rfc-3.2.2-string-and-literals: browser and backend produce identical bytes (66 B)
+PASS rfc-3.2.3-sorting: browser and backend produce identical bytes (180 B)
+PASS project-integers-and-nesting: browser and backend produce identical bytes (48 B)
+PASS rfc-3.2.2: output equals the RFC's expected canonical text byte for byte
+PASS rfc-3.2.3: properties sorted by UTF-16 code units in the RFC order
+PASS browser profile refuses float
+PASS browser profile refuses rfc_float_array
+PASS browser profile refuses lone_surrogate
+PASS browser profile refuses sparse
+PASS backend refuses a lone surrogate
+PASS backend refuses duplicate JSON fields in signed data
+
+T24 RESULT: 11/11 checks passed

@@ -64,5 +64,22 @@ PASS T19 minio unavailable during activation: no false success (202)
 PASS T19 activation commit lost after the object write: no false success (202, file 503)
 PASS T19 after recovery the same retry activates exactly once (201, then the same result)
 PASS T19 the activated object is byte-identical to the original ciphertext
+PASS T02 untampered content opens with the signed context
+PASS T02 stored object with a flipped first byte releases no plaintext (503)
+PASS T02 stored object with a flipped middle byte releases no plaintext (503)
+PASS T02 stored object with a flipped GCM tag releases no plaintext (503)
+PASS T02 decryption with another nonce fails
+PASS T02 decryption with AAD for another file fails
+PASS T02 decryption with AAD for revision 2 fails
+PASS T02 decryption with AAD with purpose metadata fails
+PASS T04 setup: a conflicting stored object makes the upload FAILED (503)
+PASS T04 failed file: another user, an anonymous client and the owner's file routes all get no file
+PASS T13 shared-file listing during an audit outage does not succeed (503)
+PASS T13 key registration during an audit outage does not succeed (503)
+PASS T13 logout during an audit outage does not succeed (503)
+PASS T25 the other producers' failures are retained in the journal and suspend operations
+PASS T25 explicit recovery records every retained event (1) and resumes service
+PASS T13 the logout that failed during the outage did not end the session
+PASS T01 full database dump (86444 B) contains no filename, plaintext or DEK
 
-E2E RESULT: 62/62 checks passed
+E2E RESULT: 79/79 checks passed

@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import time
+import urllib.request
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -105,6 +106,33 @@ def write_health(status):
     os.replace(temporary, path)
 
 
+def previous_ok():
+    try:
+        return json.loads(health_file().read_text()).get('ok')
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def send_alert(status, previous):
+    """Notify a human channel when the health state changes; never raise, never send credentials."""
+    variable = os.environ.get('AUDIT_ALERT_WEBHOOK_FILE')
+    if not variable or status['ok'] == previous:
+        return None
+    try:
+        url = Path(variable).read_text(encoding='utf-8').strip()
+        if not url.startswith('https://'):
+            return 'invalid-webhook'
+        text = (f"[SSI audit {status['mode']}] RECOVERED at {status['checked_at']}" if status['ok'] else
+                f"[SSI audit {status['mode']}] ALERT at {status['checked_at']}: {status.get('problem', 'unknown')}")
+        request = urllib.request.Request(url, data=json.dumps({'content': text[:1900]}).encode(),
+                                         headers={'Content-Type': 'application/json',
+                                                  'User-Agent': 'ssi-audit-monitor'}, method='POST')
+        with urllib.request.urlopen(request, timeout=10) as response:
+            return 'sent' if response.status in (200, 204) else f'http-{response.status}'
+    except Exception as error:  # alert delivery must not stop monitoring; expose only the class
+        return type(error).__name__
+
+
 def healthcheck(now=None):
     try:
         status = json.loads(health_file().read_text())
@@ -153,6 +181,9 @@ def main(argv=None):
             # Dependency exceptions can embed credentials and endpoints; expose only the class.
             status = {'ok': False, 'problem': type(error).__name__}
         status.update(mode=args.mode, checked_at=datetime.now(timezone.utc).isoformat())
+        delivery = send_alert(status, previous_ok())
+        if delivery:
+            status['alert_delivery'] = delivery
         write_health(status)
         print(json.dumps(status), flush=True)
         if args.once:

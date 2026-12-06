@@ -84,3 +84,46 @@ def test_absent_or_failing_monitor_raises_the_healthcheck_alert(tmp_path, age, o
 
 def test_missing_heartbeat_file_raises_the_healthcheck_alert(tmp_path):
     assert run_healthcheck(tmp_path, None) == 1
+
+
+def load_job():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('checkpoint_job', BACKEND / 'scripts' / 'run_audit_checkpoint_job.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class Response:
+    status = 204
+    def __enter__(self):
+        return self
+    def __exit__(self, *exc):
+        return False
+
+
+def test_alert_is_sent_only_when_the_health_state_changes(tmp_path, monkeypatch):
+    job = load_job()
+    hook = tmp_path / 'webhook.txt'
+    hook.write_text('https://alerts.invalid/hook')
+    monkeypatch.setenv('AUDIT_ALERT_WEBHOOK_FILE', str(hook))
+    sent = []
+    monkeypatch.setattr(job.urllib.request, 'urlopen',
+                        lambda request, timeout: sent.append(json.loads(request.data)['content']) or Response())
+    failing = {'ok': False, 'problem': 'Checkpoint is stale.', 'mode': 'monitor', 'checked_at': 'T1'}
+    assert job.send_alert(failing, previous=True) == 'sent'
+    assert job.send_alert(failing, previous=False) is None          # still failing: no repeat
+    assert job.send_alert({**failing, 'ok': True}, previous=False) == 'sent'
+    assert 'ALERT' in sent[0] and 'stale' in sent[0] and 'RECOVERED' in sent[1] and len(sent) == 2
+
+
+def test_alert_delivery_failure_never_stops_monitoring(tmp_path, monkeypatch):
+    job = load_job()
+    hook = tmp_path / 'webhook.txt'
+    hook.write_text('https://alerts.invalid/hook')
+    monkeypatch.setenv('AUDIT_ALERT_WEBHOOK_FILE', str(hook))
+    monkeypatch.setattr(job.urllib.request, 'urlopen', lambda *a, **k: (_ for _ in ()).throw(OSError('down')))
+    status = {'ok': False, 'problem': 'x', 'mode': 'monitor', 'checked_at': 'T1'}
+    assert job.send_alert(status, previous=True) == 'OSError'
+    hook.write_text('http://plain.invalid/hook')
+    assert job.send_alert(status, previous=True) == 'invalid-webhook'

@@ -727,6 +727,99 @@ def flow(env):
     ok("T19 the activated object is byte-identical to the original ciphertext",
        client.get(f"/files/{pending_id}/content", headers=headers).content == pending_content)
 
+    # T02: tampered stored ciphertext, wrong nonce and wrong AAD never yield plaintext in the client.
+    t02_meta = client.get(f"/files/{pending_id}", headers=headers).json()
+    t02_manifest = json.loads(dict(pending_parts)["manifest"][1])
+    t02_dek = rsa_key.decrypt(unb64(t02_meta["wrapped_key"]), padding.OAEP(
+        mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None))
+    t02_nonce = unb64(t02_manifest["content_nonce"])
+
+    def t02_aad(file_ref=pending_id, revision=1, purpose="content"):
+        return rfc8785.dumps({"file_id": str(file_ref), "revision": revision, "format_version": 1, "purpose": purpose})
+
+    def opens(data, nonce=t02_nonce, aad=None):
+        if hashlib.sha256(data).hexdigest() != t02_manifest["content_sha256"]:
+            return False  # the browser checks the signed digest before decrypting
+        try:
+            AESGCM(t02_dek).decrypt(nonce, data, aad or t02_aad())
+            return True
+        except Exception:
+            return False
+
+    ok("T02 untampered content opens with the signed context", opens(pending_content))
+    key = object_key(pending_id)
+    for label, offset in (("first byte", 0), ("middle byte", len(pending_content) // 2), ("GCM tag", -1)):
+        tampered = bytearray(pending_content)
+        tampered[offset] ^= 0x01
+        root_s3.put_object(Bucket=env["bucket"], Key=key, Body=bytes(tampered))
+        served = client.get(f"/files/{pending_id}/content", headers=headers)
+        ok(f"T02 stored object with a flipped {label} releases no plaintext ({served.status_code})",
+           served.status_code != 200 or not opens(served.content))
+    root_s3.put_object(Bucket=env["bucket"], Key=key, Body=pending_content)
+    for label, kwargs in (("another nonce", {"nonce": os.urandom(12)}),
+                          ("AAD for another file", {"aad": t02_aad(file_ref=uuid4())}),
+                          ("AAD for revision 2", {"aad": t02_aad(revision=2)}),
+                          ("AAD with purpose metadata", {"aad": t02_aad(purpose="metadata")})):
+        ok(f"T02 decryption with {label} fails", not opens(pending_content, **kwargs))
+
+    # T04: a FAILED upload (stored object differs from the signed upload) stays private.
+    failed_id, failed_op = uuid4(), uuid4()
+    failed_parts, _, _ = race_upload(failed_id)
+    failed_headers = headers | {"Idempotency-Key": str(failed_op)}
+    client.post("/files", headers=failed_headers, files=failed_parts)
+    for _ in range(10):  # other pending uploads (T14) may be claimed first
+        if not race_worker.run_once():
+            break
+    root_s3.put_object(Bucket=env["bucket"], Key=object_key(failed_id), Body=os.urandom(256))
+    failed = client.post("/files", headers=failed_headers, files=failed_parts)
+    ok(f"T04 setup: a conflicting stored object makes the upload FAILED ({failed.status_code})",
+       client.get(f"/uploads/{failed_op}", headers=headers).json().get("status") == "failed")
+    ok("T04 failed file: another user, an anonymous client and the owner's file routes all get no file",
+       client.get(f"/files/{failed_id}", headers=other_headers).status_code == 404
+       and anonymous.get(f"/files/{failed_id}").status_code in (401, 403)
+       and client.get(f"/files/{failed_id}", headers=headers).status_code == 404
+       and client.get(f"/uploads/{failed_op}", headers=other_headers).status_code == 404)
+
+    # T13/T25: other audit producers (session logout, shared listing, key registration) during an outage.
+    new_rsa = rsa.generate_private_key(public_exponent=65537, key_size=3072).public_key().public_numbers()
+    new_ec = ec.generate_private_key(ec.SECP256R1())
+    new_en = new_ec.public_key().public_numbers()
+    pending_challenge = client.post("/auth/keys/challenge", headers=other_headers, json={
+        "rsa_jwk": {"kty": "RSA", "n": b64(new_rsa.n.to_bytes(384, "big")), "e": "AQAB"},
+        "signing_jwk": {"kty": "EC", "crv": "P-256", "x": b64(new_en.x.to_bytes(32, "big")),
+                        "y": b64(new_en.y.to_bytes(32, "big"))}}).json()
+    r_, s_ = utils.decode_dss_signature(new_ec.sign(unb64(pending_challenge["association"]), ec.ECDSA(hashes.SHA256())))
+    new_proof = b64(r_.to_bytes(32, "big") + s_.to_bytes(32, "big"))
+    audit_permission("REVOKE INSERT ON TABLE audit_log FROM cloud_app")
+    try:
+        outage_codes = {
+            "shared-file listing": client.get("/shared-files", headers=headers).status_code,
+            "key registration": client.post("/auth/keys", headers=other_headers, json={
+                "challenge_id": pending_challenge["challenge_id"], "proof": new_proof}).status_code,
+            "logout": client.post("/auth/logout", headers=other_headers).status_code,
+        }
+    finally:
+        audit_permission("GRANT INSERT ON TABLE audit_log TO cloud_app")
+    for label, code in outage_codes.items():
+        ok(f"T13 {label} during an audit outage does not succeed ({code})", code >= 500)
+    ok("T25 the other producers' failures are retained in the journal and suspend operations",
+       journal.blocked() and client.get(f"/files/{pending_id}/content", headers=headers).status_code == 503)
+    with worker_repo.sessions() as recovery_db:
+        recovered_events = recover_pending(recovery_db, journal)
+    ok(f"T25 explicit recovery records every retained event ({recovered_events}) and resumes service",
+       recovered_events >= 1 and client.get(f"/files/{pending_id}/content", headers=headers).status_code == 200)
+    ok("T13 the logout that failed during the outage did not end the session",
+       client.get("/files", headers=other_headers).status_code == 200)
+
+    # T01: nothing in the whole database dump reveals a filename, plaintext or a DEK.
+    dump = run(["docker", "exec", f"{PREFIX}-postgres", "pg_dump", "-U", "e2e_admin", "-d", "e2e_files",
+                "--data-only"]).stdout
+    secrets_in_dump = [label for label, needle in (
+        ("filename", filename.encode()), ("race filename", b"race.bin"),
+        ("plaintext", plaintext[:40]), ("DEK hex", dek.hex().encode()), ("DEK base64url", b64(dek).encode()),
+        ("T02 DEK hex", t02_dek.hex().encode())) if needle in dump]
+    ok(f"T01 full database dump ({len(dump)} B) contains no filename, plaintext or DEK", not secrets_in_dump)
+
 
 def main():
     work = Path(tempfile.mkdtemp(prefix=PREFIX + "-", dir=ROOT / ".tools"))

@@ -44,9 +44,9 @@ persistent contingency journal retains unconfirmed audit-write failures and bloc
 new auditable operations pending explicit recovery. The local demo mounts this
 journal in `file_demo_audit_contingency`; it is sensitive operational data, not a
 public artifact. A commit failure after the audit write is also journaled, and the
-freshness alerts fire at their thresholds (Deliverable 4, T16). Deployment of the
-independent checkpoint jobs, live dual-destination validation and delivery of
-alerts to a human channel remain open. Details and tests are in Deliverables 3 and 4; older design
+freshness alerts fire at their thresholds and are posted to the team's Discord
+channel when the health state changes (Deliverable 4, T16). Deployment of the
+independent checkpoint jobs and live dual-destination validation remain open. Details and tests are in Deliverables 3 and 4; older design
 discussions below must be read with this dated update.
 
 ## List of Abbreviations
@@ -554,7 +554,7 @@ flowchart LR
     SB -->|independent read/list| V[Checkpoint monitor]
     L -->|independent read/list| V
     V -->|retain monotonic observation| R[(Monitor state)]
-    V -->|stale over 180 s, divergence, intent over 300 s| H[Health file and healthcheck; human alert channel pending]
+    V -->|stale over 180 s, divergence, intent over 300 s| H[Health file, healthcheck and Discord alert on state change]
 ```
 
 Runtime database/storage/KMS identities have no infrastructure-administrator fallback. Migrations and key provisioning use separate reviewed contexts. Protected ignored local files supply credentials; examples and reports contain no operational secrets. TLS certificates require hostname validation, trusted CA handling and reviewed renewal; prepared candidates are not active merely because files were generated.
@@ -572,7 +572,7 @@ The application is a proof of concept. The table separates what is implemented a
 | Direct sharing and `k`-of-`n` collective opening | Implemented; exercised with 2-of-3, 3-of-3 and an exhaustive 3-of-5 run |
 | Owner-only and collective deletion (crypto-shredding) | Implemented; exercised, including fault injection with OpenBao and MinIO stopped |
 | Hash-chained audit, signed checkpoints, auditor view | Implemented; tampering, reordering and forks detected |
-| External checkpoint anchoring | Dual publisher/monitor and adapters implemented with 17 focused tests; local MinIO WORM permissions and retention passed. Live dual Supabase+MinIO execution, hosted confirmation identity, production scheduling and alert delivery remain unvalidated |
+| External checkpoint anchoring | Dual publisher/monitor and adapters implemented with 17 focused tests; local MinIO WORM permissions and retention passed. Live dual Supabase+MinIO execution, hosted confirmation identity, and production scheduling remain unvalidated; alert delivery to the team's Discord channel was tested |
 | Audit outage contingency (durable outbox and suspension) | Failed-write and commit-time journal, suspension and explicit recovery tested against real services; coverage of every producer and a journal on a separate host remain open |
 | Backup/restore test of crypto-shredding; independent custody of OpenBao unseal shares | Executed 2026-12-06: T10 restore test and custody ceremony with three custodians (Deliverable 4) |
 | Revocation with re-encryption of future revisions | Not available end to end: the server accepts only revision 1, so revocation is done by deleting the file and sharing a new one (T08 cannot run) |

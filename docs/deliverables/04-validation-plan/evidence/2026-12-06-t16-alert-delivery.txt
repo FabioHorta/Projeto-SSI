@@ -1,0 +1,4 @@
+# T16 alert delivery to a human channel, 2026-12-06T20:43:03Z
+Monitor health transitions are posted to the team's Discord channel through a webhook read from AUDIT_ALERT_WEBHOOK_FILE (protected, outside Git).
+Live run: synthetic stale-checkpoint alert -> sent (HTTP 204); recovery notice -> sent. Both received in the channel.
+Unit tests: alert only on state change; repeated failure sends nothing; delivery failure or a non-HTTPS URL never stops monitoring (9/9 in tests/test_t16_freshness_alerts.py).

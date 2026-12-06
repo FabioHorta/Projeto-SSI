@@ -469,7 +469,7 @@ It also updated OIDC session-fixation tests and disposable-service restore/outag
 checks, and revised these reports/PDFs. The follow-up also implemented dual
 Supabase/MinIO checkpoint adapters and publisher/monitor jobs. Seventeen focused
 tests and the isolated MinIO WORM scenario passed; the hosted confirmation
-identity, live dual-destination run, scheduled execution and alert delivery remain
+identity, live dual-destination run, scheduled execution remain
 unvalidated, so AT-08 remains partial. The assistant used synthetic accounts and
 files. These edits are AI-assisted implementation and documentation, not evidence
 of specialist human acceptance. No reviewer endorsement or full acceptance of all
