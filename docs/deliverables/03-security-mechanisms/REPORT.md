@@ -4,7 +4,7 @@
 **Course:** Computer Systems Security, University of Beira Interior, 2026/27  
 **Coordinator:** Alessandra  
 **Contributors:** Fábio, Matilde, Daniel  
-**Version:** 2026-12-04
+**Version:** 2026-12-06
 
 **AI usage declaration:** Fábio used Codex to consolidate this mechanism analysis from team decisions and technical documentation. Fábio also used Claude Code (Anthropic, Claude Opus 5.5) for later edits, analysis and code changes referenced by this document ([record](../05-ai-usage/fabio-interactions/2026-11-27-claude-code-session.md)). It does not establish that the described controls are all implemented or independently reviewed. See [Deliverable 5](../05-ai-usage/REPORT.md). Fábio also used OpenAI Codex to write up Daniel's audit and validation analysis ([record](../05-ai-usage/2026-12-01-daniel-documentation-review.md)).
 
@@ -75,7 +75,7 @@ Each mechanism (M-01 to M-11) is listed with the security requirements of Delive
 | M-03 | SR-01/SR-04 | RSA-OAEP and encrypted local vault (section 4). Weak vault passwords remain vulnerable to offline guessing. |
 | M-04 | SR-05/SR-15/SR-20 | Shamir, signed share policy and re-key for future revisions (section 5). A qualified coalition can reconstruct and keep the result. |
 | M-05 | SR-09/SR-12/SR-18 | Per-file KE and deletion state machine (section 6). Destruction depends on custody of every usable KE copy. |
-| M-06 | SR-03/SR-04/SR-06/SR-19/SR-21/SR-22/SR-25 | OIDC/PKCE, pseudonym challenge, bounded sessions, CSRF and registered-key guard (section 7). Key control gives credential continuity. |
+| M-06 | SR-03/SR-04/SR-06/SR-19/SR-21/SR-22/SR-25/SR-26 | OIDC/PKCE, pseudonym challenge, bounded sessions, CSRF and registered-key guard (section 7). Key control gives credential continuity. |
 | M-07 | SR-03/SR-08/SR-13/SR-14 | Least privilege, verified TLS and restricted exposure (section 9). Privileged roles remain distinct trust boundaries. |
 | M-08 | SR-10/SR-23/SR-24 | Serialised audit chain, transaction binding and a role-limited audit view without filenames or civil identity (section 8). Local consistency has no independent freshness guarantee. |
 | M-09 | SR-08/SR-10 | Signed checkpoints, insert-only external publication and independent verification (section 8). Trust depends on the signer and the latest independently retained state. |
@@ -90,10 +90,10 @@ Each mechanism (M-01 to M-11) is listed with the security requirements of Delive
 | DEK wrapping for a user | RSA-OAEP, 3072-bit modulus, SHA-256, MGF1-SHA-256 | Web Crypto API | Hybrid encryption taught in the course; ~128-bit security |
 | Signatures (manifest, approvals, challenges, checkpoints) | ECDSA P-256 with SHA-256, raw 64-byte `r‖s` | Web Crypto API; Python `cryptography` | Short signatures; available on both sides |
 | Private-key vault | PBKDF2-HMAC-SHA-256, 600 000 iterations, 128-bit salt; AES-256-GCM | Web Crypto API, IndexedDB | Native; avoids a WebAssembly dependency |
-| Threshold sharing | Shamir over GF(256), 2 ≤ k ≤ n ≤ 10 | `shamir-secret-sharing` 0.0.4 | Any `k` of `n`; reviewed library instead of own code |
+| Threshold sharing | Shamir over GF(256), 2 ≤ k ≤ n ≤ 10 | `shamir-secret-sharing` 0.0.4 | Any `k` of `n`; third-party audited library (audit reports not inspected by the team) instead of own code |
 | Per-file KE (outer layer) | OpenBao Transit `aes256-gcm96`, one key per file | OpenBao | Selective destruction of one file's envelopes |
 | Hashing and audit chain | SHA-256; RFC 8785 canonical JSON | Web Crypto; Python `hashlib`, `rfc8785` | Same bytes in JavaScript and Python |
-| Transport | TLS 1.2 or 1.3 with hostname verification. Nginx accepts only TLS 1.2 and 1.3 (ssl_protocols), and OpenBao sets tls_min_version = "tls12". MinIO's minimum is the server default and is not pinned by the project.| Authenticated channel to each service; certificate handling in section 9 |
+| Transport | TLS 1.2 or 1.3 with hostname verification | Nginx accepts only TLS 1.2 and 1.3 (ssl_protocols), and OpenBao sets tls_min_version = "tls12". MinIO's minimum is the server default and is not pinned by the project. | Authenticated channel to each service; certificate handling in section 9 |
 | Randomness | Web Crypto `crypto.getRandomValues` (CSPRNG) for DEKs, nonces, salts and ephemeral keys; Python `secrets` for server challenges and session identifiers | Browser, Python standard library | No own random generator |
 
 ### 1.2 Requirement-to-mechanism traceability 
@@ -126,10 +126,11 @@ The following table is the reverse lookup of the mechanism table. It starts from
 | SR-23 | M-08, M-10 | 8 | Audit chain written in the operation's transaction | Partly implemented; PARTIAL | T13, T15, T25 |
 | SR-24 | M-08 | 8.1, 7.3 | Opaque file references, role-limited audit view | Implemented; PARTIAL | T15, T17 |
 | SR-25 | M-06 | 7.3 | Single-use signed challenge, attempt counter | Implemented; PASS (executed cases) | T12, T20 |
+| SR-26 | M-06 | 7.2 | Server-side sessions, identifier regeneration, idle and absolute expiry, logout invalidation | Implemented; PARTIAL | T11 |
 
-### Attack-tomechanism traceability 
+### 1.3 Attack-to-mechanism traceability
 
-The following table starts from the first attack scenario introduced in the table of Deliverable 2, section 5, and gives the mechanism that answers it and the risk that remains. Deliverable 4, section 4.2 lists the negative tests.
+The following table starts from the first attack scenario introduced in the table of Deliverable 2, section 5, and gives the mechanism that answers it and the risk that remains. Deliverable 4, section 4.3 lists the negative tests.
 
 | AT | Requirements | Mechanisms | Residual risk |
 | --- | --- | --- | --- |
@@ -142,7 +143,7 @@ The following table starts from the first attack scenario introduced in the tabl
 | AT-07 Restoring the KE from backups | SR-09 | M-05 | Depends on custody of every KE copy; the restore test T10 has not been run (section 6). |
 | AT-08 Audit rewriting or truncation | SR-08, SR-10, SR-23 | M-07, M-08, M-09, M-10 | Events after the last anchored checkpoint and events never emitted can be lost. |
 | AT-09 Races between retries, recovery and deletion | SR-12, SR-18 | M-05, M-08, M-11 | Verified for the executed fault-injection cases only. |
-| AT-10 Resource exhaustion | SR-11, SR-25 | M-06, M-11 | No application limit on challenge issuance; the demo Nginx limits it (section 9). |
+| AT-10 Resource exhaustion | SR-11, SR-25 | M-06, M-11 | Challenge issuance is limited per client IP in the application (30 per 5 minutes, `backend/app/limits.py`); the limit is process-local (section 9). |
 | AT-11 Stolen runtime secrets or abused privileges | SR-01, SR-08, SR-13, SR-14 | M-01, M-03, M-07, M-09 | SecretIDs do not expire; rotation is a procedure, not an executed one. |
 | AT-12 Replay of an old revision or key binding | SR-02, SR-10 | M-02, M-04, M-09 | The client needs a trusted latest-revision reference. |
 | AT-13 Malicious JavaScript | SR-01, SR-04, SR-06, SR-13 | M-01, M-03, M-07, M-11 | Accepted: all confidentiality assumes honest JavaScript. |
@@ -152,14 +153,14 @@ The following table starts from the first attack scenario introduced in the tabl
 | AT-17 Phishing of institutional credentials | SR-04, SR-22 | M-03, M-06 | The IdP's MFA policy is outside the application (section 7.1); the vault password still protects the keys. |
 | AT-18 Loss of the private key | SR-04 | M-03 | No recovery: loss is permanent (section 4). |
 | AT-19 Abuse of auditor access | SR-14, SR-24 | M-07, M-11 | Auditors see opaque identifiers only; correlation through timing remains possible. |
-| AT-20 Public-key substitution | SR-02, SR-04, SR-20 | M-02, M-03, M-04 | High: no fingerprint display, pinning or key-change warning (section 4). |
+| AT-20 Public-key substitution | SR-02, SR-04, SR-20 | M-02, M-03, M-04 | High, reduced since 2026-12-06: participants verify the opening-request signature and the manifest before forwarding a share (section 5). Still no fingerprint display, pinning or out-of-band check, so directory substitution remains when the initiator is not the file owner (section 4). |
 | AT-21 KE destruction without verifiable authorisation | SR-08, SR-09, SR-18 | M-05, M-08 | The worker does not re-verify the owner's signature (section 6). |
 | AT-22 Capturing a download and decrypting after deletion | SR-09 | M-05 | Accepted limit: material released before deletion is outside the guarantee. |
 | AT-23 Unlocked vault as an oracle; offline attack on the password | SR-04, SR-06 | M-03, M-11 | PBKDF2 cost on real devices is not measured. |
 
 ## 2. Content encryption and authenticated context
 
-Each file receives a fresh random 256-bit DEK. Content and filename/MIME metadata use AES-GCM with separate 96-bit nonces and 128-bit tags. Nonces and tags are stored with ciphertext and each file receives a fresh random 256-bit DEK. Content and filename/MIME metadata use AES-GCM with separate 96-bit nonces and 128-bit tags. Nonces and tags are stored with ciphertext and are not secret. A nonce must never repeat under the same key. Each nonce comes from `crypto.getRandomValues`, and content and metadata are encrypted under different purposes in the AAD, so a collision between two 96-bit random values would not, by itself, allow one ciphertext to be accepted in the other's place. With a fresh DEK per file, only a handful of encryptions happen under any one key, far below the range in which random 96-bit nonces become a concern.
+Each file receives a fresh random 256-bit DEK. Content and filename/MIME metadata use AES-GCM with separate 96-bit nonces and 128-bit tags. Nonces and tags are stored with ciphertext and are not secret. A nonce must never repeat under the same key. Each nonce comes from `crypto.getRandomValues`, and content and metadata are encrypted under different purposes in the AAD, so a collision between two 96-bit random values would not, by itself, allow one ciphertext to be accepted in the other's place. With a fresh DEK per file, only a handful of encryptions happen under any one key, far below the range in which random 96-bit nonces become a concern.
 
 AES-GCM provides confidentiality and authentication of ciphertext and AAD. It does not identify the uploading person. Compared with CBC/CFB alone, it avoids needing a separate correctly composed authentication construction. ChaCha20-Poly1305 is rejected because, as far as we know, the Web Crypto API offers no native implementation of it, so it would need a third-party JavaScript or WebAssembly library in the most sensitive part of the client, while AES-GCM is native in every browser we target. The alternatives are collected in section 10.2.
 
@@ -185,23 +186,23 @@ The accepted wrapping scheme is RSA-OAEP with a 3072-bit modulus, SHA-256 and MG
 
 **Key registration (AT-20).** Public keys enter the system through a registration protocol, specified in `backend/docs/KEY-REGISTRATION.md`. An authenticated session with CSRF protection requests a challenge for a new RSA and a new ECDSA public key. The server returns a canonical association (RFC 8785) with the domain `ssi-key-registration-v1`, the challenge ID, the owner ID, the hashed session ID, a random nonce, an expiry and both server-assigned key IDs with their public keys. The client signs it with the new ECDSA private key. The challenge expires after 300 seconds, is bound to the owner and the session, and can be used once. The RSA parameters are checked on the server (3072 bits, exponent 65537) and each owner is limited to 16 active key versions.
 
-The protocol proves possession of the ECDSA signing key and binds the RSA public key to it. It does **not** prove possession of the RSA private key. What is still missing is the part that would defend a *recipient* against a malicious server: a fingerprint display, pinning of a recipient's key, a warning when a key changes, and browser-side verification of the requester's ephemeral key in a collective opening. Until then the server is trusted to supply recipient keys, and AT-20 stays a high residual risk (Deliverable 2, section 6).
+The protocol proves possession of the ECDSA signing key and binds the RSA public key to it. It does **not** prove possession of the RSA private key. Since 2026-12-06 the browser pins each account's keys on first use and refuses a later change with an explicit warning (`pinDirectoryEntry` in `frontend/api/client.js`). What is still missing is an out-of-band check of the first key served by the directory, so a malicious server can still substitute a key at first contact. The requester's ephemeral key in a collective opening is now verified in the browser: since 2026-12-06 each participant checks the opening-request signature against the initiator's registered key and the verified manifest before forwarding a share (`verifyOpenRequest` in `frontend/shared-flow.js`; evidence `04-validation-plan/evidence/2026-12-06-at20-ephemeral/INDEX.md`). The keys themselves still come from the server directory, so the server is trusted to supply recipient keys and directory substitution remains possible when the initiator is not the file owner. AT-20 therefore stays a residual risk, lower than before but not closed (Deliverable 2, section 6).
 
 RSA and ECDSA serve different purposes and use separate key pairs. Private-key bundles are encrypted locally with AES-256-GCM using a password-derived key. The consolidated design selects PBKDF2-HMAC-SHA-256, a random 128-bit salt, a fresh nonce and an initial 600,000 iterations, subject to target-device calibration. This is a prototype baseline, not a measured cost or a guarantee against weak-password attacks. Salt, KDF parameters, nonce, tag and ciphertext are stored in IndexedDB; plaintext private keys are never persisted there.
 
 Argon2id via WebAssembly is a memory-hard alternative. Native PBKDF2 was selected to limit dependencies and simplify browser integration, not because it is stronger against offline cracking. Automatic private-key recovery is not part of the accepted initial prototype, so the loss of the vault or its password is permanent for the owner-only files it protects (AT-18). 
 
-While the team discussed and considered three recovery options, none was adopted. First, a server-held copy or an escrowed key would give the server the means to decrypt, which contradicts SR-01 and SR-04. Second, an encrypted exported backup moves the secret into a second file protected only by a password, with the same exposure to offline guessing and a new place to lose it. And at last, threshold-split recovery among trusted contacts would need custodians, an enrolment and a recovery protocol that the project did not design or test. Instead, we aknowledge the user-facing consequence, where key loss means data loss, and device migration is not supported. Futhermore, key rotation is limited to registering a new key version and no replacement or revocation endpoint exists. JavaScript memory management prevents a claim of reliable secure erasure of every copied secret. Web Crypto defines the browser primitive interfaces. On a last note, target browser support still requires tests. [Web Cryptography](https://www.w3.org/TR/webcrypto/)
+While the team discussed and considered three recovery options, none was adopted. First, a server-held copy or an escrowed key would give the server the means to decrypt, which contradicts SR-01 and SR-04. Second, an encrypted exported backup moves the secret into a second file protected only by a password, with the same exposure to offline guessing and a new place to lose it. And at last, threshold-split recovery among trusted contacts would need custodians, an enrolment and a recovery protocol that the project did not design or test. Instead, we acknowledge the user-facing consequence, where key loss means data loss, and device migration is not supported. Furthermore, key rotation is limited to registering a new key version and no replacement or revocation endpoint exists. JavaScript memory management prevents a claim of reliable secure erasure of every copied secret. Web Crypto defines the browser primitive interfaces. On a last note, target browser support still requires tests. [Web Cryptography](https://www.w3.org/TR/webcrypto/)
 
 ## 5. Sharing with a minimum coalition
 
-For direct sharing, the DEK is protected for the authorised recipient's registered RSA key. For threshold sharing, the DEK is divided into n shares using Shamir, with reconstruction threshold k. The accepted application range is 2 <= k <= n <= 1. We use 3-of-5 as an example, but it's not the only configuration.
+For direct sharing, the DEK is protected for the authorised recipient's registered RSA key. For threshold sharing, the DEK is divided into n shares using Shamir, with reconstruction threshold k. The accepted application range is 2 <= k <= n <= 10 (`MAX_PARTICIPANTS` in `backend/app/limits.py`, owner included). We use 3-of-5 as an example, but it's not the only configuration.
 
 Conceptually, Shamir encodes the secret as the constant term of a degree k−1 polynomial over an appropriate finite field, with fresh random remaining coefficients. Each participant receives a distinct nonzero evaluation point. Any k valid shares reconstruct the secret, therefore fewer reveal no information about it under the construction's mathematical assumptions. The library, field and byte encoding are stated in the following paragraphs.
 
 Each share is RSA-protected for its participant and additionally protected with the file's KE before persistence. Collective approvals bind participant identity, file/revision, policy version, request purpose, nonce, expiry and authorised destination. Reconstruction takes place locally after sufficient distinct valid contributions. Because plain Shamir does not authenticate shares or by itself detect malicious ones, the backend rejects duplicate, mixed and replayed contributions. 
 
-**Library choice *(as agreed by the team)*.** The project rule is to use reviewed libraries and not to write cryptographic primitives. For the threshold path we therefore use `shamir-secret-sharing` **0.0.4**, copied into the repository with its version, licence and SHA-256 recorded (the frontend has no bundler) and used through a small validated adapter (`frontend/crypto/src/shamir-library.js`). Version 0.0.4 is the latest release, under the Apache-2.0 licence. Its documentation reports security audits by Cure53 and Zellic; the team did not inspect those audits, and an audit of the library would not cover our integration. Our own implementation (`sharing.js`) is a small GF(256) teaching prototype with no review, so it stays in the repository for teaching and tests but is not the production path. Like the library, it does not authenticate shares: a wrong or malicious share silently gives a wrong DEK, and only the signed share commitment (which detects substitution, but is not verifiable secret sharing) and the AES-GCM tag of the content catch it.
+**Library choice *(as agreed by the team)*.** The project rule is to use audited third-party libraries and not to write cryptographic primitives. For the threshold path we therefore use `shamir-secret-sharing` **0.0.4**, copied into the repository with its version, licence and SHA-256 recorded (the frontend has no bundler) and used through a small validated adapter (`frontend/crypto/src/shamir-library.js`). Version 0.0.4 is the latest release, under the Apache-2.0 licence. Its documentation reports security audits by Cure53 and Zellic; the team did not inspect those audits, and an audit of the library would not cover our integration. Our own implementation (`sharing.js`) is a small GF(256) teaching prototype with no review, so it stays in the repository for teaching and tests but is not the production path. Like the library, it does not authenticate shares: a wrong or malicious share silently gives a wrong DEK, and only the signed share commitment (which detects substitution, but is not verifiable secret sharing) and the AES-GCM tag of the content catch it.
 
 Each share produced by the library is 33 bytes (32 bytes of share data plus a one-byte evaluation point chosen by the library) and does not contain the threshold. The share bytes are therefore treated as opaque, `share_index` is a label assigned by us (position + 1) in the signed recipient list, and the threshold `k` must come from the signed policy and be passed when combining. The envelope code already treats shares as opaque and only the builder is specific (`buildShareEnvelopesLib`).
 
@@ -209,7 +210,7 @@ Each share produced by the library is 33 bytes (32 bytes of share data plus a on
 
 The owner is one participant and cannot keep an alternative complete DEK wrapper for a collective file. Opening with k participants does not require the owner in every coalition unless policy says so. The accepted deletion policy separately requires the owner plus k−1 others. Revocation of a participant for future access requires a reviewed new version/distribution and, where needed, a fresh DEK and reciphering. Previously copied plaintext/shares cannot be recalled.
 
-In a collective opening, each share is re-encapsulated for the requesting browser, and each contribution is bound to the collaboration session and the request. The server validates one contribution per participant from distinct origins before closing the quorum; otherwise the request expires without access. For direct sharing, revocation requires a new DEK and revision. Threshold opening is implemented and was exercised in the browser (Deliverable 4, SR-20). Revocation of future revisions is validated in T08.
+In a collective opening, each share is re-encapsulated for the requesting browser, and each contribution is bound to the collaboration session and the request. The server validates one contribution per participant from distinct origins before closing the quorum; otherwise the request expires without access. For direct sharing, revocation requires a new DEK and revision. Threshold opening is implemented and was exercised in the browser (Deliverable 4, SR-20). Revocation of future revisions is only partly validated: T08 is PARTIAL and the revocation limit is offline, so it is not claimed as validated (Deliverable 4).
 
 The collective opening protocol is shown below for a 2-of-3 file.
 
@@ -231,7 +232,6 @@ sequenceDiagram
     A-->>R: k re-encrypted shares
     R->>R: Decrypt shares, combine, verify GCM tag, decrypt file
 ```
-<!-- somebody broke the diagram lol. -->
 
 ## 6. KMS layer and cryptographic deletion
 
@@ -293,7 +293,7 @@ Authentication is delegated to an identity provider that supports OpenID Connect
 
 The redirect URI is a single exact value, `PUBLIC_ORIGIN/auth/callback`, registered with the provider (`backend/docs/OIDC.md`), and the deployment notes require callback query strings, cookies and token bodies to be redacted in proxy and monitoring logs. 
 
-**MFA (AT-17).** Multi-factor authentication is a policy of the identity provider, not of this application: the checks above do not require an authentication-strength claim, so the application accepts whatever the IdP configuration lets through. We project do not enforce or test an MFA policy in Authentik for the demonstration. The mitigation is structural: a phished institutional session gives access to the application but not to plaintext, because every file key stays behind the vault password in the browser (Deliverable 2, AT-17). The earlier password and bearer-JWT prototype route is not mounted unless `allow_password_prototype` is set, and the default is off (`backend/docs/password-jwt-retirement.md`).
+**MFA (AT-17).** Multi-factor authentication is a policy of the identity provider, not of this application: the checks above do not require an authentication-strength claim, so the application accepts whatever the IdP configuration lets through. We do not enforce or test an MFA policy in Authentik for the demonstration. The mitigation is structural: a phished institutional session gives access to the application but not to plaintext, because every file key stays behind the vault password in the browser (Deliverable 2, AT-17). The earlier password and bearer-JWT prototype route is not mounted unless `allow_password_prototype` is set, and the default is off (`backend/docs/password-jwt-retirement.md`).
 
 ### 7.2 Sessions and CSRF
 
@@ -312,7 +312,7 @@ Invited pseudonymous users hold a persistent ECDSA P-256 key pair whose public k
 3. the client signs the canonical payload (RFC 8785 bytes, raw 64-byte `r || s`);
 4. the server locks the challenge row, checks that it is unexpired, unconsumed, below the attempt limit and that the stored payload still has its canonical form, verifies the signature under the registered key, marks the challenge consumed and then issues a session as described above.
 
-The domain string separates this signature from the key-registration signature (`ssi-key-registration-v1`), and the nonce and challenge ID make every challenge unique. The payload does not contain the site origin, and it cannot be bound to a session, because none exists before login. Replay across sites is limited in practice because the private key lives in the vault of one origin and the signing happens only in that origin's page, but this is a browser property and not a protocol binding. This differs from the key-registration challenge, which is bound to the authenticated session (section 4); Deliverable 2 states the session binding for SR-25 and should be read as applying to the registration challenge. SR-25 requires a single-use, short-lived challenge and a limit on failed attempts, which the next paragraph shows. The audit trail identifies the actor by the persistent credential, never by civil identity (SR-21, SR-24).
+The domain string separates this signature from the key-registration signature (`ssi-key-registration-v1`), and the nonce and challenge ID make every challenge unique. The payload does not contain the site origin, and it cannot be bound to a session, because none exists before login. Replay across sites is limited in practice because the private key lives in the vault of one origin and the signing happens only in that origin's page, but this is a browser property and not a protocol binding. This differs from the key-registration challenge, which is bound to the authenticated session (section 4); SR-25 requires a single-use, short-lived challenge and a limit on failed attempts, which the next paragraph shows. The audit trail identifies the actor by the persistent credential, never by civil identity (SR-21, SR-24).
 
 An invitation is a random secret of which only the SHA-256 hash is stored. It is valid for 24 hours and can be redeemed once; redeeming it consumes the invitation and the challenge together and creates a server-generated `anon-…` pseudonym.
 
@@ -370,7 +370,8 @@ For M-10, simple retries can lose required evidence on a restart, and failing op
 This section is the SR-17 acceptance contract, not a description of finished behaviour. The source and the evidence show transaction-scoped audit on selected paths, a local verifier and checkpoint-store adapters. Durable contingency, suspension and verified resumption across all operations, together with external freshness and monitoring, are still open acceptance cases (T13, T15, T16 and T25). Continuing without evidence would violate SR-17, and blocking without a durable contingency would satisfy only its suspension part (see the validation plan, S14).
 
 ## 9. Infrastructure and application safeguards
-In this section ...
+
+This section covers M-07 and M-11 and supports SR-06, SR-07, SR-08, SR-11, SR-13 and SR-14. It describes the privileges and secrets of the services (9.1), the container and network settings (9.2), transport, ingress and response headers (9.3), input bounds and rate limiting (9.4), supply-chain controls (9.5), randomness, key versions and crypto-agility (9.6) and the browser-side safeguards (9.7).
 
 ### 9.1 Privileges and secrets
 
@@ -460,12 +461,12 @@ The course teaches the cryptographic primitives and the infrastructure around th
 | Deletion | Destroy the per-file KE | Overwrite or "secure delete" | Overwriting cannot be guaranteed on SSDs, object stores and backups; key destruction does not depend on locating every copy. |
 | Audit integrity | Hash chain plus signed external checkpoints | A blockchain or consensus ledger | It would add operational and governance dependencies that the trust model does not justify. |
 | Pseudonymity | Persistent pseudonym, no escrow | Reversible de-anonymisation or identity escrow | An escrow is a new high-value repository with custodians and collusion risk; We, as a team, confirmed on 2026-12-05 that none is introduced (Deliverable 2, section 6). |
-| Threshold sharing | Reviewed library | Our own GF(256) code | Own cryptographic code is unreviewed; it stays only as a teaching prototype (section 5). |
+| Threshold sharing | Third-party audited library | Our own GF(256) code | Own cryptographic code is unreviewed; it stays only as a teaching prototype (section 5). |
 | KMS | OpenBao | HashiCorp Vault, cloud KMS | Licence and external dependency (section 10.1). |
 
 ## 11. Course alignment
 
-The assignment originally expects the mechanisms to be aligned with what was taught and any other technology to be justified. Thhe following table gives, for each primitive or protocol, where the supplied theoretical material covers it. Page numbers refer to PDF pages of Pedro R. M. Inácio's Lectures 2, 4, 5 and 9 (2026/27). Where the supplied PDFs give no coverage, the item is treated as outside the course and justified in section 10.
+The assignment originally expects the mechanisms to be aligned with what was taught and any other technology to be justified. The following table gives, for each primitive or protocol, where the supplied theoretical material covers it. Page numbers refer to PDF pages of Pedro R. M. Inácio's Lectures 2, 4, 5 and 9 (2026/27). Where the supplied PDFs give no coverage, the item is treated as outside the course and justified in section 10.
 
 | Primitive, protocol or practice | Taught in | If not taught: justification |
 | --- | --- | --- |
@@ -479,15 +480,18 @@ The assignment originally expects the mechanisms to be aligned with what was tau
 | PBKDF2 | Practical 3 | Native password-based derivation; the weakness against offline guessing is stated (section 4). |
 | TLS | Practical 3 | The standard transport protocol; versions and certificate handling in section 9.3. |
 | OIDC and PKCE | Not taught in the lectures | Standard delegated login for institutional users (section 7.1). |
+| AES block cipher modes (CBC, CFB, GCM) | Lecture/lab reference: to be confirmed by the team | Block-cipher modes are used as background for the choice of GCM over CBC/CFB (sections 2 and 10.2). |
+| Hash chains | Lecture/lab reference: to be confirmed by the team | Audit chain H_i = SHA-256(H_(i−1) \|\| R_i) with signed checkpoints (section 8.1). |
+| PKI, certificates and the project CA (TLS) | Lecture/lab reference: to be confirmed by the team | Certificates of the internal services are issued by the project CA and verified by hostname (sections 9.1 and 9.3). |
 | JCS (RFC 8785) | Not taught in the lectures | Needed for identical signed bytes in two languages (section 10.1). |
 
 The course slides are not redistributed with the repository. Beyond them, the technical sources are the standards listed in the references.
 
 ## 12. Conclusion
 
-Every security requirement of Deliverable 2 (SR-01 to SR-25, with SR-16 withdrawn) appears in the table of section 1.2 against at least one mechanism (M-01 to M-11), together with its implementation status and the tests that cover it. Confidentiality rests on browser-side AES-256-GCM with RSA-OAEP key wrapping, and the collective threshold on Shamir shares that are never combined on the server. Deletion rests on destroying the per-file KE in OpenBao, identity on OIDC with PKCE and ECDSA proof of possession, and auditability on a SHA-256 chain with signed checkpoints stored outside the application. All primitives come from the Web Crypto API, maintained Python libraries or a reviewed Shamir library, and we team wrote no cryptographic primitive for the production path.
+Every security requirement of Deliverable 2 (SR-01 to SR-26, 25 active requirements with SR-16 withdrawn) appears in the table of section 1.2 against at least one mechanism (M-01 to M-11), together with its implementation status and the tests that cover it. Confidentiality rests on browser-side AES-256-GCM with RSA-OAEP key wrapping, and the collective threshold on Shamir shares that are never combined on the server. Deletion rests on destroying the per-file KE in OpenBao, identity on OIDC with PKCE and ECDSA proof of possession, and auditability on a SHA-256 chain with signed checkpoints stored outside the application. All primitives come from the Web Crypto API, maintained Python libraries or a third-party audited Shamir library, and the team wrote no cryptographic primitive for the production path.
 
-The design nevertheless has clear weak points. PBKDF2 offers limited protection against offline guessing of weak vault passwords, and every guarantee depends on the JavaScript the browser is served. Recipients' public keys are distributed without authentication (AT-20), the custody of KMS backups and unseal shares is not yet independent, and the audit-outage contingency (SR-17) is a design and not an implemented control.
+The design nevertheless has clear weak points. PBKDF2 offers limited protection against offline guessing of weak vault passwords, and every guarantee depends on the JavaScript the browser is served. Recipients' public keys come from the server directory without an out-of-band fingerprint check (AT-20; the requester's ephemeral key in a collective opening has been verified in the browser since 2026-12-06), the custody of KMS backups and unseal shares is not yet independent, and the audit-outage contingency (SR-17) is a design and not an implemented control.
 
 ## References
 

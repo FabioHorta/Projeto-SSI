@@ -13,17 +13,17 @@ Pending before use: Fábio and Benedita confirm the rows of report 5, sections 5
 **On the slide**
 
 - Generative AI was used in this project, as the assignment allows.
-- **Who:** Benedita and Fábio used AI and lead the product-quality justification. Daniel used Codex for drafting, comparing evidence and preparing his critical analysis. The group still has to confirm which rule applied to Daniel's use.
+- **Who:** Benedita and Fábio used AI and lead the product-quality justification. Daniel did not use AI himself; Fábio used Codex to write up Daniel's analysis from Daniel's decisions.
 - **Tools:**
   - Fábio: OpenAI Codex and Claude Code (Anthropic, Claude Opus 5.5).
-  - Benedita and Daniel: OpenAI Codex, with the respective contributions listed in Deliverable 5.
+  - Benedita: ChatGPT and OpenAI Codex, with the contributions listed in Deliverable 5.
 - **For:** infrastructure and integration code, tests, contracts, review support and drafting the reports.
-- **Roles and decisions:** Daniel continues to contribute as an attacker and critical reviewer. Daniel confirmed his two decisions on 2026-12-01 after AI-assisted preparation.
+- **Roles and decisions:** Daniel continues to contribute as an attacker and critical reviewer. Daniel confirmed his two decisions on 2026-12-01; the write-up was prepared with Fábio's Codex.
 - Declared in every deliverable except (v), and in this presentation.
 
 **Speaker notes**
 
-Deliverable 5 records the prompts, outputs, confirmed decisions and outstanding human reviews. Daniel confirmed both decisions recorded under his name. His supporting comparison was prepared with AI assistance.
+Deliverable 5 records the prompts, outputs, confirmed decisions and outstanding human reviews. Daniel confirmed both decisions recorded under his name. His supporting comparison was written up by Fábio with Codex.
 
 ---
 
@@ -42,8 +42,7 @@ Deliverable 5 records the prompts, outputs, confirmed decisions and outstanding 
 **Speaker notes**
 
 These are the main prompts, reported in proportion to their use, as the assignment asks. Each record states the
-prompt, a summary of the answer and what humans changed. Evidence: 25 of 25 end-to-end checks and all automated suites
-passed on 2026-11-30.
+prompt, a summary of the answer and what humans changed. Evidence: 26 of 26 browser steps passed on 2026-12-01 (2026-12-01-final-demo).
 
 ---
 

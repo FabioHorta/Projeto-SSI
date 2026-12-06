@@ -8,7 +8,20 @@ Infrastructure update (2026-11-26): the active MinIO uses [native TLS](infra/MIN
 
 Computer Systems Security project — University of Beira Interior, 2026/27.
 
-A cloud file storage system with advanced sharing. Documentation is the main priority; the application will demonstrate the proposed security architecture.
+A cloud file storage system with advanced sharing. Documentation is the main priority; the application demonstrates the proposed security architecture.
+
+## For evaluators: quick start
+
+Needs only Docker Desktop (running), Python 3.12+ and the packages in `requirements-ci.txt`. No `.env` from the team is needed: every secret is generated on your machine.
+
+```sh
+python -m pip install -r requirements-ci.txt
+python demo.py
+```
+
+The first run downloads images and takes several minutes. At the end it prints the URL (`https://localhost:18443`), the certificate to trust in a separate browser profile, and two test accounts; their passwords are in `secrets/file-demo/oidc.json`. A pseudonymous account needs a one-time invitation: `python infra/file-demo.py invite`. `python demo.py stop` stops everything; `python demo.py reset` removes it.
+
+**If the application cannot run on your machine**, every scenario is documented with screenshots and logs from real runs: start at the [evidence index](docs/deliverables/04-validation-plan/evidence/README.md) and the [validation plan](docs/deliverables/04-validation-plan/REPORT.md). The complete browser run (`2026-12-01-final-demo`) passes 26/26 steps.
 
 ## Team
 
@@ -23,15 +36,15 @@ A cloud file storage system with advanced sharing. Documentation is the main pri
 
 Attackers: Alessandra and Daniel. Reviewers: Matilde and Chloe. Benedita and Fábio lead the AI-assisted product-quality justification.
 
-The original team rule reserved direct AI use for project tasks to Fábio and Benedita. Daniel used OpenAI Codex for documentation drafting, evidence comparison and preparation of his critical analysis. He reported a later interpretation allowing AI assistance for all members. The group has yet to confirm whether that interpretation applied to his contribution. [AI usage and review record](docs/deliverables/05-ai-usage/REPORT.md).
+The team rule reserved direct AI use for project tasks to Fábio and Benedita. Daniel did not use AI himself: Fábio used OpenAI Codex to write up Daniel's audit and validation analysis from Daniel's decisions, and Daniel confirmed those decisions. [AI usage and review record](docs/deliverables/05-ai-usage/REPORT.md).
 
 Every pull request must declare actual direct use, received outputs, the interaction record and any human review. The [PR template](.github/pull_request_template.md) and automated check still apply the original restriction.
 
 The [automated declaration check](security/PR-DECLARATION.md) validates the PR declaration format. Required-check enforcement must be verified in the actual GitHub ruleset; the workflow file alone does not prove merge protection.
 
-## Planned technologies
+## Technologies
 
-Python/FastAPI, HTML/CSS/JavaScript (without React), PostgreSQL, MinIO, Docker Compose, and ngrok for remote access when needed. The demo will run on Fábio's PC.
+Python/FastAPI backend, HTML/CSS/JavaScript frontend (without React) with browser WebCrypto, PostgreSQL, MinIO, OpenBao (key management), Authentik (OIDC single sign-on) and an nginx TLS ingress, all started with Docker Compose. `python demo.py` runs the complete demo on any machine with Docker; ngrok is optional for remote access.
 
 ## Deliverables
 
@@ -69,9 +82,9 @@ Record AI contributions and the corresponding human review in deliverable 5. Nev
 
 ## Current status
 
-The integrated source includes session authentication, browser key-vault registration and unlocking, encrypted owner-only uploads/downloads and signed deletion requests. Sharing supports complete DEK envelopes for direct recipients and Shamir shares with collective opening approvals. Source and automated checks do not establish that the full workflow has passed real-browser end-to-end testing. See the [validation plan](docs/deliverables/04-validation-plan/REPORT.md) for tested requirements, evidence and remaining limitations.
+The integrated source includes session authentication, browser key-vault registration and unlocking, encrypted owner-only uploads/downloads and signed deletion requests. Sharing supports complete DEK envelopes for direct recipients and Shamir shares with collective opening approvals. The full browser workflow passed 26/26 steps on 2026-12-01 ([docs/deliverables/04-validation-plan/evidence/2026-12-01-final-demo](docs/deliverables/04-validation-plan/evidence/2026-12-01-final-demo)); remaining limitations are listed in the validation plan. See the [validation plan](docs/deliverables/04-validation-plan/REPORT.md) for tested requirements, evidence and remaining limitations.
 
-## Requirements
+## Requirements (development and tests only; not needed for `python demo.py`)
 
 - Docker Desktop (Linux containers) with Compose.
 - Python 3.12 and Node.js 24.
@@ -81,9 +94,11 @@ The integrated source includes session authentication, browser key-vault registr
 
 ## How to run the application
 
-The complete application (browser app, FastAPI backend, PostgreSQL, MinIO, OpenBao, lifecycle workers and TLS ingress) runs as the isolated file demo. Details: [infra/FILE-DEMO.md](infra/FILE-DEMO.md).
+The complete application (browser app, FastAPI backend, PostgreSQL, MinIO, OpenBao, lifecycle workers and TLS ingress) runs as the isolated file demo. Details: [infra/FILE-DEMO.md](infra/FILE-DEMO.md). Or simply `python demo.py`, which performs the steps below.
 
 ```sh
+python infra/setup-local.py                   # once: local credentials
+python infra/setup-auth.py                    # once: Authentik secrets
 docker compose --env-file .env --env-file .env.auth --profile auth up -d --wait   # Authentik (SSO login)
 python infra/file-demo.py prepare             # once: synthetic secrets and TLS certificates
 python infra/file-demo.py up                  # start, unseal OpenBao, migrate the database
@@ -91,7 +106,7 @@ python infra/file-demo.py oidc                # once: demo SSO client and synthe
 python infra/file-demo.py status
 ```
 
-Open `https://localhost:18443` in a separate browser profile that trusts `secrets/file-demo/tls/ca.pem`. User passwords are in `secrets/file-demo/oidc.json`; a pseudonymous account needs a one-time invitation from `secrets/file-demo/anonymous-invitation.txt`.
+Open `https://localhost:18443` in a separate browser profile that trusts `secrets/file-demo/tls/ca.pem`. User passwords are in `secrets/file-demo/oidc.json`; a pseudonymous account needs a one-time invitation: `python infra/file-demo.py invite`.
 
 Stop with `python infra/file-demo.py down` (keeps data) or remove everything with `python infra/file-demo.py destroy --yes`.
 
@@ -105,7 +120,7 @@ Stop with `python infra/file-demo.py down` (keeps data) or remove everything wit
 | Security gates | `python -m unittest discover -s security -p "test_*.py"` | |
 | Lint and crypto contract | `npm run lint` and `npm run check:crypto` | Run in the repository root. |
 | All suites with an evidence report | `python infra/collect-evidence.py` | Writes a dated folder under `docs/deliverables/04-validation-plan/evidence/`. |
-| Real-browser flows | `node integration/demo-ui/e2e-complete.cjs <output-dir>` | Needs the running file demo and Playwright in `.tools/browser-tests`. |
+| Real-browser flows | `node integration/demo-ui/e2e-complete.cjs <output-dir>` | Needs the running file demo and Playwright in `.tools/browser-tests`; Playwright is needed only for these e2e scripts. |
 
 Test results and evidence for each security requirement are in the [validation plan](docs/deliverables/04-validation-plan/REPORT.md).
 

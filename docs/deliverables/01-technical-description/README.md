@@ -2,6 +2,6 @@
 
 Owner: Benedita, supported by Fabio and Chloe.
 
-[Read the report](REPORT.md). Status: substantive working draft updated 2026-12-03 with the expanded architectural rationale, requirements, actors, trust boundaries and data classification in English; human review, factual completion where marked and final submission formatting remain pending.
+[Read the report](REPORT.md). Status: submission version, 2026-12-06. Human review status is recorded in Deliverable 5 §6.
 
 See the [deliverables index](../README.md) for review and submission responsibilities.

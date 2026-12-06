@@ -107,7 +107,8 @@ class SqlUploadRepository:
                     if self._identity(op) != identity:
                         raise UploadReservationConflict()
                     return self._record(db, op)
-                if db.get(EncryptedFile, identity.file_id) is not None:
+                # Shared and owner-only files share KMS key and object names, so one id may exist in one table only.
+                if db.get(EncryptedFile, identity.file_id) is not None or db.get(SharedFile, identity.file_id) is not None:
                     raise UploadReservationConflict()
                 pending = db.scalar(
                     select(func.count())

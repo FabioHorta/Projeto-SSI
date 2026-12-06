@@ -194,6 +194,8 @@ http {
     location ~ ^/(auth|files|uploads|shared-files|open-requests|deletion-requests|audit)(/|$) {
       proxy_pass http://127.0.0.1:8000;
       proxy_set_header Host $http_host;
+      # Overwrite any client-sent value so per-IP rate limits see the real peer, not a spoofed one.
+      proxy_set_header X-Forwarded-For $remote_addr;
       proxy_http_version 1.1;
       proxy_read_timeout 60s;
     }

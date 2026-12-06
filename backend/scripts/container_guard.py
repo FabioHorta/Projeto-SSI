@@ -152,7 +152,7 @@ def main():
     os.chdir(root)
     os.execv(sys.executable, [sys.executable, '-m', 'uvicorn', 'app.main:app',
              '--host', '0.0.0.0', '--port', '8000', '--workers', '1',
-             '--no-proxy-headers', '--limit-concurrency', '16', '--no-access-log'])  # 4 refused two concurrent logins (503)
+             '--proxy-headers', '--forwarded-allow-ips', '127.0.0.1', '--limit-concurrency', '16', '--no-access-log'])  # Trust only the co-located nginx for the client IP; 4 refused two concurrent logins (503).
 
 
 if __name__ == '__main__':

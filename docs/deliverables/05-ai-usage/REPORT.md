@@ -39,7 +39,7 @@ This document describes how AI contributed to the project, the principal instruc
 
 Under the team rule, only Benedita and Fábio interacted directly with AI. 
 
-The team previously reset the recording boundary so unrelated initial preparation/language requests would be excluded. Existing implementation records begin on 2026-11-20. Do not reconstruct excluded preparation as though it had been recorded contemporaneously. This final consolidation is recorded below because it directly authors the assessed deliverables.
+The team previously reset the recording boundary so unrelated initial preparation/language requests would be excluded. Existing implementation records begin on 2026-11-20. The excluded preparation is not reconstructed here and is not presented as contemporaneously recorded. This final consolidation is recorded below because it directly authors the assessed deliverables.
 
 ## 2. Human work before and after interaction
 
@@ -425,7 +425,7 @@ AI was most useful for structure and breadth: turning decisions into interfaces,
 | Browser UX, key handling and safe rendering | Chloe | Reviewed and accepted the updates made by Fábio's AI session to align frontend/api/client.js with session cookies, X-CSRF-Token, and multipart uploads, as well as the 4 merge fixes (undeclared variable, `<input>` value check for threshold k, duplicate title, and missing CSS link). Checked and completed the browser safeguards in Deliverable 3 (see §5.4). | Confirmed by Chloe on 2026-12-04 |
 | Threats, audit, adversarial tests and residual risk | Daniel | Accepted metadata separation with mandatory content checks and late-fault reporting. Rejected definitive production-speed claims based on simulated services. Accepted the local audit findings and rejected treating them as proof of full DEC-06 conformance or independent anchoring. [Two AI-assisted comparisons, with evidence](2026-12-01-daniel-documentation-review.md). | Confirmed by Daniel on 2026-12-01 after AI-assisted preparation |
 
-Use explicit **accepted / corrected / rejected**, reasons, reviewer and date. Preserve the original suggestion or a faithful summary alongside the correction. Do not fill this table with generated endorsements.
+Entries use explicit **accepted / corrected / rejected** outcomes with reasons, reviewer and date, and keep the original suggestion or a faithful summary alongside the correction. Rows without a human entry stay pending; the table contains no generated endorsements.
 
 ### Commits received and changed
 

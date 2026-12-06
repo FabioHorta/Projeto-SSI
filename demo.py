@@ -6,6 +6,7 @@
 """
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -23,6 +24,8 @@ def step(text):
 
 def run(command, **kwargs):
     """Run a step and stop with a clear message if it fails, instead of continuing half set up."""
+    # The file demo reaches Authentik through its ingress under /identity/ (OIDC issuer path).
+    kwargs.setdefault("env", {**os.environ, "AUTHENTIK_WEB__PATH": "/identity/"})
     result = subprocess.run(command, cwd=ROOT, **kwargs)
     if result.returncode != 0:
         sys.exit(f"\nFAILED: {' '.join(map(str, command))} (exit {result.returncode}). Fix the error above and run again.")
@@ -39,10 +42,27 @@ def check_requirements():
         sys.exit("FAILED: Docker is not installed. Install Docker Desktop and start it.")
     if subprocess.run(["docker", "info"], capture_output=True).returncode != 0:
         sys.exit("FAILED: Docker is installed but not running. Start Docker Desktop and run again.")
-    try:
-        import cryptography  # noqa: F401  (needed by the setup scripts)
-    except ImportError:
-        sys.exit("FAILED: Python packages missing. Run: python -m pip install -r requirements-ci.txt")
+
+
+VENV = ROOT / ".venv"
+VENV_PYTHON = VENV / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
+REQUIREMENTS = ["backend/requirements.txt", "backend/requirements-storage.txt", "requirements-ci.txt"]
+
+
+def ensure_venv():
+    """Database migrations run on the host, so the backend packages must be installed; a local venv keeps them
+    out of the system Python. Re-runs this script inside the venv."""
+    if Path(sys.prefix).resolve() == VENV.resolve():
+        return
+    if not VENV_PYTHON.exists():
+        step("Creating .venv with the backend packages (first run only)")
+        run([sys.executable, "-m", "venv", str(VENV)])
+    marker = VENV / ".demo-requirements"
+    wanted = "".join((ROOT / r).read_text(encoding="utf-8") for r in REQUIREMENTS)
+    if not marker.exists() or marker.read_text(encoding="utf-8") != wanted:
+        run([str(VENV_PYTHON), "-m", "pip", "install", "-q", *sum((["-r", r] for r in REQUIREMENTS), [])])
+        marker.write_text(wanted, encoding="utf-8")
+    sys.exit(subprocess.run([str(VENV_PYTHON), str(Path(__file__).resolve()), *sys.argv[1:]], cwd=ROOT).returncode)
 
 
 def wait_for_authentik(seconds=300):
@@ -60,6 +80,7 @@ def wait_for_authentik(seconds=300):
 
 def start():
     check_requirements()
+    ensure_venv()
     step("Local secrets (generated once on this machine, never shared)")
     if not (ROOT / ".env").exists():
         run([sys.executable, "infra/setup-local.py"])
@@ -74,6 +95,8 @@ def start():
     if not SECRETS.exists():
         file_demo("prepare")
     file_demo("up")
+    # nginx resolves Authentik's address once at start; refresh it in case Authentik was just recreated.
+    run(["docker", "restart", "perdeu-se-file-demo-files-ingress-1"], capture_output=True)
     if not (SECRETS / "oidc-state.json").exists():
         step("Creating the SSO client and two synthetic test users")
         file_demo("oidc")

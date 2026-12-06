@@ -99,7 +99,7 @@ def key_directory(user_id: UUID, loaded=Depends(get_session_context), db=Depends
                                           "fingerprint": key.fingerprint})
         if set(keys) != {"rsa-oaep", "ecdsa-signing"}:
             raise HTTPException(404, "Account has no registered keys.")
-        return {"id": str(user.id), "pseudonym": user.pseudonym, "name": user.username or user.pseudonym,
+        return {"id": str(user.id), "pseudonym": user.pseudonym,
                 "rsa": keys["rsa-oaep"], "signing": keys["ecdsa-signing"]}
     except SQLAlchemyError:
         raise HTTPException(503, "Key directory unavailable.") from None

@@ -172,3 +172,12 @@ test('approval refuses a validly signed open request for another file or policy'
     for (const change of [{ file_id: crypto.randomUUID() }, { policy_digest: 'a'.repeat(64) }])
         await rejectsWithoutRelease(async () => shared.createApproval(await resigned(change)), /does not match the signed manifest/)
 })
+
+test('AT-20 residual: a directory key swap after first contact is refused', async () => {
+    const { pinDirectoryEntry } = await import('../api/client.js')
+    const store = new Map(), storage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }
+    const entry = (n) => ({ id: 'u1', rsa: { public_jwk: { kty: 'RSA', n, e: 'AQAB' } }, signing: { public_jwk: { kty: 'EC', crv: 'P-256', x: 'x', y: 'y' } } })
+    pinDirectoryEntry(entry('a'), storage)
+    pinDirectoryEntry(entry('a'), storage)
+    assert.throws(() => pinDirectoryEntry(entry('b'), storage), /changed since this browser first saw them/)
+})

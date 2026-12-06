@@ -62,7 +62,7 @@ The T01–T18 identifiers follow the consolidated decisions. T19–T24 cover rec
 | T05 — FR-05, SR-03/04 | Direct-sharing implementation and trusted A/B/C keys available. A shares with B; C tries access; swap recipient key/wrapper/policy. | B recovers exact bytes; C and substituted key/policy fail. Record API and client verification evidence. | Alessandra + Matilde |
 | T06 — FR-06, SR-15/20 | A reviewed synthetic 3-of-5 distribution exists. Compare two shares, two distinct three-share groups, all five, duplicates and mixed distributions. Inspect for an alternative full DEK wrapper. | Three reconstruct; two/duplicate/mixed cases fail or are rejected before use. No owner-only bypass. Share authentication is tested separately from polynomial reconstruction. | Alessandra + Daniel |
 | T07 — FR-06, SR-05/15/20 | Collective request protocol available. Replay approval, alter destination/file/revision/purpose, expire request, race duplicate contributions. | Only fresh correctly bound distinct approvals count; one intended effect; rejection is audited. No unapproved destination obtains reusable shares. | Matilde + Daniel |
-| T08 — FR-05/06 (revocation limit, Deliverable 2 section 6) | Shared file has two revisions. Revoke B, rotate/distribute new keys and publish new authenticated revision; B retains old data. | B cannot obtain new protected revision through the system; old copied plaintext/keys remain recoverable and are explicitly outside revocation claims. | Alessandra + Daniel |
+| T08 — FR-05/06, SR-02/03 (revocation limit, Deliverable 2 section 6; AT-12) | Shared file has two revisions. Revoke B, rotate/distribute new keys and publish new authenticated revision; B retains old data. | B cannot obtain new protected revision through the system; old copied plaintext/keys remain recoverable and are explicitly outside revocation claims. | Alessandra + Daniel |
 | T09 — FR-07, SR-09/15 | Isolated disposable KMS/files only. Try owner-only and collective deletion with insufficient, sufficient, expired and replayed approvals; race a stale upload worker. | No unauthorised KE destruction; collective owner+k−1 is enforced; approved deletion destroys relevant KE, retains tombstone and prevents stale reactivation. | Alessandra + Daniel + Fábio |
 | T10 — FR-07/10, SR-09 | Approved isolated backup/restore exercise. Retain only ciphertext/database backup, destroy test KE, restore data; separately demonstrate the effect of a recoverable KE snapshot. | Application backup alone cannot recover deleted access. A recoverable KE snapshot demonstrates the guarantee's limit rather than being reported as a deletion pass. | Fábio + Alessandra |
 | T11 — FR-01, SR-06/22/26 | Reachable approved Authentik origin and exact `/auth/callback` URI. Exercise correct flow; wrong state/nonce/issuer/audience/expiry, reused code, wrong redirect and missing PKCE verifier; logout/replay. | Only valid flow issues a fresh session; invalid callback/replay rejected; logout invalidates server state. Prototype auth does not bypass final policy. | Matilde + Daniel |
@@ -125,11 +125,11 @@ The browser checks below complete scenarios T01, T03, and T18 to make sure the b
 | FR-09 | T04, T14, T19 |
 | FR-10 | T10, T17, T23 |
 
-Each security requirement is summarised in section 4.0 and detailed in Appendix A. The threat cross-reference in section 4.2 records the negative checks.
+Each security requirement is summarised in section 4.0 and detailed in Appendix A. The threat cross-reference in section 4.3 records the negative checks.
 
 ### 4.0 Coverage summary
 
-Every security requirement of Deliverable 2 has at least one test. Deliverable 2 defines 25 security requirements; SR-16 was withdrawn there, leaving 24 in this summary. Of those 24, **8 are PASS** for their executed cases, **15 are PARTIAL** and **1 (SR-17) is NOT EXECUTED**. **PASS** means the executed cases met their criteria; it does not extend to cases listed as open in Appendix A. The demonstration application is used only as evidence for these design requirements.
+Every security requirement of Deliverable 2 has at least one test. Deliverable 2 numbers its security requirements SR-01 to SR-26; SR-16 was withdrawn there and is not counted, leaving 25 active requirements in this summary. Of those 25, **8 are PASS** for their executed cases, **16 are PARTIAL** and **1 (SR-17) is NOT EXECUTED**. **PASS** means the executed cases met their criteria; it does not extend to cases listed as open in Appendix A. The demonstration application is used only as evidence for these design requirements.
 
 | SR | Status | Main evidence |
 | --- | --- | --- |
@@ -186,11 +186,11 @@ Use isolated fixtures throughout. The verifier's signer key and last accepted ex
 | T13/T25 / SR-12, SR-17 / AT-15 — use controlled audit availability fixtures before and after a critical intent. Record operation state, durable contingency, resumption and matching/conflicting event-ID receipts. | Pass if no success is unaudited, the contingency survives restart and is validated before resumption, and conflicting IDs produce an incident. Fail on loss, silent conflict or premature success. | Transactional tests support a subset. Complete E2E case unexecuted. |
 | T16 / SR-10, SR-12 / AT-08, AT-15 — control verifier clock, phase completion, checkpoint visibility and monitor heartbeat. | Pass if the visible health state changes and alerts identify the stale checkpoint, unmatched intent and missing monitor within configured intervals. Fail if silence is reported as healthy. | Complete timed acceptance case unexecuted. |
 
-[Evidence review](EVIDENCE-REVIEW.md) · [Threat scenarios](../02-requirements-threat-model/REPORT.md#52-audit-and-identity-scenarios-reviewed-for-validation)
+[Evidence review](EVIDENCE-REVIEW.md) · [Threat scenarios](../02-requirements-threat-model/REPORT.md#52-scenario-sheets)
 
 ### 4.2 Validation records by security requirement
 
-The validation records by requirement appear once in Appendix A. Section 4.0 gives their status summary; sections 5 and 6 give the evidence inventory and overall conclusions.
+The validation record of each security requirement (controls and tests, procedure, criteria and observation) appears once, in Appendix A. Section 4.0 gives the status summary, and sections 5 and 6 give the evidence inventory and the overall conclusions.
 
 ### 4.3 Threat-to-control and negative-test cross-reference
 
@@ -233,7 +233,7 @@ The final evidence is listed below; Appendix B keeps the earlier collections for
 
 ## 6. Conclusion
 
-The plan defines 27 test scenarios that cover every functional requirement, every security requirement and every attack scenario of Deliverable 2. The executed tests show that the main guarantees hold in the demonstration environment: content and filenames reach the server only encrypted; tampered content is rejected before decryption; a collective file opens with `k` distinct approvals and never with fewer; deletion destroys the per-file KE and stays blocked rather than reporting false success when OpenBao or MinIO fail; logins reject replayed callbacks and challenges; and the audit verifier detects modified, missing, reordered and forked history.
+The plan defines 27 test scenarios that cover every functional requirement, every security requirement and every attack scenario of Deliverable 2. Of the 25 active security requirements, 8 are PASS for their executed cases, 16 are PARTIAL (a named subset was observed and the open cases are listed in Appendix A) and 1 is NOT EXECUTED. The executed tests show that the main guarantees hold in the demonstration environment: content and filenames reach the server only encrypted; tampered content is rejected before decryption; a collective file opens with `k` distinct approvals and never with fewer; deletion destroys the per-file KE and stays blocked rather than reporting false success when OpenBao or MinIO fail; logins reject replayed callbacks and challenges; and the audit verifier detects modified, missing, reordered and forked history.
 
 The remaining work, in order of priority:
 
@@ -499,7 +499,7 @@ The linked files are archived observations. Where a single requirement relies on
 
 ### SR-26 Session lifecycle
 
-**Controls and tests.** M-06 · T11/T11-b · AT-18.
+**Controls and tests.** M-06 · T11/T11-b · AT-24.
 
 **Preconditions and procedure.** Use a synthetic IdP. 1. Compare the session identifier before and after login and after key association. 2. Expire sessions by idle and absolute limits. 3. Log out and replay the old cookie.
 
@@ -534,18 +534,18 @@ The [evidence review](EVIDENCE-REVIEW.md) explains how the December runs superse
 
 Counts are overlapping historical snapshots and must not be added together as independent test totals. Dependency deprecation warnings and the Windows symlink skip remain visible limitations. The later crypto import activates the crypto gate; earlier NOT APPLICABLE results describe the preceding source snapshot, not passed application cryptography tests.
 
-## Appendix C. Execution record template
+## Appendix C. Template used for each execution record (filled records: evidence/*/INDEX.md)
 
-Each new execution is recorded with the fields below.
+Each execution is recorded with the fields below; the filled records are in the `INDEX.md` of each evidence folder.
 
 | Field | Recorded value |
 | --- | --- |
-| Test / requirement / attack IDs | To be supplied |
-| Date, author and independent human reviewer | To be supplied after execution/review |
-| Branch/commit and environment versions | To be supplied |
+| Test / requirement / attack IDs | — |
+| Date, author and independent human reviewer | — |
+| Branch/commit and environment versions | — |
 | Fixture IDs and preconditions | Synthetic only; no credentials |
-| Exact steps/command | To be supplied |
+| Exact steps/command | — |
 | Expected outcome | Reference the scenario above |
-| Observed outcome and evidence path | To be supplied from actual output |
-| Status | NOT EXECUTED until run |
-| Failure/limitation and next action | To be supplied |
+| Observed outcome and evidence path | — |
+| Status | — (NOT EXECUTED until run) |
+| Failure/limitation and next action | — |

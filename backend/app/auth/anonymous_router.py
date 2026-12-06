@@ -5,7 +5,7 @@ import secrets
 from uuid import UUID, uuid4
 
 import rfc8785
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic import model_validator
 from sqlalchemy import select
@@ -21,7 +21,9 @@ from app.db import get_db
 from app.files.schemas import _decode_canonical_base64url
 from app.models import AuditOutcome, AuthType, Role, User
 from cryptography.exceptions import InvalidSignature
-from app.limits import MAX_CHALLENGE_ATTEMPTS
+from app.auth.oidc_router import _source_ip
+from app.auth.rate_limit import RegistrationRateLimiter
+from app.limits import ANON_CHALLENGE_ATTEMPTS, ANON_CHALLENGE_WINDOW_SECONDS, MAX_CHALLENGE_ATTEMPTS
 
 router = APIRouter(prefix="/auth/anonymous", tags=["anonymous-auth"])
 INVITE_TTL = timedelta(hours=24)
@@ -83,8 +85,22 @@ def create_invitation(loaded=Depends(get_csrf_protected_session), db: Session = 
         raise HTTPException(503, "Authentication service temporarily unavailable.") from None
 
 
+_challenge_limiter = RegistrationRateLimiter(max_attempts=ANON_CHALLENGE_ATTEMPTS,
+                                             window_seconds=ANON_CHALLENGE_WINDOW_SECONDS)
+
+
+def get_challenge_limiter() -> RegistrationRateLimiter:
+    return _challenge_limiter
+
+
 @router.post("/challenge")
-def create_login_challenge(body: LoginChallengeRequest, db: Session = Depends(get_db)):
+def create_login_challenge(body: LoginChallengeRequest, request: Request, db: Session = Depends(get_db),
+                           limiter: RegistrationRateLimiter = Depends(get_challenge_limiter)):
+    # Unauthenticated endpoint: a per-IP limit bounds how fast the challenge table can grow.
+    decision = limiter.reserve(_source_ip(request))
+    if decision.retry_after:
+        raise HTTPException(429, "Too many login attempts. Try again later.",
+                            headers={"Retry-After": str(decision.retry_after)})
     try:
         now = _now()
         if body.invitation:
