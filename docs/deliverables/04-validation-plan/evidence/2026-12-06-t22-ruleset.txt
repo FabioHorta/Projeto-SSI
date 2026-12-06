@@ -1,0 +1,21 @@
+T22 GitHub ruleset and CI gate - 2026-12-06 (repository FabioHorta/Projeto-SSI, private)
+
+Finding: ruleset 27718808 'main-protection' was 'active' but conditions.ref_name.include was [] -> it targeted no branch; GET /rules/branches/main returned nothing and direct pushes to main succeeded.
+Fix: include ['~DEFAULT_BRANCH']; required checks extended from 'AI usage declaration' to also 'Source quality', 'Python tests', 'Secrets and gate tests'. No bypass actors.
+
+Rules now applied to main (GET /repos/FabioHorta/Projeto-SSI/rules/branches/main):
+  deletion
+  non_fast_forward
+  pull_request (approvals: 1, dismiss stale: true)
+  required_status_checks (AI usage declaration, Source quality, Python tests, Secrets and gate tests)
+
+1. Direct push of a commit to main:
+  ! [remote rejected] HEAD -> main (push declined due to repository rule violations)
+  remote: - 4 of 4 required status checks are expected.
+
+2. Branch t22-probe with backend/app/t22_probe.py (syntax error + undefined name), CI run 47705599050:
+  Source quality: failure (failed step: Syntax and nonempty test prerequisites)
+  Python tests: success
+  Secrets and gate tests: success
+
+Local pre-commit 'Detect hardcoded secrets' ran on every commit (gitleaks).
