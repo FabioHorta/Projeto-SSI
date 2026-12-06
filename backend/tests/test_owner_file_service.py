@@ -8,6 +8,7 @@ import os
 from uuid import uuid4
 
 import pytest
+from app.files.sharing_models import SharedFile
 import rfc8785
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec, rsa, padding, utils
@@ -67,7 +68,7 @@ class TestStorage:
 @pytest.fixture
 def flow():
     engine = create_engine("sqlite://")
-    for model in (User, RegisteredKey, EncryptedFile, UploadOperation):
+    for model in (User, RegisteredKey, EncryptedFile, UploadOperation, SharedFile):
         model.__table__.create(engine)
     sessions = sessionmaker(engine, expire_on_commit=False)
     owner, rid, sid, file_id = uuid4(), uuid4(), uuid4(), uuid4()

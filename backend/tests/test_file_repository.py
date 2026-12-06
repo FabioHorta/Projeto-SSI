@@ -3,6 +3,7 @@ from dataclasses import replace
 from uuid import uuid4
 
 import pytest
+from app.files.sharing_models import SharedFile
 from sqlalchemy import create_engine, select, Table, Column, Integer, MetaData, insert, func
 from sqlalchemy.orm import sessionmaker
 
@@ -25,6 +26,7 @@ def setup_repo():
     User.__table__.create(engine)
     EncryptedFile.__table__.create(engine)
     UploadOperation.__table__.create(engine)
+    SharedFile.__table__.create(engine)
     sessions = sessionmaker(engine, expire_on_commit=False)
     owner = uuid4()
     with sessions.begin() as db:

@@ -75,7 +75,7 @@ Threat assumptions:
 
 ## 3. Security requirements
 
-SR-17 to SR-19 and AT-15/AT-16 were added on 2026-11-27 from corrected DEC4–DEC6 diagrams. SR-20 to SR-26 and AT-17 to AT-21 were added in a later revision to cover R-C, R-D and R-E explicitly and to close threat-to-requirement gaps, and SR-16 was withdrawn. The demo evidences selected deletion paths and the source has a file-session key gate. Full acceptance of SR-17 to SR-19 is tracked under T25 to T27 in [Deliverable 4](../04-validation-plan/REPORT.md).
+SR-17 to SR-19 and AT-15/AT-16 were added on 2026-11-27 from corrected DEC4–DEC6 diagrams. SR-20 to SR-26 and AT-17 to AT-27 were added in later revisions to cover R-C, R-D and R-E explicitly and to close threat-to-requirement gaps, and SR-16 was withdrawn. The demo evidences selected deletion paths and the source has a file-session key gate. Full acceptance of SR-17 to SR-19 is tracked under T25 to T27 in [Deliverable 4](../04-validation-plan/REPORT.md).
 
 | ID and origin | Requirement | Property | Priority | Design control |
 | --- | --- | --- | --- | --- |
@@ -102,8 +102,8 @@ SR-17 to SR-19 and AT-15/AT-16 were added on 2026-11-27 from corrected DEC4–DE
 | SR-22 · R-D — “autenticação unificada” / AT-05 | The system shall validate OIDC state, nonce, PKCE and token claims before issuing an institutional session. | Authenticity | High | OIDC callback validation |
 | SR-23 · R-E / AT-08, AT-15 | The system shall create an attributable audit record for every security-relevant operation by either identity model, identifying the actor by institutional identity or pseudonymous credential. | Auditability, traceability | High | Mandatory event creation and actor binding |
 | SR-24 · R-D, R-E / AT-14 | Audit records shall not contain original filenames or the civil identity of pseudonymous users. | Confidentiality, anonymity | Medium | Opaque file references and data minimisation |
-| SR-25 · R-D / AT-05, AT-10 | The system shall authenticate pseudonymous login using a single-use, short-lived challenge bound to the credential, purpose and expected origin, and shall limit failed attempts (five invalid proofs consume the challenge). | Authenticity | High | Credential-bound challenge, expiry, atomic single-use consumption and attempt limit |
-| SR-26 · R-D / AT-18 | The system shall issue a new session identifier at authentication and at privilege change, expire sessions after the configured idle and absolute limits, and invalidate the server-side session on logout. | Authenticity | High | Server-side sessions, identifier rotation, bounded lifetime and logout invalidation |
+| SR-25 · R-D / AT-05, AT-10 | The system shall authenticate pseudonymous login using a single-use, short-lived challenge bound to the credential and purpose (signing domain and login or enrolment mode), and shall limit failed attempts (five invalid proofs consume the challenge). | Authenticity | High | Credential- and purpose-bound challenge, expiry, atomic single-use consumption and attempt limit |
+| SR-26 · R-D / AT-24 | The system shall issue a new session identifier at authentication and at privilege change, expire sessions after the configured idle and absolute limits, and invalidate the server-side session on logout. | Authenticity | High | Server-side sessions, identifier rotation, bounded lifetime and logout invalidation |
 
 Assignment origins (section 4, using the report guide's labels): **R-A**, security by default for file exchange and cloud storage; **R-B**, prevent recovery after cryptographically secure deletion; **R-C**, collective opening at the minimum threshold, as clarified in M04; **R-D**, unified or pseudonymous authentication with traceability; **R-E**, traceability and audit integrity for either identity model. R-E is addressed through detection against trusted checkpoints, with the limitations in AT-08.
 
@@ -153,16 +153,16 @@ Trust boundaries follow [Deliverable 1](../01-technical-description/REPORT.md): 
 
 ## 5. Threat scenarios and residual risks
 
-Threats were identified with STRIDE applied to each trust boundary of Deliverable 1, and then refined into concrete attack scenarios (AT-xx). AT-01 to AT-16 come from the initial analysis; AT-17 to AT-23 were added in a review of the implemented prototype. The summary below shows which scenarios cover each STRIDE category.
+Threats were identified with STRIDE applied to each trust boundary of Deliverable 1, and then refined into concrete attack scenarios (AT-xx). AT-01 to AT-16 come from the initial analysis; AT-17 to AT-27 were added in later reviews of the implemented prototype. The summary below shows which scenarios cover each STRIDE category.
  
 | STRIDE category | Main boundary | Scenarios |
 | --- | --- | --- |
-| Spoofing | Browser/backend, backend/IdP, pseudonymous login, key registry | AT-04, AT-05, AT-17, AT-20 |
+| Spoofing | Browser/backend, backend/IdP, pseudonymous login, key registry | AT-04, AT-05, AT-17, AT-20, AT-24, AT-27 |
 | Tampering | Storage, audit, client delivery, key registry | AT-04, AT-08, AT-12, AT-13, AT-20 |
 | Repudiation | Audit, deletion approvals | AT-08, AT-15, AT-16 |
 | Information disclosure | Browser, storage, audit metadata, released wrappers | AT-01, AT-02, AT-06, AT-07, AT-11, AT-14, AT-19, AT-22, AT-23 |
-| Denial of service | Upload parser, challenges, single host, key loss, key destruction | AT-10, AT-18, AT-21 |
-| Elevation of privilege | API, service identities | AT-01, AT-03, AT-09, AT-11 |
+| Denial of service | Upload parser, challenges, single host, key loss, key destruction | AT-10, AT-18, AT-21, AT-26 |
+| Elevation of privilege | API, service identities, invitations | AT-01, AT-03, AT-09, AT-11, AT-25 |
  
 Priority combines likelihood and impact on a three-level scale. High priority means a realistic attacker in scope (ADV-1 to ADV-6) could break confidentiality, threshold or deletion guarantees. Medium priority means the attack needs privileged access or causes loss of availability or privacy rather than disclosure of file content. These are qualitative judgements, not measured probabilities.
 
@@ -170,13 +170,13 @@ Priority combines likelihood and impact on a three-level scale. High priority me
 
 Using the scenario 1.2 of Deliverable 1, the main threats are concrete people with concrete goals:
 
-| Who | What they try with `classified-report.txt` | What stops them | Scenario |
+| Scenario / priority | What they try with `classified-report.txt` | What stops them (controls, SRs, tests) | Residual risk |
 | --- | --- | --- | --- |
 | AT-01 / High | IDOR: user B substitutes user A's file/operation ID. | Scope lookups and key removal to authorised identity; T04. SR-03/SR-19. | A stolen authorised session still acts as that user. |
 | AT-02 / High | XSS through filenames, labels, errors or unsafe UI rendering steals browser plaintext or acts through the session. | Text-only rendering, no unsafe HTML interpolation, CSP/dependency review; T18. SR-06/SR-14. | HttpOnly cannot stop injected code from acting through a session or reading unlocked plaintext. |
 | AT-03 / High | SQL/shell injection in IDs, search fields, labels or diagnostic parameters. | Strict schemas, bound queries, fixed argument arrays and no dynamic evaluation; T18. SR-07. | Each real integration must be tested; framework choice is insufficient evidence. |
 | AT-04 / High | Ciphertext, manifest, key ID or recipient substitution. | Signed canonical context, trusted key versions, hashes, GCM and AAD; T01/T02/T21/T24. SR-02/SR-04. | Compromised registered private keys permit impersonation; public-key directory compromise remains serious. |
-| AT-05 / High | Forged/replayed OIDC callback, pseudonymous challenge or collective approval. | State/nonce/PKCE, token validation, purpose/expiry binding and atomic consumption; T07/T11/T12. SR-05/SR-06/SR-22/SR-25. | Identity-provider compromise need explicit review. |
+| AT-05 / High | Forged/replayed OIDC callback, pseudonymous challenge or collective approval. | State/nonce/PKCE, token validation, purpose/expiry binding and atomic consumption; T07/T11/T12. SR-05/SR-06/SR-22/SR-25. | Identity-provider compromise needs explicit review (AT-27). |
 | AT-06 / High | `k−1` colluding holders attempt reconstruction, or an owner uses an alternative full DEK wrapper. | Correct Shamir construction, distinct share validation and no threshold bypass; T06. SR-15/SR-20. | `k` colluding holders can reconstruct; copied secrets cannot be recalled. |
 | AT-07 / High | Restore KE snapshots after a claimed deletion. | Review KMS recovery/backups; destroy relevant per-file KE versions; T09/T10. SR-09. | Host or backup administrator may retain copies; deletion is conditional. |
 | AT-08 / High | Edit/truncate/rewrite an audit chain and its local signing material. | Restricted append, signed external checkpoints, independent trusted verifier state; T13/T15. SR-08/SR-10/SR-23. | Events never emitted and the unanchored tail may remain undetectable; external admin trust persists. |
@@ -188,11 +188,11 @@ Using the scenario 1.2 of Deliverable 1, the main threats are concrete people wi
 | AT-14 / Medium | Link pseudonyms through IP addresses, timing, invitations or audit metadata. | Minimise collected fields and restrict audit access; T12/T15 review. SR-14/SR-21/SR-24. | The design offers credential pseudonymity, not traffic-analysis resistance. |
 | AT-15 / High | Make the audit service unavailable, or replay an event ID with altered content, to perform operations that are never recorded. | Durable contingency, suspension of auditable operations, event-ID conflict raised as incident (SR-17); T25. SR-10/SR-17/SR-23. | Events suppressed by an administrator controlling every copy remain undetectable before the next checkpoint. |
 | AT-16 / Medium | Stall or race a deletion (expired quorum, stale approvals, partial S3 cleanup) to leave data accessible while it is reported as deleted. | Deletion state machine with `LIMPEZA_PENDENTE` and reconciliation (SR-18); T26. SR-05/SR-09/SR-18. | Copies made before deletion are out of scope. |
-| AT-17 / Medium | Loss of a private key or device makes a user's files unrecoverable, or the key of a lost or stolen device is never revoked. | Encrypted local key vault (SR-04); key-registration, revocation and device-migration policy still to be defined (section 6); T03/T21. | No automatic private-key recovery in the accepted prototype; availability loss for that user is accepted. |
-| AT-18 / Medium | Session fixation or theft before login: an attacker plants or captures a pre-authentication session ID and reuses it after the victim authenticates. | Identifier regenerated after authentication and pre-authentication state expiring after 5 minutes (design in Deliverable 3, not yet demonstrated); T11. SR-06/SR-22/SR-26. | Rotation and expiry are not yet covered by executed tests (T11-b). |
-| AT-19 / Medium | Invitation abuse: a leaked or reused invitation lets an attacker enrol a pseudonymous credential, or one person enrols several. | Invitation-restricted enrolment (FR-02); single-use and expiry handling to be confirmed; T12. SR-21. | Invitations limit enrolment but cannot prevent one person holding several credentials. |
-| AT-20 / High | The KMS is unavailable or its recovery material is lost, making all files unreadable. | OpenBao unseal/recovery quorum of 2-of-3 and documented custody (Deliverable 3); T10/T17. SR-09. | Independent custody is still pending: all staged shares on one host is not separation of custodians. |
-| AT-21 / High | The identity provider is compromised or misconfigured and issues valid-looking tokens for arbitrary institutional identities. | Token validation (SR-22) detects invalid tokens but not a compromised issuer; IdP configuration is a stated trust assumption (section 1); T11. | Outside application control; accepted as a trust assumption. |
+| AT-18 / Medium | Loss of a private key or device makes a user's files unrecoverable, or the key of a lost or stolen device is never revoked. | Encrypted local key vault (SR-04); key-registration, revocation and device-migration policy still to be defined (section 6); T03/T21. | No automatic private-key recovery in the accepted prototype; availability loss for that user is accepted. |
+| AT-24 / Medium | Session fixation or theft before login: an attacker plants or captures a pre-authentication session ID and reuses it after the victim authenticates. | Server-side opaque sessions issued with a new random identifier at login, with the previous cookie session revoked on institutional login; pre-authentication state expiring after 5 minutes (Deliverable 3); T11/T11-b. SR-06/SR-22/SR-26. | Rotation and expiry are not yet covered by executed tests (T11-b). |
+| AT-25 / Medium | Invitation abuse: a leaked or reused invitation lets an attacker enrol a pseudonymous credential, or one person enrols several. | Invitation-restricted enrolment (FR-02); invitations are single-use and expire after 24 hours; T12. SR-21. | Invitations limit enrolment but cannot prevent one person holding several credentials. |
+| AT-26 / High | The KMS is unavailable or its recovery material is lost, making all files unreadable. | OpenBao unseal/recovery quorum of 2-of-3 and documented custody (Deliverable 3); T10/T17. SR-09. | Independent custody is still pending: all staged shares on one host is not separation of custodians. |
+| AT-27 / High | The identity provider is compromised or misconfigured and issues valid-looking tokens for arbitrary institutional identities. | Token validation (SR-22) detects invalid tokens but not a compromised issuer; IdP configuration is a stated trust assumption (section 1); T11. | Outside application control; accepted as a trust assumption. |
 
 
 The two figures below show two of these attacks failing in the demonstration.
@@ -203,7 +203,7 @@ The two figures below show two of these attacks failing in the demonstration.
 
 ### 5.1 Catalogue
 
-The table lists every attack scenario, from AT-01 to AT-23, with the adversary, the security requirements it targets (SR-xx) and a qualitative priority to guide the review. Each identifier links to its scenario sheet in section 5.2.
+The table lists every attack scenario, from AT-01 to AT-27, with the adversary, the security requirements it targets (SR-xx) and a qualitative priority to guide the review. Each identifier links to its scenario sheet in section 5.2.
  
 | ID | Attack | Adversary | SR | Priority |
 | --- | --- | --- | --- | --- |
@@ -230,8 +230,12 @@ The table lists every attack scenario, from AT-01 to AT-23, with the adversary, 
 | [AT-21](#at-21-ke-destruction-without-verifiable-authorisation) | KE destruction without verifiable authorisation | ADV-6 | SR-08, 09, 18 | High |
 | [AT-22](#at-22-capturing-a-download-and-decrypting-after-deletion) | Capturing a download and decrypting after deletion | ADV-1, 2, 7 | SR-09 | Medium |
 | [AT-23](#at-23-local-vault-as-an-oracle-offline-attack-on-the-password) | Unlocked local vault as an oracle; offline attack on the password | ADV-4 (malware, XSS) | SR-04, 06 | Medium |
+| [AT-24](#at-24-session-fixation-or-theft-before-login) | Session fixation or theft before login | ADV-1, 4 | SR-06, 22, 26 | Medium |
+| [AT-25](#at-25-invitation-abuse) | Invitation abuse | ADV-2 | SR-21 | Medium |
+| [AT-26](#at-26-kms-unavailable-or-recovery-material-lost) | KMS unavailable or recovery material lost | ADV-7 (and accidental loss) | SR-09 | High |
+| [AT-27](#at-27-identity-provider-compromise) | Identity-provider compromise | ADV-7 (external IdP administrator) | SR-22 | High |
  
-The [attack-to-control and test matrix](../04-validation-plan/REPORT.md#42-threat-to-control-and-negative-test-cross-reference) in Deliverable 4 maps every AT identifier to requirements, mechanisms and tests.
+The [attack-to-control and test matrix](../04-validation-plan/REPORT.md#43-threat-to-control-and-negative-test-cross-reference) in Deliverable 4 maps every AT identifier to requirements, mechanisms and tests.
  
 ### 5.2 Scenario sheets
  
@@ -545,11 +549,11 @@ The [attack-to-control and test matrix](../04-validation-plan/REPORT.md#42-threa
 | --- | --- |
 | Asset and property | Authenticity of the RSA/ECDSA public keys and of the ephemeral keys: anything encrypted "for B" only protects B if the key really is B's. |
 | Adversary | ADV-6 (compromised backend) and ADV-7 (database or IdP administrator). |
-| SR · Tests | SR-02, SR-04, SR-20 · T05, T07, T21 (a test with a swapped ephemeral key is still missing) |
+| SR · Tests | SR-02, SR-04, SR-20 · T05, T07, T21 (swapped ephemeral key: [live and unit evidence, 2026-12-06](../04-validation-plan/evidence/2026-12-06-at20-ephemeral/INDEX.md)) |
  
 **Attack and impact.** There are three variants. **(a) Directory:** when A shares with B, the server returns B's public key; if it returns the attacker's instead, A encrypts the DEK for the attacker. **(b) Registration:** the attacker registers a key under the victim's ID, or wrongly associates the RSA and ECDSA keys. **(c) Collective opening:** the opening request includes the requester's ephemeral key. If a participant re-encrypts their share to an ephemeral key that the server has swapped, the server receives `k` shares encrypted for itself, reconstructs the DEK and, since it already has the ciphertext, decrypts the file. In all three cases confidentiality is lost without touching the cryptography: the attacker gets in through trust in the keys. In (c) it also bypasses the threshold.
  
-**Status and mitigation.** There are key versions, proof of possession at registration and a signed access policy; T21 is partial. The reports show no out-of-band fingerprint verification and no key-change warning. Since 2026-12-06 each participant's browser verifies, before re-encrypting its share, that the opening request is signed by the initiator's registered key and bound to the verified manifest, so a backend can no longer swap the ephemeral key (`frontend/shared-flow.js`, `verifyOpenRequest`; regression tests in `frontend/tests/adversarial-sharing.test.mjs`). The initiator's key still comes from the server directory, so directory substitution remains; this is listed as an open decision in section 6. Proposed mitigation: show the key fingerprint when sharing and pin the first key seen, with a warning if it changes; log every registration and key change in the audit log; always verify the opening request's signature against a trusted key, and bind the ephemeral key to that signature.
+**Status and mitigation.** There are key versions, proof of possession at registration and a signed access policy; T21 is partial. The reports show no out-of-band fingerprint verification and no key-change warning. Since 2026-12-06 each participant's browser verifies, before re-encrypting its share, that the opening request is signed by the initiator's registered key and bound to the verified manifest, so a backend can no longer swap the ephemeral key (`frontend/shared-flow.js`, `verifyOpenRequest`; regression tests in `frontend/tests/adversarial-sharing.test.mjs`; live browser run in the [evidence](../04-validation-plan/evidence/2026-12-06-at20-ephemeral/INDEX.md): a swapped ephemeral key and an unsigned request were refused with no approval sent). The initiator's key still comes from the server directory. When the initiator is also the file owner, a substituted directory key breaks the manifest check (live case 3); when the initiator is not the owner (three or more participants), directory substitution remains possible. This is listed as an open decision in section 6. Proposed mitigation for the remainder: show the key fingerprint when sharing and pin the first key seen, with a warning if it changes, and log every registration and key change in the audit log.
  
 **Residual risk.** High. Without an independent channel for keys, an actively malicious server can always serve its own. Tied to AT-13.
  
@@ -602,6 +606,70 @@ One asymmetry needs explaining. An owner-only or directly shared file is deleted
 **Status and mitigation.** The keys are encrypted in IndexedDB (PBKDF2-HMAC-SHA-256 with 600,000 iterations and a 128-bit salt, AES-GCM), the vault password must be at least 12 characters, and in-memory keys are cleared on logout and when the session expires. The mitigation is PBKDF2 with a high iteration count, a password policy and automatic locking. Stronger alternatives, not adopted, are Argon2id in WebAssembly or a hardware key with WebAuthn PRF. T03 is partial; measuring the PBKDF2 cost on real devices and a full inspection of the vault are still missing. JavaScript cannot guarantee secure memory erasure.
  
 **Residual risk.** Open vault plus malicious code gives an oracle; a weak password plus a copy of the vault gives an offline attack.
+ 
+[Back to the catalogue](#51-catalogue)
+ 
+#### AT-24: Session fixation or theft before login
+ 
+| | |
+| --- | --- |
+| Asset and property | The application session: authenticity and freshness of the user's authority. |
+| Adversary | ADV-1 (network) or ADV-4 (holds a planted or captured pre-authentication identifier). |
+| SR · Tests | SR-06, SR-22, SR-26 · T11, T11-b |
+ 
+**Attack and impact.** The attacker plants or captures a session identifier before the victim authenticates and reuses it afterwards. If the identifier survived the login, the attacker would act in the victim's name without ever authenticating.
+ 
+**Status and mitigation.** Sessions are server-side and opaque: a random 256-bit token is returned in the cookie and only its SHA-256 hash is stored, together with a per-session CSRF token (`backend/app/auth/sessions.py`). Every login creates a new random token and never accepts an identifier supplied by the client; on institutional login the previous cookie session is revoked in the same transaction. Sessions expire after 15 minutes of inactivity or 8 hours in total, and logout invalidates the server-side record (Deliverable 3, section 7.2). Pre-authentication state expiring after 5 minutes is a design statement of Deliverable 3. T11-b (identifier before and after login and after key association, expiry, replay of the old cookie) has not been executed; the demonstrated part is that an old cookie is rejected after logout.
+ 
+**Residual risk.** A valid stolen session keeps its authority until it is invalidated or expires (AT-05). Rotation at a privilege change (key association) is described in Deliverable 3 but not yet covered by an executed test.
+ 
+[Back to the catalogue](#51-catalogue)
+ 
+#### AT-25: Invitation abuse
+ 
+| | |
+| --- | --- |
+| Asset and property | Enrolment of pseudonymous credentials: authenticity and limited issuance. |
+| Adversary | ADV-2 or any holder of a leaked invitation. |
+| SR · Tests | SR-21 · T12 |
+ 
+**Attack and impact.** A leaked or reused invitation lets an attacker enrol a pseudonymous credential, or one person enrols several credentials. The impact is an unauthorised account that appears legitimate in the audit trail, or one person acting under several pseudonyms.
+ 
+**Status and mitigation.** An administrator issues an invitation (`infra/file-demo.py invite` in the demo). It is a random secret of which only the SHA-256 hash is stored, it expires after 24 hours (`INVITE_TTL`) and can be redeemed once: redemption consumes the invitation and the challenge together under a row lock, and an expired or consumed invitation gets the same generic 401 as a bad proof (`backend/app/auth/anonymous_router.py`, Deliverable 3 section 7.3).
+ 
+**Residual risk.** Invitations limit enrolment but cannot prevent one person holding several credentials. Whoever receives an invitation before its intended user can enrol first.
+ 
+[Back to the catalogue](#51-catalogue)
+ 
+#### AT-26: KMS unavailable or recovery material lost
+ 
+| | |
+| --- | --- |
+| Asset and property | Availability of every file: access to the per-file KE and the KMS recovery material. |
+| Adversary | ADV-7 (a KMS or host administrator), or an accident: lost shares, a failed host. |
+| SR · Tests | SR-09 · T10, T17 |
+ 
+**Attack and impact.** The KMS is down, or the recovery material is lost or withheld. Because every file key depends on the per-file KE, all files become unreadable until the service or the material is back. If too many unseal shares are lost, the loss is permanent (Deliverable 3, section 6).
+ 
+**Status and mitigation.** OpenBao's operator unseal/recovery quorum is 2-of-3 and custody is documented in Deliverable 3. Losing two of the three shares makes the KMS, and with it every file, unrecoverable. The project has no automated backup mechanism, and no backup-restore test (T10) has been run.
+ 
+**Residual risk.** High and accepted. Independent custody is still pending: all staged shares on one host is not a separation of custodians. See also AT-07 and section 6.
+ 
+[Back to the catalogue](#51-catalogue)
+ 
+#### AT-27: Identity-provider compromise
+ 
+| | |
+| --- | --- |
+| Asset and property | The trust in institutional identities issued by the IdP. |
+| Adversary | ADV-7: whoever administers or compromises the IdP (Authentik), or a misconfiguration of it. |
+| SR · Tests | SR-22 · T11 |
+ 
+**Attack and impact.** The IdP issues validly signed tokens for arbitrary institutional identities. The application cannot tell them from genuine ones and issues a session in the name of the chosen user.
+ 
+**Status and mitigation.** Token validation (state, nonce, PKCE, claims; SR-22) detects invalid tokens but not a compromised issuer. IdP configuration and its public origins are a stated trust assumption (section 1). A session alone does not give plaintext: the vault password is separate and the private keys stay in the browser (AT-17).
+ 
+**Residual risk.** Outside application control; accepted as a trust assumption. The attacker obtains the victim's rights in the application, but not their plaintext without the vault.
  
 [Back to the catalogue](#51-catalogue)
  
@@ -679,7 +747,7 @@ Three kinds of constraint limit what this report can claim: interpretation choic
 | Open item | Why it matters | Position until closed |
 | --- | --- | --- |
 
-| Authenticity of public keys (AT-20) | The server supplies recipients' keys. There is no fingerprint check or key-change warning, so a malicious server could substitute a recipient's key or, in a collective opening, the requester's ephemeral key and so bypass the threshold. | Residual risk is high. Closing it needs fingerprint display and pinning, browser-side verification of the opening-request signature, and a test with a swapped ephemeral key. |
+| Authenticity of public keys (AT-20) | The server supplies recipients' keys. There is no fingerprint check or key-change warning, so a malicious server could substitute a recipient's key. Since 2026-12-06 participants verify the opening-request signature before forwarding a share, so a swapped ephemeral key is refused ([live and unit evidence](../04-validation-plan/evidence/2026-12-06-at20-ephemeral/INDEX.md)); the initiator's key still comes from the server directory. | Residual risk is high for directory key substitution when the initiator is not the file owner. Closing it needs fingerprint display and pinning. |
 | Authorisation of owner-only deletion (AT-21) | KE destruction is irreversible. The owner's signature is verified when the request is recorded, but the worker does not re-verify it; a direct write to the request table by a compromised database role would bypass the signature. | Protection rests on role separation (the web role can only insert requests). |
 | KMS custody and backups (AT-07) | SR-09 depends on no recoverable KE copy existing. The unseal shares are all on one host and no backup-restore test (T10) has been run. | The deletion guarantee is conditional, as stated above. |
 | Audit anchoring and outage (AT-08, AT-15) | Insert-only Supabase permissions were tested, but checkpoint publication is not automatic and the outage contingency (SR-17) exists only as a design. | The unanchored tail grows with time, and operations are not suspended when audit is unavailable. |
@@ -688,18 +756,18 @@ Three kinds of constraint limit what this report can claim: interpretation choic
  
 Pseudonymous challenge consumption and the collective request format, open in earlier versions, are now fixed by the implementation and described in Deliverable 3 §5 and §7.3.
 
-## 7. Conclusion
+## 7. Conclusion and acceptance
 
-We translated the five assignment requirements into 10 functional and 24 security requirements, each traceable to its origin and to at least one test in Deliverable 4. The threat model covers every STRIDE category across the trust boundaries of Deliverable 1, through 23 attack scenarios and four attack trees.
+We translated the five assignment requirements into 10 functional and 25 active security requirements (SR-01 to SR-15 and SR-17 to SR-26; SR-16 is withdrawn), each traceable to its origin and to at least one test in Deliverable 4. The threat model covers every STRIDE category across the trust boundaries of Deliverable 1, through 27 attack scenarios and four attack trees.
  
 Our main finding is that the cryptographic mechanisms withstand the adversaries who work on storage and the network (ADV-1, 2, 3 and 5). A storage operator sees only ciphertext, another user gets 404, fewer than `k` shares never rebuild the key (checked exhaustively for 3-of-5), tampered content is refused before any plaintext is released, and replayed logins and approvals are rejected. The serious remaining risks do not break the cryptography. They go around it through trust: in the code the browser runs (AT-13), in the public keys it is given (AT-20), and in whoever administers the KMS and the audit store (AT-07, AT-08).
  
 | Outcome | Attacks | Basis |
 | --- | --- | --- |
 | Mitigated; executed tests passed | AT-01, 03, 05, 06, 10, 16 | Probes, browser runs and fault injection in Deliverable 4 |
-| Mitigated; evidence partial | AT-02, 04, 08, 09, 11, 12, 14, 17, 19, 21 | Control implemented, some tests or reviews outstanding |
-| Designed, not yet demonstrated | AT-07, 15, 20 | Backup-restore test, audit outage contingency, key-authenticity checks |
-| Accepted limit | AT-13, 18, 22, 23 | Outside what this design can prevent |
+| Mitigated; evidence partial | AT-02, 04, 08, 09, 11, 12, 14, 17, 19, 20, 21, 24 | Control implemented, some tests or reviews outstanding. AT-20: swapped ephemeral key refused since 2026-12-06 (live and unit evidence); directory key substitution when the initiator is not the owner remains |
+| Designed, not yet demonstrated | AT-07, 15 | Backup-restore test, audit outage contingency |
+| Accepted limit | AT-13, 18, 22, 23, 25, 26, 27 | Outside what this design can prevent |
  
 The residual risks that the design cannot remove are:
  
@@ -714,15 +782,15 @@ We therefore claim security against curious storage operators, network attackers
 
 **Web delivery (AT-13).** Browser-side encryption cannot protect users if the application delivers malicious JavaScript. This is accepted as a stated limit, mitigated only by a trusted hosting and update pipeline, restricted dependencies, review and CI checks (T22); no security requirement guarantees it.
 
-**Accepted limits (AT-17, AT-19, AT-20, AT-21).** Loss of a private key or device, invitation abuse, KMS unavailability or custody loss, and identity-provider compromise are modelled as threats but not covered by a dedicated security requirement. They are mitigated only by the controls listed in section 5 and remain residual risks until the key-registration policy, invitation handling and independent KMS custody are defined.
+**Accepted limits (AT-18, AT-25, AT-26, AT-27).** Loss of a private key or device, invitation abuse, KMS unavailability or custody loss, and identity-provider compromise are modelled as threats but not covered by a dedicated security requirement. They are mitigated only by the controls listed in section 5 and remain residual risks until the key-registration policy, invitation handling and independent KMS custody are defined.
 
 **Limits of revocation and deletion.** Revocation cannot recall plaintext or decryption keys already copied by an authorised user. Revocation and deletion guarantees apply only within the stated system-controlled boundary, and revocation and rollback protections apply only to future revisions.
 
-**Identity escrow (R-D).** This design does not include identity escrow. Each operation is associated with one persistent pseudonymous credential, so the history can be investigated and the credential revoked if necessary, without disclosing a civil identity. Identity escrow would weaken anonymity, increase the data collected and retained about users, require real identities to be provided and verified at registration, and create a stored person-to-pseudonym association that would become a high-value target. Threshold control would reduce but not remove these risks. Decision agreed with Benedita on 2026-12-03.
+**Identity escrow (R-D).** This design does not include identity escrow. Each operation is associated with one persistent pseudonymous credential, so the history can be investigated and the credential revoked if necessary, without disclosing a civil identity. Identity escrow would weaken anonymity, increase the data collected and retained about users, require real identities to be provided and verified at registration, and create a stored person-to-pseudonym association that would become a high-value target. Threshold control would reduce but not remove these risks. Decision agreed with Benedita on 2026-12-05.
 
-Before final approval, the team must confirm: pseudonymous challenge consumption/failure semantics; actual key-registration/revocation and device-migration policy; the collective request/wire format; exact safe error boundaries; practical KMS backup/custody assumptions; independent checkpoint administration and trusted verifier state; and user-visible behavior during dependencies' outages. MFA policy and exact public IdP/application origins must be stated from actual configuration, not assumed.
+Before final approval, the team must confirm: actual key-registration/revocation and device-migration policy; exact safe error boundaries; practical KMS backup/custody assumptions; independent checkpoint administration and trusted verifier state; and user-visible behavior during dependencies' outages. MFA policy and exact public IdP/application origins must be stated from actual configuration, not assumed.
 
-## 7. Review and acceptance
+### 7.1 Review and acceptance
 
 Matilde validates requirement feasibility and auth/API behavior; Alessandra checks crypto/threshold assumptions; Daniel reviews adversarial cases and residual risks. Benedita checks coverage against the assignment, and Fábio/Chloe verify infrastructure/browser boundaries. Human names, date and accepted amendments must be recorded only after the actual review.
 

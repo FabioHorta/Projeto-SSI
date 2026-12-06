@@ -1,8 +1,8 @@
 # Project deliverables — working reports
 
-Project: **Perdeu-se na Cloud**, Computer Systems Security, UBI, 2026/27. Last revision: 2026-12-04.
+Project: **Perdeu-se na Cloud**, Computer Systems Security, UBI, 2026/27. Last revision: 2026-12-06.
 
-The five reports are written in English Markdown and are the single source for the PDFs in `docs/latex/out/` (built with `python docs/latex/build.py`, which also refreshes `docs/latex/overleaf.zip`). Final human review by each coordinator is still required before submission.
+The five reports are written in English Markdown and are the single source for the PDFs in `docs/latex/out/` (built with `python docs/latex/build.py`, which also refreshes `docs/latex/overleaf.zip`). Human review status is recorded in Deliverable 5, section 6.
 
 | Deliverable | Report | Coordinator / support |
 | --- | --- | --- |
@@ -14,14 +14,22 @@ The five reports are written in English Markdown and are the single source for t
 
 ## Reading and source precedence
 
-Read reports 1–4 together: report 1 introduces the running example and abbreviations, report 2 defines FR/SR/AT identifiers, report 3 maps mechanisms (M) and report 4 maps tests (T) and their results. Report 5 records AI assistance and explicitly pending human review. Existing architecture contracts/runbooks remain the detailed technical sources; they were not replaced by this consolidation.
+Read reports 1–4 together: report 1 introduces the running example and abbreviations, report 2 defines FR/SR/AT identifiers, report 3 maps mechanisms (M) and report 4 maps tests (T) and their results. Report 5 records AI assistance and the human review status. Existing architecture contracts/runbooks remain the detailed technical sources; they were not replaced by this consolidation.
 
 The assignment and professor's clarification define outcomes; later accepted sprint decisions supersede old proposals. Known confirmed amendments include minimum-k Shamir access, Authentik as selected OIDC provider, Supabase for external audit checkpoints and `/auth/callback` as the callback path. Source disagreements that remain unresolved are labelled as such.
 
 ## Before submission
 
-- Each coordinator reads the PDF of their report and records their review in Deliverable 5, section 6 (Alessandra and Matilde are still pending; Fábio's entry awaits confirmation).
-- Daniel checks the corrected attribution of the Codex-written text in his sections.
-- Decide the identity-escrow question (Deliverable 2, §6) and verify the date of the professor's clarification.
-- Add the lecture references for AES-GCM, PBKDF2 and TLS (Deliverable 3, §10).
+Done:
+
+- [x] Identity-escrow question decided: no escrow (Deliverable 2, §6; Benedita's confirmation of 2026-12-05 in Deliverable 5, §6).
+- [x] Lecture coverage for primitives and protocols stated in Deliverable 3 (items without lecture coverage are justified in its §10).
+- [x] Review entries of Benedita, Chloe, Daniel and Matilde recorded in Deliverable 5, §6.
+
+Still open (human input needed):
+
+- Alessandra records her review in Deliverable 5, §6 (pending); Fábio confirms his entry (awaiting confirmation).
+- Each coordinator reads the PDF of their report before submission.
+- Daniel checks the corrected attribution (Fábio used Codex to write up Daniel's analysis; Daniel did not use AI himself).
+- Verify the date of the professor's clarification (recorded as an email of 2026-11-20 from the meeting record).
 - Prepare the oral presentation: about 10 minutes, at most 12 slides, including AI disclosure, team roles and critical analysis.

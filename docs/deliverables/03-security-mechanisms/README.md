@@ -2,6 +2,6 @@
 
 Owner: Alessandra, supported by Fabio, Matilde and Daniel.
 
-[Read the report](REPORT.md). Status: substantive working draft dated 2026-11-27; human review, factual completion where marked and final submission formatting remain pending.
+[Read the report](REPORT.md). Status: submission version, 2026-12-06. Human review status is recorded in Deliverable 5 §6.
 
 See the [deliverables index](../README.md) for review and submission responsibilities.
