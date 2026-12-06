@@ -10,6 +10,19 @@ Computer Systems Security project — University of Beira Interior, 2026/27.
 
 A cloud file storage system with advanced sharing. Documentation is the main priority; the application will demonstrate the proposed security architecture.
 
+## For evaluators: quick start
+
+Needs only Docker Desktop (running), Python 3.12+ and the packages in `requirements-ci.txt`. No `.env` from the team is needed: every secret is generated on your machine.
+
+```sh
+python -m pip install -r requirements-ci.txt
+python demo.py
+```
+
+The first run downloads images and takes several minutes. At the end it prints the URL (`https://localhost:18443`), the certificate to trust in a separate browser profile, and two test accounts. `python demo.py stop` stops everything; `python demo.py reset` removes it.
+
+**If the application cannot run on your machine**, every scenario is documented with screenshots and logs from real runs: start at the [evidence index](docs/deliverables/04-validation-plan/evidence/README.md) and the [validation plan](docs/deliverables/04-validation-plan/REPORT.md). The complete browser run (`2026-12-01-final-demo`) passes 26/26 steps.
+
 ## Team
 
 | Member | Responsibilities |
