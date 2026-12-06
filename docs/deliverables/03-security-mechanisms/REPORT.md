@@ -172,7 +172,7 @@ The deletion state machine is fail-safe:
 - approvals become invalid if the revision or policy changed;
 - access blocking, the intent record, the tombstone and the KE generation are fixed in one transaction, and a late upload cannot recreate the key;
 - unconfirmed KE destruction keeps the file blocked for reconciliation;
-- incomplete S3 cleanup is marked `CLEANUP_PENDING` and retried before `DELETED` is confirmed. Owner-only and collective deletion share this state machine; both were exercised against real OpenBao and MinIO, including fault injection (Deliverable 4, SR-18).
+- incomplete S3 cleanup is marked `CLEANUP_PENDING` and retried before `DELETED` is confirmed. Owner-only and collective deletion share this state machine; both were exercised against real OpenBao and MinIO, including fault injection (Deliverable 4, SR-18). The worker re-verifies collective quorums; for owner-only files it relies on the signature check done when the request was recorded (Deliverable 2, AT-21).
 
 The guarantee fails for material already copied outside that boundary: plaintext, DEKs, RSA wrappers returned after removal of the KE layer, private keys combined with those wrappers, and recoverable historical KMS state. Full host administrators can retain material; this academic deployment cannot promise unconditional erasure against them.
 
@@ -254,7 +254,7 @@ M-09's verifier checks the expected chain ID, event linkage and covered count, s
 
 ### 8.6 Behaviour when the audit service fails
 
-Audit availability is handled fail-closed:
+Audit availability is designed to be handled fail-closed. The current writer records events transactionally with the operation; the outbox, suspension, receipts, `PENDING`/`ANCHORED` states and monitor below are the target design and were not executed (Deliverable 4, T16 and T25):
 
 - critical operations record an `INTENT` event and a linked `RESULT` event, and execute idempotently;
 - if the audit service is unavailable, events go to a durable contingency/outbox and new auditable operations are suspended until the contingency is recovered and validated;

@@ -148,9 +148,10 @@ Every security requirement of Deliverable 2 has at least one test. Of the 24 sec
 | SR-13 TLS and exposure | PARTIAL | [Final collection](evidence/2026-12-03/INDEX.md) |
 | SR-14 Secret hygiene | PARTIAL | [Final collection](evidence/2026-12-03/INDEX.md) |
 | SR-15 No threshold bypass | PARTIAL | [3-of-5](evidence/2026-12-01-complete-demo/90-shamir-3of5-exhaustive.txt) |
+| SR-16 | Withdrawn in Deliverable 2 (see its design constraints) | — |
 | SR-17 Audit continuity | NOT EXECUTED (declared limitation) | Appendix A |
 | SR-18 Deletion states | PASS (executed matrix) | [Controls, fault injection](evidence/2026-12-01-final-demo/controls-results.json) |
-| SR-19 Limited institutional session | PASS | [Probes](evidence/2026-12-01-complete-demo/89-security-probes.txt) |
+| SR-19 Limited institutional session | PASS (executed cases) | [Probes](evidence/2026-12-01-complete-demo/89-security-probes.txt) |
 | SR-20 Minimum coalition r ≥ k | PASS (executed cases) | [3-of-5](evidence/2026-12-01-complete-demo/90-shamir-3of5-exhaustive.txt) · [browser run](evidence/2026-12-01-final-demo/results.json) |
 | SR-21 Persistent pseudonym | PARTIAL | [Browser run](evidence/2026-12-01-final-demo/results.json) |
 | SR-22 OIDC validation and logout | PASS (executed cases) | [Probes](evidence/2026-12-01-complete-demo/89-security-probes.txt) · [browser run](evidence/2026-12-01-final-demo/results.json) |
@@ -211,8 +212,8 @@ For assumptions, objectives and residual risks, see Deliverable 2 section 5. For
 | AT-17 | SR-04/SR-22 | M-03/M-06 · T03/T11 | An IdP session without the vault password opens no file. |
 | AT-18 | SR-04 | M-03 · T03 | Wrong or missing vault password recovers no key; the loss is reported, not bypassed. |
 | AT-19 | SR-14/SR-24 | M-07/M-11 · T15/T17 | Auditor view exposes no filename, IP or civil identity; ordinary users denied. |
-| AT-20 | SR-02/SR-04/SR-20 | M-02/M-03/M-04 · T05/T07/T21 | Unregistered or substituted public key refused; a test with a swapped ephemeral opening key is still missing. |
-| AT-21 | SR-08/SR-09/SR-18 | M-05/M-08 · T09/T17/T26 | Web role cannot advance a deletion; stale approvals invalidated; owner-signature check by the worker still to be confirmed. |
+| AT-20 | SR-02/SR-04/SR-20 | M-02/M-03/M-04 · T05/T07/T21 | Registration variant: unregistered or substituted key refused. Ephemeral-key swap refused: participants verify the initiator signature before forwarding a share (unit tests, 2026-12-06; not yet in a live browser run). Directory substitution (no fingerprint check) remains. |
+| AT-21 | SR-08/SR-09/SR-18 | M-05/M-08 · T09/T17/T26 | Web role cannot advance a deletion; stale approvals invalidated; owner signature verified at request time, not re-verified by the worker (residual risk, Deliverable 2). |
 | AT-22 | SR-09 | M-05 · T09/T10 | Accepted limit: material released before deletion is outside the guarantee; no response bodies logged. |
 | AT-23 | SR-04/SR-06 | M-03/M-11 · T03/T18 | Vault encrypted at rest, keys cleared on logout/expiry; PBKDF2 cost on real devices not yet measured. |
 
@@ -237,7 +238,7 @@ The remaining work, in order of priority:
 4. Full CSP and rendering-sink review (SR-06), and producer-by-producer audit field review (SR-14, SR-24).
 5. Live revocation with re-encryption of a new revision (T08).
 
-Daniel's audit procedures and the remaining handoff are recorded in the [handoff](../../sprints/DANIEL-HANDOFF.md).
+Remaining audit procedures are listed in Appendix A.
 
 ## References
 
@@ -309,7 +310,7 @@ The linked files are archived observations. Where a single requirement relies on
 
 **Criteria.** Pass when legitimate mutations succeed, invalid context is denied, and displayed input remains text. Fail on state change outside policy or executable output.
 
-**Observation.** PARTIAL. Requests trying to change data without a CSRF token or from another site were blocked with 403, and the session stayed safe. Filenames containing HTML or JavaScript code were shown as plain text in the browser run. I also checked all display files in the frontend (app.js, main.js, shared-flow.js): every piece of user text is shown with textContent, and the only place innerHTML appears is just to clear the screen before adding a new element, so no outside code can run. Only the CSP (Content Security Policy) rule is still missing before this check can be closed completely. [89-security-probes.txt](evidence/2026-12-01-complete-demo/89-security-probes.txt) · [results.json](evidence/2026-12-01-final-demo/results.json)
+**Observation.** PARTIAL. Requests trying to change data without a CSRF token or from another site were blocked with 403, and the session stayed safe. Filenames containing HTML or JavaScript code were shown as plain text in the browser run. A review of the frontend display files (main.js, shared-flow.js) confirmed that user text is rendered with textContent; innerHTML is used only to clear containers. The demo ingress sets a Content Security Policy (`default-src 'self'; frame-ancestors 'none'`, see `infra/file-demo.py`); a captured response header is still needed to close this check. [89-security-probes.txt](evidence/2026-12-01-complete-demo/89-security-probes.txt) · [results.json](evidence/2026-12-01-final-demo/results.json)
 
 ### SR-07 Bound data and paths
 

@@ -6,7 +6,7 @@ import { fromBase64Url, toBase64Url } from '../crypto/src/encoding.js'
 import { decryptShare } from '../crypto/src/share-envelopes.js'
 import { AuthenticationError } from '../crypto/src/errors.js'
 
-let original, current, previousFile, owner, recipient, forwarded, forwardingContext, requestPrivateKey, otherPrivateKey
+let original, current, previousFile, owner, recipient, forwarded, forwardingContext, requestPrivateKey, otherPrivateKey, approvalArgs
 const plaintext = new TextEncoder().encode('Synthetic adversarial control: only verified plaintext may be returned.')
 
 async function identity(id = crypto.randomUUID()) {
@@ -51,10 +51,11 @@ before(async () => {
     const meta = { manifest: JSON.parse(prepared.body.get('manifest')) }
     const request = await shared.createOpenRequest({ vault: owner.vault, meta })
     const recipientEnvelope = JSON.parse(prepared.body.get('recipient_envelopes'))[1]
-    const approval = await shared.createApproval({ vault: recipient.vault,
-        request: { signed_request: request.body.signed_request }, shareEnvelope: {
+    approvalArgs = { vault: recipient.vault, meta, initiatorDirectoryEntry: owner.directory,
+        request: request.body, shareEnvelope: {
             envelope: recipientEnvelope.encrypted_envelope, share_index: recipientEnvelope.share_index,
-            share_commitment: recipientEnvelope.share_commitment } })
+            share_commitment: recipientEnvelope.share_commitment } }
+    const approval = await shared.createApproval(approvalArgs)
     forwarded = fromBase64Url(approval.forwarded_envelope)
     forwardingContext = { fileId: prepared.fileId, revision: 1, shareIndex: recipientEnvelope.share_index,
         requestId: request.body.signed_request.request_id }
@@ -134,4 +135,23 @@ for (const field of ['requestId', 'fileId', 'shareIndex']) {
 
 test('forwarded share opened with an older unrelated RSA private key rejects without returning a share', async () => {
     await rejectsWithoutRelease(() => decryptShare(forwarded, otherPrivateKey, forwardingContext), AuthenticationError)
+})
+
+test('approval refuses an open request whose ephemeral key was swapped by the backend', async () => {
+    const attacker = await generateRsaKeyPair()
+    const args = structuredClone({ ...approvalArgs, vault: undefined })
+    args.vault = approvalArgs.vault
+    args.request.signed_request.ephemeral_rsa_jwk = await exportRegistrationJwk(attacker.publicKey)
+    await rejectsWithoutRelease(() => shared.createApproval(args), /Invalid initiator signature/)
+})
+
+test('approval refuses an open request signed by a key other than the initiator directory key', async () => {
+    const impostor = await identity(owner.directory.id)
+    await rejectsWithoutRelease(() => shared.createApproval({ ...approvalArgs, initiatorDirectoryEntry: impostor.directory }),
+        /not signed by the initiator key/)
+})
+
+test('approval refuses an unsigned open request', async () => {
+    await rejectsWithoutRelease(() => shared.createApproval({ ...approvalArgs,
+        request: { signed_request: approvalArgs.request.signed_request } }), /cannot be verified/)
 })
