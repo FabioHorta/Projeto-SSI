@@ -384,7 +384,7 @@ async function sharedFilesPanel(mode = 'threshold') {
             await uploadUntilActive(() => api.uploadShared(body))
             picker.value = ''
             status(`${direct ? 'Shared directly' : `Shared ${k.value}-of-${participants.length}`}. Key fingerprints: ` +
-                participants.map(p => `${p.name || p.pseudonym || p.id.slice(0, 8)} ${p.rsa.fingerprint.slice(0, 12)}`).join(', '))
+                participants.map(p => `${p.pseudonym || p.id.slice(0, 8)} ${p.rsa.fingerprint.slice(0, 12)}`).join(', '))
             await refresh()
         }),
         button(direct ? 'Refresh direct files' : 'Refresh', 'button_small', refresh),

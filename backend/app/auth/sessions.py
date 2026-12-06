@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import hashlib
 import secrets
-import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
@@ -104,19 +103,6 @@ def revoke(db: Session, row: AuthSession, now: datetime | None = None) -> None:
         if row.revoked_at is None:
             row.revoked_at = now or _utcnow()
             db.commit()
-    except SQLAlchemyError:
-        _rollback_quietly(db)
-        raise
-
-
-def revoke_all_for_user(db: Session, user_id: uuid.UUID,
-                        now: datetime | None = None) -> int:
-    try:
-        result = db.execute(update(AuthSession).where(
-            AuthSession.user_id == user_id, AuthSession.revoked_at.is_(None)
-        ).values(revoked_at=now or _utcnow()))
-        db.commit()
-        return result.rowcount or 0
     except SQLAlchemyError:
         _rollback_quietly(db)
         raise

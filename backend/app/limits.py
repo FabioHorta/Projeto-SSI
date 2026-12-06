@@ -23,6 +23,8 @@ REGISTRATION_ATTEMPTS = 5          # Registrations per IP per window.
 REGISTRATION_WINDOW_SECONDS = 3600
 OIDC_START_ATTEMPTS = 10           # SSO logins started per IP per window.
 OIDC_START_WINDOW_SECONDS = 300
+ANON_CHALLENGE_ATTEMPTS = 30       # Pseudonymous login challenges issued per IP per window.
+ANON_CHALLENGE_WINDOW_SECONDS = 300
 RATE_LIMIT_MAX_KEYS = 10_000       # Tracked IPs/identities per limiter (bounds memory).
 
 # ---- Files and uploads (security: SR-11 upload bounds) ----

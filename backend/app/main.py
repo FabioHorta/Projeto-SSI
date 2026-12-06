@@ -30,7 +30,8 @@ def get_file_service(request: Request):
 
 
 def create_app():
-    application = FastAPI()
+    # No public /docs or /openapi.json: the route map is not handed to anonymous clients.
+    application = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     application.add_exception_handler(RequestValidationError, sanitized_validation_error)
     application.add_exception_handler(FileServiceError, lambda request, error: problem(error.code))
 

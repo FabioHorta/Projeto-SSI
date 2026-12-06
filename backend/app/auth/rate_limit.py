@@ -155,11 +155,6 @@ class RegistrationRateLimiter:
                 self._attempts.record(ip_address, now, _Attempt(now, 0, pending=False))
             return decision
 
-    def record_attempt(self, ip_address: str) -> None:
-        with self._lock:
-            now = monotonic()
-            self._attempts.record(ip_address, now, _Attempt(now, 0, pending=False))
-
 
 login_rate_limiter = LoginRateLimiter()
 registration_rate_limiter = RegistrationRateLimiter()

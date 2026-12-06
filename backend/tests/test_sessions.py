@@ -220,15 +220,6 @@ def test_rotation_revokes_previous_session(client, session_factory, live):
     assert client.get("/auth/session", headers=cookie(raw2)).status_code == 200
 
 
-def test_revoke_all_for_user(client, session_factory, live):
-    raw2, _, _ = open_session(session_factory, live["name"])
-    with session_factory() as db:
-        uid = db.scalar(select(User.id).where(func.lower(User.pseudonym) == live["name"]))
-        assert sessions.revoke_all_for_user(db, uid) == 2
-    for raw in (live["raw"], raw2):
-        assert client.get("/auth/session", headers=cookie(raw)).status_code == 401
-
-
 def test_create_session_rejects_unknown_method(session_factory, live):
     with session_factory() as db:
         user = db.scalar(select(User).where(func.lower(User.pseudonym) == live["name"]))

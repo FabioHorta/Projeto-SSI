@@ -91,8 +91,22 @@ export async function requestDeletion(fileId, body) {
 }
 
 // ---- direct and collective sharing ----------------------------------------------
-export async function keyDirectory(userId) { return (await call(`/auth/keys/directory/${id(userId)}`)).body }
-export async function keyDirectoryByName(name) { return (await call(`/auth/keys/directory?name=${id(name)}`)).body }
+const PIN_PREFIX = 'ssi-key-pin:'
+
+/** Trust on first use: remember each account's public keys in this browser and refuse a later swap,
+ * so a server that substitutes directory keys is detected after the first contact (AT-20 residual). */
+export function pinDirectoryEntry(entry, storage = globalThis.localStorage) {
+    if (!storage) return entry
+    const keyOf = jwk => JSON.stringify([jwk.kty, jwk.crv ?? null, jwk.n ?? jwk.x, jwk.e ?? jwk.y])
+    const seen = JSON.stringify([keyOf(entry.rsa.public_jwk), keyOf(entry.signing.public_jwk)])
+    const pinned = storage.getItem(PIN_PREFIX + entry.id)
+    if (pinned === null) storage.setItem(PIN_PREFIX + entry.id, seen)
+    else if (pinned !== seen)
+        throw new ApiError(409, 'KEY_CHANGED', `The public keys of ${entry.pseudonym || entry.id} changed since this browser first saw them. Compare fingerprints with that person before continuing.`)
+    return entry
+}
+export async function keyDirectory(userId) { return pinDirectoryEntry((await call(`/auth/keys/directory/${id(userId)}`)).body) }
+export async function keyDirectoryByName(name) { return pinDirectoryEntry((await call(`/auth/keys/directory?name=${id(name)}`)).body) }
 export async function listSharedFiles() { return (await call('/shared-files')).body.files }
 export function uploadShared(body) { return call('/shared-files', { method: 'POST', write: true, body }) }
 export async function sharedMetadata(fileId) { return (await call(`/shared-files/${id(fileId)}/metadata`)).body }
