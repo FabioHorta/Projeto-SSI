@@ -309,7 +309,7 @@ The linked files are archived observations. Where a single requirement relies on
 
 **Criteria.** Pass when legitimate mutations succeed, invalid context is denied, and displayed input remains text. Fail on state change outside policy or executable output.
 
-**Observation.** PARTIAL. Writes without a CSRF token or with a foreign Origin were rejected with 403 and the session stayed healthy. Filenames containing markup were rendered as text in the browser run. A CSP and a review of every rendering sink remain incomplete. [89-security-probes.txt](evidence/2026-12-01-complete-demo/89-security-probes.txt) · [results.json](evidence/2026-12-01-final-demo/results.json)
+**Observation.** PARTIAL. Requests trying to change data without a CSRF token or from another site were blocked with 403, and the session stayed safe. Filenames containing HTML or JavaScript code were shown as plain text in the browser run. I also checked all display files in the frontend (app.js, main.js, shared-flow.js): every piece of user text is shown with textContent, and the only place innerHTML appears is just to clear the screen before adding a new element, so no outside code can run. Only the CSP (Content Security Policy) rule is still missing before this check can be closed completely. [89-security-probes.txt](evidence/2026-12-01-complete-demo/89-security-probes.txt) · [results.json](evidence/2026-12-01-final-demo/results.json)
 
 ### SR-07 Bound data and paths
 
