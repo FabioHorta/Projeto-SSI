@@ -1,12 +1,12 @@
-21:22:04 PASS uploader and confirm sessions renewed from their password files
-21:23:44 PASS publisher loop published on schedule (sequence 3 -> 6 in 100 s)
-21:23:44 PASS monitor loop reports the dual checkpoint fresh and valid
-21:23:47 PASS both healthchecks pass while the jobs run
-21:23:47 publisher stopped; waiting for the monitor freshness limit (180 s)
-21:26:32 PASS monitor raises an alert when checkpoints stop: checkpoint is stale; current audit integrity is not established
-21:26:32 PASS the alert was delivered to Discord (sent)
-21:26:33 PASS publisher healthcheck fails once its health file is older than 90 s
-21:27:08 PASS after the publisher restarts the monitor recovers
-21:27:08 PASS the recovery message was delivered to Discord (sent)
+no password files: using the current short-lived token files
+22:39:56 PASS publisher loop published on schedule (sequence 16 -> 19 in 100 s)
+22:39:56 PASS monitor loop reports the dual checkpoint fresh and valid
+22:39:58 PASS both healthchecks pass while the jobs run
+22:39:58 publisher stopped; waiting for the monitor freshness limit (180 s)
+22:42:43 PASS monitor raises an alert when checkpoints stop: checkpoint is stale; current audit integrity is not established
+22:42:43 PASS the alert was delivered to Discord (sent)
+22:42:45 PASS publisher healthcheck fails once its health file is older than 90 s
+22:43:20 PASS after the publisher restarts the monitor recovers
+22:43:20 PASS the recovery message was delivered to Discord (sent)
 
-SCHEDULE RESULT: 9/9 checks passed
+SCHEDULE RESULT: 8/8 checks passed

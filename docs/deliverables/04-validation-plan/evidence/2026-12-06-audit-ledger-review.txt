@@ -1,0 +1,14 @@
+SR-14/SR-23/SR-24 review of the live demo audit ledger (read-only transaction) and secret scan
+
+ledger rows: 4470 distinct actions: 29
+events without actor_id, by action: {"auth.invitation.create": 10}
+civil e-mail addresses of users found in audit labels/metadata: 0
+any '@' e-mail pattern in audit labels/metadata: 0
+filename-like values (*.txt/.pdf/.docx/.png) in audit labels/metadata: 0
+labels on events without actor_id: {'operator'}
+metadata keys used: ['approval_count', 'channel', 'count', 'expires_at', 'file_manifest_sha256', 'key_ids', 'key_version', 'method', 'operation_id', 'path', 'policy_digest', 'reason', 'request_id', 'required_other_approvals', 'revision', 'sharing_mode', 'signing_key_id', 'state', 'threshold_k']
+actions: ['auth.anonymous.login', 'auth.invitation.create', 'auth.logout', 'auth.oidc.login', 'file.content.authorized', 'file.delete.completed', 'file.delete.intent', 'file.delete.ke_destroyed', 'file.metadata.authorized', 'file.route.get', 'file.route.post', 'file.upload.completed', 'keys.register', 'shared_file.content.read', 'shared_file.delete.approved', 'shared_file.delete.intent', 'shared_file.delete_request.created', 'shared_file.delete_request.expired', 'shared_file.direct_envelope.read', 'shared_file.list', 'shared_file.metadata.read', 'shared_file.open_request.approved', 'shared_file.open_request.bundle.read', 'shared_file.open_request.created', 'shared_file.open_request.list', 'shared_file.open_request.status.read', 'shared_file.threshold_share.read', 'shared_file.upload.activated', 'shared_file.upload.reserved']
+pseudonymous labels anon-*: 732
+
+Secret scan: pre-commit gitleaks --all-files -> Detect hardcoded secrets: Passed
+Pattern scan of docs/ output/ infra/ backend/ frontend/ for JWTs, Supabase secret keys and Discord webhook URLs: 0 files

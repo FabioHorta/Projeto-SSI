@@ -1,5 +1,5 @@
-PASS publisher writes and confirms checkpoint in Supabase and MinIO (sequence 2, last_id 4470)
-PASS publisher extends to the next sequence (3)
+PASS publisher writes and confirms checkpoint in Supabase and MinIO (sequence 8, last_id 4470)
+PASS publisher extends to the next sequence (9)
 PASS independent monitor verifies the latest dual checkpoint
 PASS Supabase and MinIO hold byte-identical checkpoint bytes
 PASS Supabase denies uploader overwrite (upsert) of an existing checkpoint (HTTP 400)

@@ -42,9 +42,12 @@ def renew(role, email):
     os.replace(temporary, SUPA / f"{role}.token")
 
 
-renew("uploader", config["AUDIT_SUPABASE_UPLOADER_EMAIL"])
-renew("confirm", config["AUDIT_SUPABASE_CONFIRM_EMAIL"])
-ok("uploader and confirm sessions renewed from their password files", True)
+if (SUPA / "uploader.password").exists() and (SUPA / "confirm.password").exists():
+    renew("uploader", config["AUDIT_SUPABASE_UPLOADER_EMAIL"])
+    renew("confirm", config["AUDIT_SUPABASE_CONFIRM_EMAIL"])
+    print("uploader and confirm sessions renewed from their password files", flush=True)
+else:
+    print("no password files: using the current short-lived token files", flush=True)
 
 ca = str(DEMO / "tls/ca.pem")
 base = {

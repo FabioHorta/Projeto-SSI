@@ -1,0 +1,23 @@
+MinIO holds sequences 0..13; missing from Supabase: [13]
+PASS the administrator's deletion is visible: a checkpoint exists in MinIO but not in Supabase
+PASS monitor reports the deleted checkpoint and does not certify integrity: Checkpoint readback unavailable.
+PASS publisher refuses to continue over the missing anchor: Checkpoint readback unavailable.
+PASS the MinIO copy cannot be deleted by its reader identity (Object Lock and read-only)
+PASS sequence 13 restored from the locked MinIO copy with identical bytes and name
+FAIL after the restore the monitor verifies the dual checkpoint again
+PASS after the restore the publisher continues (sequence 14)
+
+T17 RESULT: 6/7 checks passed
+MinIO holds sequences 0..14; missing from Supabase: []
+FAIL the administrator's deletion is visible: a checkpoint exists in MinIO but not in Supabase
+FAIL monitor reports the deleted checkpoint and does not certify integrity: None
+FAIL publisher refuses to continue over the missing anchor: None
+PASS the MinIO copy cannot be deleted by its reader identity (Object Lock and read-only)
+PASS after the restore the publisher continues (sequence 16)
+PASS after the restore the monitor verifies the dual checkpoint again
+
+T17 RESULT: 3/6 checks passed
+
+Follow-up: the monitor ran before the publisher's new checkpoint, while restored sequence 13 was already older than
+the 180 s freshness limit (reported as stale/unavailable, as intended). Monitor run after sequence 14 was published:
+PASS monitor verifies the dual checkpoint again (sequence 16)
