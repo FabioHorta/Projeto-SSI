@@ -11,7 +11,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-from app.audit_checkpoints import (CheckpointAlreadyStored, CheckpointUnavailable, ObjectLockCheckpointStore,
+from app.audit_checkpoints import (CheckpointAlreadyStored, ObjectLockCheckpointStore,
                                    SupabaseCheckpointStore)
 from app.storage import create_s3_client
 
