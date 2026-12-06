@@ -19,7 +19,7 @@
 
 | Level | Result |
 | --- | --- |
-| Tests | 21 PASS, 5 PARTIAL (T03, T05, T15, T17, T22), 1 not applicable (T08), 0 not executed |
+| Tests | 22 PASS, 4 PARTIAL (T03, T15, T17, T22), 1 not applicable (T08), 0 not executed |
 | Attacks | 16 passed in the executed scenario, 2 partial (AT-08, AT-12), 7 accepted limits, 2 external dependencies |
 
 **Main evidence (6 December 2026).**
@@ -153,8 +153,8 @@ The T01–T18 identifiers follow the consolidated decisions. T19–T24 cover rec
 
 | Status | Tests |
 | --- | --- |
-| PASS (executed cases) — 21 | T01, T02, T04, T06, T07, T09, T10, T11, T12, T13, T14, T16, T18, T19, T20, T21, T23, T24, T25, T26, T27 |
-| PARTIAL — 5 | T03, T05, T15, T17, T22 |
+| PASS (executed cases) — 22 | T01, T02, T04, T05, T06, T07, T09, T10, T11, T12, T13, T14, T16, T18, T19, T20, T21, T23, T24, T25, T26, T27 |
+| PARTIAL — 4 | T03, T15, T17, T22 |
 | NOT APPLICABLE — 1 | T08 (the server accepts only revision 1, so no new revision can be published) |
 
 ### 3.1 Identity and access-control tests
@@ -201,7 +201,7 @@ Every security requirement of Deliverable 2 has at least one test. Deliverable 2
 | --- | --- | --- |
 | SR-01 Confidentiality | PARTIAL | [Storage ciphertext](evidence/2026-12-01-complete-demo/05-storage-ciphertext.txt) · [browser run](evidence/2026-12-01-final-demo/results.json) |
 | SR-02 Authenticated context | PASS (executed cases) | [Adversarial crypto](evidence/2026-12-01-complete-demo/87-adversarial-crypto.txt) · [tampering rejected](evidence/2026-12-01-final-demo/results.json) · [E2E tampering and AAD](evidence/2026-12-06-at09-at15-e2e.txt) · [RFC 8785 vectors](evidence/2026-12-06-t24-rfc8785-vectors.txt) |
-| SR-03 Identity-scoped access | PARTIAL | [Browser run](evidence/2026-12-01-final-demo/results.json) · [controls](evidence/2026-12-01-final-demo/controls-results.json) · [E2E pending, failed and deleted](evidence/2026-12-06-at09-at15-e2e.txt) |
+| SR-03 Identity-scoped access | PARTIAL | [Browser run](evidence/2026-12-01-final-demo/results.json) · [controls](evidence/2026-12-01-final-demo/controls-results.json) · [E2E pending, failed and deleted](evidence/2026-12-06-at09-at15-e2e.txt) · [T05 direct sharing](evidence/2026-12-06-t05-direct-sharing.txt) |
 | SR-04 Local key protection | PARTIAL | [Browser run](evidence/2026-12-01-final-demo/results.json) · [adversarial crypto](evidence/2026-12-01-complete-demo/87-adversarial-crypto.txt) |
 | SR-05 Single-use collective approvals | PASS (executed cases) | [Controls](evidence/2026-12-01-final-demo/controls-results.json) |
 | SR-06 CSRF and safe rendering | PASS (executed cases) | [Probes](evidence/2026-12-01-complete-demo/89-security-probes.txt) · [browser run](evidence/2026-12-01-final-demo/results.json) · [CSP header](evidence/2026-12-06-t18-csp-headers.txt) · [OIDC cases](evidence/2026-12-06-t11-oidc-cases.txt) |
@@ -297,7 +297,7 @@ For assumptions, objectives and residual risks, see Deliverable 2 section 5. For
 The final evidence is listed below; Appendix B keeps the earlier collections for traceability.
 
 - [Clean collection on the merged code, 2026-12-03](evidence/2026-12-03/INDEX.md) and [2026-12-01](evidence/2026-12-01/INDEX.md): all 10 suites pass (backend, infrastructure, security, quality gate, frontend, crypto gate, owner-flow E2E, demo login, envelopes, WORM).
-- [Disposable-service E2E, 2026-12-06](evidence/2026-12-06-at09-at15-e2e.txt): 79/79, including the AT-09 race, the AT-15 commit-failure and journal-relocation cases, and T01, T02, T04, T13, T14, T19, T21 and T25.
+- [Disposable-service E2E, 2026-12-06](evidence/2026-12-06-at09-at15-e2e.txt): 90/90, including the T05 direct-sharing substitutions, the AT-09 race, the AT-15 commit-failure and journal-relocation cases, and T01, T02, T04, T13, T14, T19, T21 and T25.
 - [T11 OIDC cases](evidence/2026-12-06-t11-oidc-cases.txt) (73/73) and [T24 RFC 8785 vectors](evidence/2026-12-06-t24-rfc8785-vectors.txt) (11/11).
 - [T23 TLS and exposure on the live stack](evidence/2026-12-06-t23-tls-exposure.txt) and [T18 CSP header capture](evidence/2026-12-06-t18-csp-headers.txt).
 - [T16 freshness alerts, 2026-12-06](evidence/2026-12-06-t16-freshness-alerts.txt): 7/7 with a controlled clock and the real healthcheck CLI.
@@ -360,7 +360,7 @@ The linked files are archived observations. Where a single requirement relies on
 
 **Criteria.** Pass if legitimate access works and out-of-scope requests reveal no protected objects or wrappers. Fail if a disallowed actor receives data or changes state.
 
-**Observation.** PARTIAL. Cross-user API denial and positive owner/direct flows observed. The 2026-12-06 E2E added pending and deleted files: another user gets 404, an anonymous client is refused, and only the owner sees the upload status ([e2e](evidence/2026-12-06-at09-at15-e2e.txt)). The failed state and limited-session combinations remain open. [e2e.txt](evidence/2026-11-30/e2e.txt) · [results.json](evidence/2026-12-01-complete-demo/results.json)
+**Observation.** PARTIAL. Cross-user API denial and positive owner/direct flows observed. The 2026-12-06 E2E added pending and deleted files: another user gets 404, an anonymous client is refused, and only the owner sees the upload status ([e2e](evidence/2026-12-06-at09-at15-e2e.txt)). T05 on the same services: A shares directly with B through `/shared-files`; B recovers the exact bytes with its own RSA key; outsider C is refused metadata, content and envelope; a recipient key, recipient identity or wrapper substituted after signing is refused (422), and a signed policy naming C with B's key is refused (403) ([t05](evidence/2026-12-06-t05-direct-sharing.txt)). The failed state and limited-session combinations remain open. [e2e.txt](evidence/2026-11-30/e2e.txt) · [results.json](evidence/2026-12-01-complete-demo/results.json)
 
 ### SR-04 Local private-key protection and binding
 

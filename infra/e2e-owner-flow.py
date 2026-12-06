@@ -142,6 +142,14 @@ def bao(port, ca, method, path, payload=None, expected=(200, 204)):
     return status, (json.loads(body) if body else {})
 
 
+def _opens(private_key, ciphertext, oaep):
+    try:
+        private_key.decrypt(ciphertext, oaep)
+        return True
+    except ValueError:
+        return False
+
+
 def b64(value):
     return base64.urlsafe_b64encode(value).rstrip(b"=").decode("ascii")
 
@@ -366,7 +374,8 @@ def flow(env):
 
     ok("a user without registered keys is refused file routes",
        client.get(f"/files/{file_id}", headers=other_headers).status_code == 403)
-    other_rsa = rsa.generate_private_key(public_exponent=65537, key_size=3072).public_key().public_numbers()
+    other_rsa_key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
+    other_rsa = other_rsa_key.public_key().public_numbers()
     other_ec = ec.generate_private_key(ec.SECP256R1())
     other_en = other_ec.public_key().public_numbers()
     response = client.post("/auth/keys/challenge", headers=other_headers, json={
@@ -690,6 +699,103 @@ def flow(env):
         ok(f"T21 {label} is refused ({status})", 400 <= status < 500)
     ok("T21 an attacker key cannot be registered under the victim: the other user's key is not the owner's",
        other_keys["rsa_key_id"] != keys["rsa_key_id"] and other_keys["signing_key_id"] != keys["signing_key_id"])
+
+    # T05: A shares directly with B through the real API; C and substituted key/envelope/policy fail.
+    oaep = padding.OAEP(mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None)
+    outsider, outsider_headers = login("e2e_outsider")
+
+    def direct_upload(direct_id, recipients, policy_change=None, envelope_change=None):
+        """Browser side of a v2 direct upload; recipients are (participant, rsa_key_id, public_key)."""
+        direct_dek, c_nonce, m_nonce = AESGCM.generate_key(bit_length=256), os.urandom(12), os.urandom(12)
+
+        def direct_aad(purpose):
+            return rfc8785.dumps({"file_id": str(direct_id), "revision": 1, "format_version": 2, "purpose": purpose})
+
+        body = b"T05 direct share " + secrets.token_bytes(1024)
+        direct_content = AESGCM(direct_dek).encrypt(c_nonce, body, direct_aad("content"))
+        direct_meta = {"format_version": 1, "nonce": b64(m_nonce), "ciphertext": b64(AESGCM(direct_dek).encrypt(
+            m_nonce, rfc8785.dumps({"filename": "t05.txt", "mime": "text/plain"}), direct_aad("metadata")))}
+        envelopes = []
+        for participant, key_id, public in recipients:
+            raw = public.encrypt(direct_dek, oaep)
+            envelopes.append({"participant_id": str(participant), "rsa_key_id": str(key_id),
+                              "encrypted_envelope": b64(raw), "envelope_sha256": hashlib.sha256(raw).hexdigest()})
+        policy = {"domain": "ssi-direct-policy-v1", "policy_id": str(uuid4()), "file_id": str(direct_id),
+                  "revision": 1, "owner_id": str(owner), "sharing_mode": "direct", "total_n": len(envelopes),
+                  "recipients": [{k: e[k] for k in ("participant_id", "rsa_key_id", "envelope_sha256")}
+                                 for e in envelopes]}
+        direct_manifest = {
+            "domain": "ssi-shared-file-manifest-v2", "format_version": 2, "file_id": str(direct_id), "revision": 1,
+            "owner_id": str(owner), "sharing_mode": "direct", "encryption_algorithm": "AES-256-GCM",
+            "content_nonce": b64(c_nonce), "metadata_nonce": b64(m_nonce),
+            "content_sha256": hashlib.sha256(direct_content).hexdigest(),
+            "metadata_sha256": hashlib.sha256(rfc8785.dumps(direct_meta)).hexdigest(),
+            "policy_id": policy["policy_id"], "policy_digest": hashlib.sha256(rfc8785.dumps(policy)).hexdigest(),
+            "signing_key_id": str(keys["signing_key_id"]),
+        }
+        signature = sign(rfc8785.dumps(direct_manifest))
+        if policy_change:  # applied after signing: the server must notice the signed digest no longer matches
+            policy_change(policy, envelopes)
+        if envelope_change:
+            envelope_change(envelopes)
+        direct_parts = [("content", ("content.bin", direct_content, "application/octet-stream")),
+                        ("encrypted_metadata", (None, json.dumps(direct_meta))),
+                        ("manifest", (None, json.dumps(direct_manifest))), ("signature", (None, signature)),
+                        ("policy", (None, json.dumps(policy))), ("recipient_envelopes", (None, json.dumps(envelopes)))]
+        return direct_parts, body, direct_content, direct_aad
+
+    owner_entry = (owner, keys["rsa_key_id"], rsa_key.public_key())
+    b_entry = (other_owner, other_registration.json()["rsa_key_id"], other_rsa_key.public_key())
+    direct_id = uuid4()
+    direct_parts, direct_body, direct_content, direct_aad = direct_upload(direct_id, [owner_entry, b_entry])
+    response = client.post("/shared-files", headers=headers, files=direct_parts)
+    ok("T05 direct upload is reserved until its KE exists (202)", response.status_code == 202)
+    ok("T05 the provisioning worker creates the direct file's KE",
+       KeyProvisioningWorker(repository=worker_repo, provisioner=provisioner).run_once() is True)
+    response = client.post("/shared-files", headers=headers, files=direct_parts)
+    ok("T05 retrying the same signed upload activates it (201)", response.status_code == 201
+       and response.json().get("status") == "ACTIVE")
+
+    b_envelope = client.get(f"/shared-files/{direct_id}/direct-envelope", headers=other_headers)
+    b_content = client.get(f"/shared-files/{direct_id}/content", headers=other_headers)
+    b_meta = client.get(f"/shared-files/{direct_id}/metadata", headers=other_headers)
+    recovered = None
+    if b_envelope.status_code == b_content.status_code == b_meta.status_code == 200:
+        b_dek = other_rsa_key.decrypt(unb64(b_envelope.json()["envelope"]), oaep)
+        signed = b_meta.json()["manifest"]
+        recovered = AESGCM(b_dek).decrypt(unb64(signed["content_nonce"]), b_content.content, direct_aad("content"))
+    ok("T05 B recovers the exact plaintext bytes with its own RSA key", recovered == direct_body)
+    ok("T05 B's envelope is B's and cannot be opened with A's private key",
+       b_envelope.status_code == 200 and b_envelope.json()["rsa_key_id"] == str(b_entry[1])
+       and not _opens(rsa_key, unb64(b_envelope.json()["envelope"]), oaep))
+    c_status = {route: client.get(f"/shared-files/{direct_id}/{route}", headers=outsider_headers).status_code
+                for route in ("metadata", "content", "direct-envelope")}
+    ok(f"T05 outsider C is refused every shared route {sorted(set(c_status.values()))}",
+       all(status in (403, 404) for status in c_status.values()))
+    ok("T05 B still cannot use owner-only routes for the file",
+       client.get(f"/files/{direct_id}", headers=other_headers).status_code == 404)
+
+    def replace_b_key(policy, envelopes):  # swap B's registered key ID for A's key under B's identity
+        policy["recipients"][1]["rsa_key_id"] = envelopes[1]["rsa_key_id"] = str(keys["rsa_key_id"])
+
+    def add_outsider(policy, envelopes):  # insert C into the policy after A signed it
+        policy["recipients"][1]["participant_id"] = envelopes[1]["participant_id"] = str(outsider)
+
+    def swap_envelopes(envelopes):  # give B the owner's wrapper
+        envelopes[1]["encrypted_envelope"] = envelopes[0]["encrypted_envelope"]
+        envelopes[1]["envelope_sha256"] = envelopes[0]["envelope_sha256"]
+
+    for label, kwargs in (("recipient key ID substituted after signing", {"policy_change": replace_b_key}),
+                          ("recipient replaced by outsider C after signing", {"policy_change": add_outsider}),
+                          ("B's wrapper replaced by another recipient's", {"envelope_change": swap_envelopes})):
+        forged_id = uuid4()
+        forged, _, _, _ = direct_upload(forged_id, [owner_entry, b_entry], **kwargs)
+        status = client.post("/shared-files", headers=headers, files=forged).status_code
+        ok(f"T05 {label} is refused before storage ({status})", 400 <= status < 500)
+    signed_c = uuid4()
+    forged, _, _, _ = direct_upload(signed_c, [owner_entry, (outsider, b_entry[1], b_entry[2])])
+    status = client.post("/shared-files", headers=headers, files=forged).status_code
+    ok(f"T05 a signed policy naming C with B's key is refused: the key is not C's ({status})", status == 403)
 
     # T19: loss of each dependency during activation keeps the upload pending; recovery completes it once.
     race_worker.run_once()  # provisions the KE for the pending T04 upload

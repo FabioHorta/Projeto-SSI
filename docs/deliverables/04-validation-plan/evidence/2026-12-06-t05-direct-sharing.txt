@@ -1,0 +1,53 @@
+T05 direct sharing substitutions - 2026-12-06
+API: PYTHONPATH=backend .venv/Scripts/python.exe infra/e2e-owner-flow.py (disposable PostgreSQL, MinIO TLS, OpenBao)
+
+PASS T05 direct upload is reserved until its KE exists (202)
+PASS T05 the provisioning worker creates the direct file's KE
+PASS T05 retrying the same signed upload activates it (201)
+PASS T05 B recovers the exact plaintext bytes with its own RSA key
+PASS T05 B's envelope is B's and cannot be opened with A's private key
+PASS T05 outsider C is refused every shared route [403]
+PASS T05 B still cannot use owner-only routes for the file
+PASS T05 recipient key ID substituted after signing is refused before storage (422)
+PASS T05 recipient replaced by outsider C after signing is refused before storage (422)
+PASS T05 B's wrapper replaced by another recipient's is refused before storage (422)
+PASS T05 a signed policy naming C with B's key is refused: the key is not C's (403)
+E2E RESULT: 90/90 checks passed
+
+Client: node --test frontend/tests/direct-sharing.test.mjs frontend/tests/adversarial-sharing.test.mjs
+✔ direct content: one-bit flip in first byte rejects without plaintext release (826.756ms)
+✔ direct content: one-bit flip in middle byte rejects without plaintext release (1.034ms)
+✔ direct content: one-bit flip in last byte rejects without plaintext release (1.985ms)
+✔ direct metadata: one-bit flip in first byte rejects without plaintext release (0.9424ms)
+✔ direct metadata: one-bit flip in middle byte rejects without plaintext release (0.6672ms)
+✔ direct metadata: one-bit flip in last byte rejects without plaintext release (0.845ms)
+✔ direct signature: one-bit flip in first byte rejects without plaintext release (0.491ms)
+✔ direct signature: one-bit flip in middle byte rejects without plaintext release (0.4985ms)
+✔ direct signature: one-bit flip in last byte rejects without plaintext release (0.5467ms)
+✔ direct recipient envelope: one-bit flip in first byte rejects without plaintext release (0.9091ms)
+✔ direct recipient envelope: one-bit flip in middle byte rejects without plaintext release (0.8469ms)
+✔ direct recipient envelope: one-bit flip in last byte rejects without plaintext release (0.5983ms)
+✔ positive controls: current and older authorized key material open their matching original files; age alone is not revocation (11.8872ms)
+✔ old RSA private key substituted under the current key ID cannot unwrap current ciphertext (3.4203ms)
+✔ old RSA key version ID is rejected before use for a newer recipient envelope (0.6022ms)
+✔ old signing key ID cannot replace the registered current owner key (0.2234ms)
+✔ wrong signing public key under the expected current ID fails actual ECDSA verification (0.5533ms)
+✔ an envelope from an older different file for the same account and key fails signed policy binding (0.5839ms)
+✔ a complete valid older file bundle cannot satisfy a different requested file ID (0.4649ms)
+✔ forwarded share positive control decrypts only under its original request context (2.6685ms)
+✔ forwarded share replay with wrong requestId rejects without returning a share (3.0883ms)
+✔ forwarded share replay with wrong fileId rejects without returning a share (3.5795ms)
+✔ forwarded share replay with wrong shareIndex rejects without returning a share (2.2346ms)
+✔ forwarded share opened with an older unrelated RSA private key rejects without returning a share (2.5709ms)
+✔ approval refuses an open request whose ephemeral key was swapped by the backend (318.9685ms)
+✔ approval refuses an open request signed by a key other than the initiator directory key (177.1657ms)
+✔ approval refuses an unsigned open request (0.1905ms)
+✔ approval refuses a validly signed but expired open request (0.7624ms)
+✔ approval refuses a validly signed open request for another file or policy (1.2901ms)
+✔ AT-20 residual: a directory key swap after first contact is refused (1.3871ms)
+✔ direct sharing creates a signed policy and both recipients open independently (224.7213ms)
+✔ outsiders, substituted envelopes, altered policy and ciphertext cannot open a direct file (5.3947ms)
+✔ direct upload rejects duplicate participants and a missing owner (0.6136ms)
+ℹ tests 33
+ℹ pass 33
+ℹ fail 0
