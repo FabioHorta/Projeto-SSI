@@ -26,7 +26,7 @@
 
 **What was built and shown.** The proof of concept runs end to end on one machine: owner-only upload and download, direct and collective sharing, signed deletion and audit verification. Browser runs and disposable-service tests with real PostgreSQL, MinIO and OpenBao back each claim (Deliverable 4).
 
-**Main limits.** All confidentiality assumes honest JavaScript delivered to the browser. Deletion is final only once every earlier KMS snapshot has expired. The OpenBao unseal shares are held by three different people; the audit journal still shares a host with the backend. The live publication of audit checkpoints to Supabase is still pending. Section 6 lists these and the remaining open points.
+**Main limits.** All confidentiality assumes honest JavaScript delivered to the browser. Deletion is final only once every earlier KMS snapshot has expired. The OpenBao unseal shares are held by three different people; the audit journal still shares a host with the backend. Checkpoints are published to Supabase and MinIO Object Lock and checked by an independent monitor. Section 6 lists these and the remaining open points.
 
 ## Implementation update
 
@@ -452,7 +452,7 @@ Sources: [event writer](../../../backend/app/auth/audit.py), [audit view](../../
 
 #### Target design (DEC-06)
 
-The design uses canonical chained records, authenticated checkpoints and an independent verifier. Critical changes require durable audit and consistent activation; failure cannot generate a false success. The selected external checkpoint destination is **Supabase**, administered separately from the application, with insert-only access for the writer and independent read access for the verifier. The **MinIO Object Lock** bucket is a second, complementary control: it shows that a checkpoint, once written, cannot be changed or deleted even by the storage administrator, but because it runs on the same host it does not provide administrative independence. The selected cadence is 20 confirmed events or 1 minute. Insert-only permissions and the uploader were tested, but automatic publication by the running service is not yet in place (Deliverable 4). The unanchored tail and the ability of an administrator to suppress events remain limitations, not immutability guarantees.
+The design uses canonical chained records, authenticated checkpoints and an independent verifier. Critical changes require durable audit and consistent activation; failure cannot generate a false success. The selected external checkpoint destination is **Supabase**, administered separately from the application, with insert-only access for the writer and independent read access for the verifier. The **MinIO Object Lock** bucket is a second, complementary control: it shows that a checkpoint, once written, cannot be changed or deleted even by the storage administrator, but because it runs on the same host it does not provide administrative independence. The selected cadence is 20 confirmed events or 1 minute. Insert-only permissions and the uploader were tested, and the publisher and monitor ran on their 30-second schedule against both stores (Deliverable 4). The unanchored tail and the ability of an administrator to suppress events remain limitations, not immutability guarantees.
 
 #### Behaviour when the audit service fails
 
