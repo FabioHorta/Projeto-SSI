@@ -8,7 +8,6 @@
    requests without CSRF, a replayed session cookie, and a ciphertext tampered in storage (restored afterwards).
 Each step checks the outcome; the script prints PASS/FAIL and never prints secrets.
 """
-import json
 from pathlib import Path
 import re
 import shutil
